@@ -93,3 +93,16 @@ export function download(db){
  a.download='AEON-'+today()+'.json';document.body.append(a);a.click();a.remove()
  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
+
+export function shortcuts(settings){
+ const items=settings.shortcuts
+ return Array.isArray(items)&&items.length===4&&new Set(items).size===4&&items.every(k=>typeof k==='string'&&Object.hasOwn(A,k))?[...items]:['sport','learn','money','art']
+}
+export function applySetup(db,settings,period){
+ if(period){
+  if(!okDate(period.date)||!okDate(period.end)||period.end<period.date)throw Error('Проверьте дату окончания.')
+  if(db.intervals.some(i=>i.end>=period.date&&i.date<=period.end))throw Error('Уже есть интервал на эти даты. Выберите более раннее окончание.')
+  db.intervals.push(period)
+ }
+ Object.assign(db.settings,settings,{shortcuts:shortcuts(settings),setupDone:true})
+}

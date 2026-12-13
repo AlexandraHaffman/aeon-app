@@ -2,7 +2,7 @@ import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
-import {read,write,verify,combine,decode,download,id,today,dbKey} from './archive.js'
+import {read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
 import {build,getDay,openDay,moveTask,dueHabits,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
@@ -129,13 +129,13 @@ function horizon(){
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
  (reminders.length?cardLink('backlog',I('clock'),'Осталось с прошлых дней',reminders.length+' '+plural(reminders.length,'задача','задачи','задач')):'')+
  (open&&!(quest&&model.complete.has(quest.id))?btn('finish',I('moon')+'Завершить день'+(pending.length?' · '+pending.length+' в плане':''),'','secondary fill'):''),'planPanel')
- const fast=panel(head('Быстрая запись',ico('quick','plus','Все записи'))+'<div class="picks">'+['sport','learn','money','art'].map(a=>areaControl('log',a,quickLabels[a],'tiny')).join('')+'</div>','quickPanel')
+ const fast=panel(head('Быстрая запись',ico('quick','plus','Все записи'))+'<div class="picks">'+shortcuts(db.settings).map(a=>areaControl('log',a,quickLabels[a],'tiny')).join('')+'</div>','quickPanel')
  const events=day.events.length||day.notes.length?panel(head('За день',btn('quick',I('plus')+'Запись','','quiet'))+day.events.map(eventLine).join('')+day.notes.map(noteLine).join('')):''
  const side=panel(head('Аспекты',act('nav','Все '+I('next'),'link','areas'))+areaButtons(),'aspectPanel')+panel(profileLine()+
  cardLink('nav','<span class="pathIcon">'+I('chart')+'</span>','Ретроспектива','Календарь и итоги','history')+cardLink('nav','<span class="pathIcon">'+I('orbit')+'</span>','Нексус','Звёздная карта','map'),'compact pathsPanel')
  const running=db.days.find(v=>v.status==='open'&&v.date!==selected)
  return (selected<today()&&!running?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
- hero+state+(!db.days.length&&!db.events.length&&!db.tasks.length&&!db.notes.length?act('guide',I('book')+'С чего начать?'+I('next'),'startGuide','start'):'')+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
+ hero+state+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
 }
 function upcoming(){
  return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||a.tier-b.tier)
@@ -160,7 +160,7 @@ const noteLine=n=>cardLink('note',I('book'),E(n.title),E(dateLabel(n.date)+' · 
 actions.nav=nav;actions.area=a=>nav('area',a)
 actions.close=close
 actions.guide=k=>openGuide(k)
-actions.more=()=>modal('AEON',cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
+actions.more=()=>modal('AEON',cardLink('setup',I('orbit'),'Настроить AEON','Пошаговая настройка')+cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
 actions.date=date=>{if(date>today())return actions.agenda();selected=date;refresh();nav('home')}
 actions.chooseDate=()=>modal('День',field('Дата','date',selected,'date','required max="'+today()+'"')+btn('date','Сегодня',today(),'secondary fill'),f=>actions.date(f.date),'Перейти')
 actions.tier=t=>taskForm(null,{tier:Number(t)})
@@ -620,7 +620,7 @@ actions.ledger=(k='q')=>modal('История операций','<div class="swi
 
 
 function settingsPage(){
- return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
+ return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(cardLink('setup',I('orbit'),'Настроить AEON','Пройти настройку заново')+cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
  cardLink('goals',I('target'),'Нормы и цели','Практика, финансы и отдых')+cardLink('habits',I('repeat'),'Привычки и расписание')+
  cardLink('intervals',I('calendar'),'Интервалы','Дежурство, командировка или отпуск'))+
  panel(head('Разделы')+['profile','vault','log','history'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join(''))+
@@ -630,6 +630,72 @@ function settingsPage(){
  '<input hidden id="file" type="file" accept="application/json,.json">')+
  panel(head('AEON',pill('β · '+rules.version))+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+'</div></div>'
 }
+actions.setup=()=>{
+ const date=today(),existing=getDay(db,date)||interval(db,date)
+ const draft={...db.settings,shortcuts:shortcuts(db.settings),morning:db.settings.morning!==false}
+ let mode=existing?.context??0,end=date,step=0
+ const names=['Режим дня','Ритм недели','Быстрая запись','Последний штрих']
+ const tips=[
+  'Выберите режим на сегодня. Сам день откроется только после нажатия «Начать день».',
+  'Отметьте, сколько дней в неделю хочется заниматься. Прогресс появится в «Аспектах».',
+  'Выберите четыре кнопки для Горизонта. Нажмите на выбранную, чтобы заменить её. Остальные доступны через «+».',
+  'Проверьте выбор. Лимиты и финансы можно настроить сейчас или позже в «Нормах и целях».'
+ ]
+ const learn=['Обычный план без пауз.','В начале дня можно отметить ночь без сна.','Пространство на паузе.','Работа на паузе. При желании результат всё равно можно записать.','Пространство на паузе.','В начале дня проверьте доступность Аспектов.','В начале дня укажите, какие Аспекты доступны.']
+ function render(){
+  const heading='<div class="orbitIntro"><div class="orbitSteps">'+names.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('')+'</div><h2>'+names[step]+'</h2><p>'+tips[step]+'</p></div>'
+  const counter=(label,key,area)=>'<div class="counter">'+glyph(area)+'<b>'+label+'</b><button type="button" data-count="'+key+'" data-d="-1" aria-label="Уменьшить · '+label+'">−</button><output id="'+key+'">'+draft[key]+'</output><button type="button" data-count="'+key+'" data-d="1" aria-label="Увеличить · '+label+'">+</button></div>'
+  const controls=[
+   ()=>existing?hint('На сегодня уже выбран режим «'+E(contexts[mode])+'». Сохраним его. Изменить режим можно в карточке дня или в «Интервалах».'):
+    '<div class="modeGrid">'+contexts.map((c,i)=>'<button type="button" data-mode="'+i+'" aria-pressed="'+(mode===i)+'">'+c+'</button>').join('')+'</div>'+hint(learn[mode])+(mode?field('По какую дату включительно','end',end,'date','min="'+date+'" required')+hint('Сохраним интервал с сегодняшнего дня. Если оставить сегодняшнюю дату, режим действует один день.'):''),
+   ()=>check('morning','Добавлять утреннюю зарядку в план',draft.morning)+counter('Испанский','languageGoal','learn')+counter('Творчество','artGoal','art')+hint('От 0 до 7 дней. Два занятия за день засчитываются как один день практики. Конкретные дни выбираются отдельно в «Привычках».'),
+   ()=>'<div class="picks setupPicks">'+aspects.map(a=>areaControl('none',a.id,quickLabels[a.id],'tiny').replace('data-do="none"','data-pick aria-pressed="'+draft.shortcuts.includes(a.id)+'"')).join('')+'</div><p class="hint" role="status" id="picked">Выбрано '+draft.shortcuts.length+' из 4</p>'+hint('В плане создавайте задачу на будущее. Для уже сделанного нажимайте быструю кнопку. Если задача есть в плане, её можно закрыть той же записью.'),
+   ()=>'<div class="setupRecap"><b>'+E(contexts[mode])+(mode&&!existing?' · по '+dateLabel(end):'')+'</b>'+hint('Зарядка '+(draft.morning?'включена':'выключена')+' · Испанский '+draft.languageGoal+'/7 · Творчество '+draft.artGoal+'/7')+'<div class="picks">'+draft.shortcuts.map(k=>'<span class="previewKey">'+glyph(k)+quickLabels[k]+'</span>').join('')+'</div></div>'+
+    '<details><summary>Развлечения · минуты в день</summary>'+Object.entries(fun).map(([key,n])=>num(n,key,draft[key],1440,0,true)).join('')+num('Общий лимит','total',draft.total,1440,0,true)+hint('Изменение лимитов пересчитает списания за прошлые дни.')+'</details>'+
+    '<details><summary>Финансы · ₽</summary>'+num('Остаток до первой записи','cash',draft.cash,1e10,0,true,true)+pair(num('Резерв за месяц','reserve',draft.reserve,1e10,0,true,true),num('Буфер за месяц','buffer',draft.buffer,1e10,0,true,true))+hint('Укажите остаток на начало учёта. Доходы и расходы вносите отдельно.')+'</details>'
+  ]
+  const remember=()=>{
+   if($('form').elements.end)end=$('form').elements.end.value
+   if(step===1)draft.morning=$('form').elements.morning.checked
+   if(step===3)for(const k of [...Object.keys(fun),'total','cash','reserve','buffer']){
+    const input=$('form').elements[k]
+    if(input.validity.valid)draft[k]=Number(input.value)
+   }
+  }
+  modal('Настройка · '+(step+1)+' из 4','<div class="setup">'+heading+controls[step]()+'</div>'+(step?'<button type="button" class="link" id="setupBack">‹ Назад</button>':''),()=>{
+   remember()
+   if(step===2&&draft.shortcuts.length!==4)throw Error('Выберите четыре кнопки.')
+   if(step<3){step++;render();return}
+   if(date!==today())throw Error('Дата изменилась. Откройте настройку заново.')
+   const period=mode&&!existing?{id:id(),date,end,context:mode,title:contexts[mode],note:''}:null
+   save(v=>applySetup(v,draft,period))
+   selected=date;refresh();nav('home')
+   modal('Всё готово',hint('Настройки сохранены. Выберите первый шаг или закройте окно, чтобы вернуться позже.')+
+    (!day.day&&!db.days.some(d=>d.status==='open')?cardLink('start',I('horizon'),'Начать день','Указать сон и выбрать главный квест'):'')+
+    cardLink('quick',I('plus'),'Быстрая запись','Сохранить результат и увидеть его в Нексусе')+
+    cardLink('habits',I('repeat'),'Привычки и расписание','Выбрать дни повторения задач')+btn('close','На Горизонт','','primary fill'))
+  },step===3?'Сохранить настройки':'Дальше')
+  const form=$('form')
+  form.addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true)
+  if(step)$('setupBack').onclick=()=>{remember();step--;render()}
+  for(const b of form.querySelectorAll('[data-mode]'))b.onclick=()=>{remember();mode=Number(b.dataset.mode);render()}
+  for(const b of form.querySelectorAll('[data-count]'))b.onclick=()=>{
+   const k=b.dataset.count
+   $(k).value=draft[k]=Math.max(0,Math.min(7,draft[k]+Number(b.dataset.d)))
+  }
+  for(const b of form.querySelectorAll('[data-pick]'))b.onclick=()=>{
+   const k=b.dataset.id,list=draft.shortcuts
+   if(list.includes(k))list.splice(list.indexOf(k),1)
+   else if(list.length===4){$('picked').textContent='Сначала снимите одну из четырёх отметок.';return}
+   else list.push(k)
+   b.setAttribute('aria-pressed',list.includes(k))
+   $('picked').textContent='Выбрано '+list.length+' из 4'
+   $('error').hidden=true
+  }
+ }
+ render()
+}
+
 actions.goals=()=>{
  const g=db.settings
  modal('Нормы и цели',check('morning','Добавлять зарядку при начале дня',g.morning!==false)+sub('Практика · дней в неделю')+
@@ -708,7 +774,8 @@ try{
  refresh()
  const p=url.searchParams.get('page')
  nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
- if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
+ if(url.searchParams.has('setup'))actions.setup()
+ else if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
  const edit=db.events.find(e=>e.id===url.searchParams.get('edit'))
  if(edit)eventEditor(edit)
 }catch(e){

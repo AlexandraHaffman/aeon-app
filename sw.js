@@ -1,4 +1,4 @@
-const version = "dfd1053f705d8b0af977"
+const version = "453256d75e74c3a1248d"
 const resources = [
   "index.html",
   "nexus.html",
