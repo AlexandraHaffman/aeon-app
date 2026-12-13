@@ -1,5 +1,6 @@
+import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
-import {$,esc,glyph,opts,dateLabel} from './ui.js'
+import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
 import {read,write,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
@@ -11,7 +12,7 @@ const areas=aspects.map(a=>[a.id,a.name])
 const E=esc,S=$('sheet'),B=$('body'),P=$('page')
 const actions={},pages={home:'Горизонт',areas:'Аспекты',map:'Нексус',history:'Ретроспектива',shop:'Атриум',settings:'Настройки',profile:'Развитие',vault:'Сокровищница',log:'Хроника'}
 const icons={home:'horizon',areas:'grid',map:'orbit',history:'chart',shop:'store',profile:'xp',vault:'cup',log:'book',settings:'settings'}
-const mapLink=()=>'./nexus.html'+(db.events.length?'?personal':'')
+const mapLink=()=>'./nexus.html'
 const navItem=(p,current)=>p==='map'?'<a class="navItem" href="'+mapLink()+'" >'+I('orbit')+'Нексус</a>':act('nav',I(icons[p])+pages[p],'navItem '+(current===p?'selected':''),p)
 const label=(name,markup)=>'<label>'+E(name)+markup+'</label>'
 const inp=(key,val='',type='text',attrs='')=>'<input name="'+key+'" type="'+type+'" value="'+E(val)+'" '+attrs+'>'
@@ -81,7 +82,7 @@ function nav(p,a=''){
 function draw(){
  document.body.dataset.theme=db.settings.theme
  const current=page==='area'?'areas':page
- $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map','history','shop'].map(k=>navItem(k,current)).join('')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+ico('nav','settings','Настройки','settings')+'</div></div>'
+ $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map','history','shop'].map(k=>navItem(k,current)).join('')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile'].includes(current)?'selected':''))
  P.innerHTML=({home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
 }
@@ -134,7 +135,7 @@ function horizon(){
  cardLink('nav','<span class="pathIcon">'+I('chart')+'</span>','Ретроспектива','Календарь и итоги','history')+cardLink('nav','<span class="pathIcon">'+I('orbit')+'</span>','Нексус','Звёздная карта','map'),'compact pathsPanel')
  const running=db.days.find(v=>v.status==='open'&&v.date!==selected)
  return (selected<today()&&!running?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
- hero+state+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
+ hero+state+(!db.days.length&&!db.events.length&&!db.tasks.length&&!db.notes.length?act('guide',I('book')+'С чего начать?'+I('next'),'startGuide','start'):'')+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
 }
 function upcoming(){
  return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||a.tier-b.tier)
@@ -158,7 +159,8 @@ function eventLine(e){
 const noteLine=n=>cardLink('note',I('book'),E(n.title),E(dateLabel(n.date)+' · '+(n.tone||'Нейтральное')),n.id)
 actions.nav=nav;actions.area=a=>nav('area',a)
 actions.close=close
-actions.more=()=>modal('AEON',['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
+actions.guide=k=>openGuide(k)
+actions.more=()=>modal('AEON',cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
 actions.date=date=>{if(date>today())return actions.agenda();selected=date;refresh();nav('home')}
 actions.chooseDate=()=>modal('День',field('Дата','date',selected,'date','required max="'+today()+'"')+btn('date','Сегодня',today(),'secondary fill'),f=>actions.date(f.date),'Перейти')
 actions.tier=t=>taskForm(null,{tier:Number(t)})
@@ -618,12 +620,12 @@ actions.ledger=(k='q')=>modal('История операций','<div class="swi
 
 
 function settingsPage(){
- return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(head('Ритм дня')+
+ return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
  cardLink('goals',I('target'),'Нормы и цели','Практика, финансы и отдых')+cardLink('habits',I('repeat'),'Привычки и расписание')+
  cardLink('intervals',I('calendar'),'Интервалы','Дежурство, командировка или отпуск'))+
  panel(head('Разделы')+['profile','vault','log','history'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join(''))+
  '</div><div class="stack">'+panel(head('Личные данные')+metrics(stat('Дни',db.days.length)+stat('Задачи',db.tasks.length)+stat('Записи',db.events.length))+
- hint('Журнал хранится в этом браузере. Перед очисткой данных или переходом на другое устройство сохраните копию. В неё входят планы, настройки, события, покупки и отчёты. Демо Нексуса хранится отдельно.')+
+ hint('Журнал хранится в этом браузере. Перед очисткой данных или переходом на другое устройство сохраните копию. В неё входят планы, настройки, события, покупки и отчёты.')+
  btn('export','Сохранить копию AEON','','primary fill')+btn('import','Загрузить копию','','secondary fill')+
  '<input hidden id="file" type="file" accept="application/json,.json">')+
  panel(head('AEON',pill('β · '+rules.version))+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+'</div></div>'
@@ -706,6 +708,7 @@ try{
  refresh()
  const p=url.searchParams.get('page')
  nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
+ if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
  const edit=db.events.find(e=>e.id===url.searchParams.get('edit'))
  if(edit)eventEditor(edit)
 }catch(e){

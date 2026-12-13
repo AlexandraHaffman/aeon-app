@@ -2,21 +2,21 @@ import {read,write,download} from './archive.js'
 import {projected} from './engine.js'
 import {A,aspects,kinds,key,monthKey,monthName,stars,plural,valid,derive,pack,unpack} from './core.js'
 import {Space} from './space.js'
-import {makeDemo} from './demo.js'
+import {openGuide} from './guide.js'
 import {icon,esc,glyph,$,opts,dateLabel} from './ui.js'
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
 const click=(id,fn)=>$(id).onclick=fn
-const D=$('panel'),content=$('content'),demo=makeDemo()
+const D=$('panel'),content=$('content')
 const stateKey='aeon.nexus.prefs.1'
 let db,personal=[],prefs={},loadFailed=false
 try{db=read();personal=db.events}catch{loadFailed=true}
 try{prefs=JSON.parse(localStorage.getItem(stateKey))||{}}catch{}
 const localDate=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
-let own=location.search.includes("personal")||!!prefs.own,year='',until='',graph,card=null,filterA='',timer,toastId
+let year='',until='',graph,card=null,filterA='',timer,toastId
 const space=new Space($('space'),$('labels'),{select:openStar,aspect:goTo,empty:()=>{if(space.group)home()}})
 for(const k in space.opts)if(typeof prefs[k]==='boolean')space.opts[k]=prefs[k]
-function savePrefs(){try{localStorage.setItem(stateKey,JSON.stringify({...space.opts,own}))}catch{}}
-function journal(){return own?projected(personal):demo}
+function savePrefs(){try{localStorage.setItem(stateKey,JSON.stringify(space.opts))}catch{}}
+function journal(){return projected(personal)}
 function commit(data){
  if(loadFailed)throw Error('Не удалось прочитать прошлые данные. Запись заблокирована для их сохранности.')
  db=write(db,d=>d.events=data)
@@ -28,10 +28,8 @@ function toast(msg){
 }
 function buttons(){
  $('lines').setAttribute('aria-pressed',space.opts.lines)
- $('mode').querySelector('span').textContent=own?'Моя карта':'Демо'
- $('mode').setAttribute('aria-label',own?'Моя карта. Выбор карты':'Демо. Выбор карты')
  $('sky').style.display=space.opts.gas?'':'none'
- $('add').hidden=!own||!personal.length
+ $('add').hidden=!personal.length
  $('time').querySelector('span').textContent=until?'до '+until.slice(5)+'.'+until.slice(2,4):year||'Всё время'
  $('time').classList.toggle('current',!!(year||until))
  const a=space.group
@@ -41,8 +39,12 @@ function buttons(){
  $('count').innerHTML=(a?'':graph.groups.size+' '+plural(graph.groups.size,'Аспект','Аспекта','Аспектов')+'<span>·</span>')+stars(n)
  $('empty').hidden=!!graph.nodes.size
  if(!graph.nodes.size){
+  if(loadFailed){
+   $('empty').innerHTML='<h2>Журнал недоступен</h2><p>Запись заблокирована для сохранности данных. Проверьте доступ к хранилищу и откройте карту снова.</p>'
+   return
+  }
   const filtered=!!(year||until)
-  $('empty').innerHTML=icon('star')+'<h2>'+(filtered?'За этот период звёзд нет':'Первая звезда')+'</h2><p>'+(filtered?'Попробуйте другой период.':'Запишите проект, достижение или рекорд. Обычные дела соберутся в звезду месяца.')+'</p><button id="start" class="primary">'+(filtered?'Показать всё':'Добавить запись')+'</button>'
+  $('empty').innerHTML=icon('star')+'<h2>'+(filtered?'За этот период звёзд нет':'Первая звезда')+'</h2><p>'+(filtered?'Попробуйте другой период.':'Здесь появятся ваши результаты. Добавьте достижение или запишите занятие на Горизонте.')+'</p><button id="start" class="primary">'+(filtered?'Показать всё':'Добавить запись')+'</button>'
   click('start',()=>{if(filtered){year='';until='';reload()}else form()})
  }
 }
@@ -86,22 +88,13 @@ click('heading',()=>space.group?home():aspectList())
 click('plus',()=>space.zoom(1.36));click('minus',()=>space.zoom(1/1.36))
 click('lines',()=>{space.opts.lines=!space.opts.lines;savePrefs();buttons();space.wake()})
 click('aspects',aspectList);click('search',()=>search())
-click('settings',()=>settings());click('mode',modes)
-click('help',()=>help());click('time',period);click('add',()=>form())
+click('settings',()=>settings())
+click('help',()=>openGuide('map'));click('time',period);click('add',()=>form())
 document.addEventListener('keydown',e=>{
- if(D.open||e.ctrlKey||e.metaKey||e.altKey)return
+ if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
  const cmd={ArrowLeft:()=>space.rotate(-22,0),ArrowRight:()=>space.rotate(22,0),ArrowUp:()=>space.rotate(0,-22),ArrowDown:()=>space.rotate(0,22),'+':()=>space.zoom(1.33),'=':()=>space.zoom(1.33),'-':()=>space.zoom(.75),'0':home,Escape:()=>{immersive(false);home()},'/':()=>search()}
  if(Object.hasOwn(cmd,e.key)){e.preventDefault();cmd[e.key]()}
 })
-function modes(){
- show('Карты',['Демогалактика','Моя карта'].map((name,i)=>'<button class="row" id="mode'+i+'">'+icon(i?'star':'orbit')+'<span class="body">'+name+'<small>'+(i?'Личные записи на этом устройстве':'Вымышленные данные за 2025–2026 годы')+'</small></span>'+(i===+own?icon('check'):'')+'</button>').join('')+
- '<p class="small">Демогалактика доступна только для просмотра. Личная карта хранится в этом браузере. Экспорт и восстановление доступны в настройках.</p>'+(loadFailed?'<p class="danger">Не удалось прочитать локальную копию.</p>':'')+'<button id="new" class="primary">Добавить личную запись</button>')
- ;[false,true].forEach((flag,i)=>click('mode'+i,()=>{
-  if(flag!==own){own=flag;year='';until='';savePrefs();reload()}
-  dismiss()
- }))
- click('new',()=>form(null,null,modes))
-}
 function aspectList(){
  show('Аспекты',aspects.map(a=>{
   const c=graph.groups.get(a.id)?.length||0
@@ -110,8 +103,7 @@ function aspectList(){
  content.querySelectorAll('[data-a]').forEach(el=>el.onclick=()=>{
   const a=el.dataset.a
   if(graph.groups.has(a))goTo(a)
-  else if(own)form(null,null,aspectList,a)
-  else search(a)
+  else form(null,null,aspectList,a)
  })
  click('allStars',()=>search('',aspectList))
 }
@@ -150,9 +142,9 @@ function openStar(id,back=null){
  (n.kind==='project'?'<div>'+(n.progress===100?'Завершено':'Готово на '+n.progress+'%')+'</div><meter min="0" max="100" value="'+n.progress+'"></meter>':'')+
  (n.kind==='month'?'<p class="small">'+history.length+' '+plural(history.length,'запись','записи','записей')+' за месяц</p>':'')+
  (n.kind==='record'?'<p>Результат · <b>'+esc(n.result)+'</b></p>':'')+
- (own&&!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
+ (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
  (history.length>1?'<h3>История</h3>':'')+
- history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+(own?'<button data-edit="'+e.id+'">Изменить</button>':'')+'</div>'+
+ history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+'<button data-edit="'+e.id+'">Изменить</button></div>'+
  (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.kind==='project'?e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
  (related.length?'<h3>Связанные звёзды · '+related.length+'</h3>'+related.map(entryRow).join(''):'')
  show(kinds[n.kind],html,{back,detail:true})
@@ -209,18 +201,15 @@ function period(){
  D.addEventListener('close',()=>{if(year===was.year&&until===was.until&&space.graph!==graph)space.set(graph,base)},{once:true})
  init()
 }
-function help(back=null){
- show('Как исследовать NEXUS','<h3>Перемещение</h3><p>Ведите пальцем по карте, чтобы вращать её. Двумя пальцами можно менять масштаб и сдвигать карту. С мышью используйте колесо и перетаскивание с Shift.</p><h3>Аспекты и звёзды</h3><p>Нажмите название Аспекта, чтобы приблизить скопление. Выберите звезду для просмотра её истории и ближайших связей. Двойная звезда относится сразу к двум Аспектам.</p><h3>Время</h3><p>Нажмите на календарь и выберите «Показать рост». Ползунок показывает накопленный результат до выбранного месяца включительно.</p><h3>Личная карта</h3><p>Переключите «Демо» на «Моя карта» и добавьте запись. Записи хранятся в браузере. Для переноса или перед очисткой данных сделайте копию в настройках.</p><h3>Клавиши</h3><p>Стрелки вращают карту, + и − меняют масштаб, 0 возвращает общий вид, / открывает поиск.</p>',{back})
-}
 function settings(){
  show('Настройки',[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['lines','Все связи']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
- '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><h3>Личные данные</h3><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет. Демо не входит в копию.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
+ '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><h3>Личные данные</h3><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
  content.querySelectorAll('[data-pref]').forEach(el=>el.onclick=()=>{
   const k=el.dataset.pref
   space.opts[k]=!space.opts[k];el.setAttribute('aria-checked',space.opts[k])
   savePrefs();buttons();space.wake()
  })
- click('instructions',()=>help(settings))
+ click('instructions',()=>openGuide('map'))
  click('fullSettings',()=>location.href='./?page=settings')
  click('export',()=>{
   if(loadFailed){$('status').textContent='Не удалось прочитать локальные данные.';return}
@@ -234,7 +223,7 @@ function settings(){
    const data=unpack(JSON.parse(await file.text())),seen=new Set(personal.map(e=>e.id)),add=data.filter(e=>!seen.has(e.id))
    if(!add.length){$('status').textContent='В копии нет новых записей.';return}
    show('Загрузить копию','<p>Будет добавлено записей — '+add.length+'. Существующие записи останутся без изменений. Совпадений по идентификатору — '+(data.length-add.length)+'.</p><p id="err"></p><button id="importGo" class="primary">Добавить записи</button>',{back:settings})
-   click('importGo',()=>{try{commit([...personal,...add]);own=true;year='';until='';savePrefs();dismiss(false);reload();toast('Копия загружена')}catch(err){$('err').textContent=err.message}})
+   click('importGo',()=>{try{commit([...personal,...add]);year='';until='';savePrefs();dismiss(false);reload();toast('Копия загружена')}catch(err){$('err').textContent=err.message}})
   }catch(err){$('status').textContent=err instanceof SyntaxError?'Не удалось прочитать JSON.':err.message}
  }
 }
@@ -289,7 +278,7 @@ function form(edit=null,update=null,back=null,aspect=null){
    const prev=derive(personal).nodes.get(key(fact))
    const changesKey=edit&&key(edit)!==key(fact)&&!personal.some(f=>f!==edit&&key(f)===key(edit))
    commit(edit?personal.map(f=>f.id===fact.id?fact:changesKey&&f.parent===key(edit)?{...f,parent:key(fact)}:f):[...personal,fact])
-   own=true;year='';until='';savePrefs();dismiss(false);reload()
+   year='';until='';savePrefs();dismiss(false);reload()
    const id=fact.kind==='activity'?monthKey(fact.aspects[0],fact.date):key(fact)
    if(graph.groups.size>1&&fact.aspects.length===1)space.see(fact.aspects[0])
    buttons()

@@ -31,8 +31,6 @@ header.chrome{top:max(30px,env(safe-area-inset-top))}
 .controls,#zoom,.zoomPair,nav{display:flex;align-items:center;gap:12px}
 .glass{background:linear-gradient(135deg,#191e36a8,#0d102490);border:1px solid #bdcaff30;box-shadow:inset 0 1px #d1d9ff08,0 5px 18px #0001;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .round,.zoomPair button,#ph button{width:46px;height:46px;border-radius:50%;color:#e4e7ff;flex-shrink:0}
-#mode{height:42px;border-radius:24px;font-size:.875rem;padding:0 15px 0 18px;gap:8px;color:#dbd0ff;border-color:#c7aaff47;background:#7860cf1c}
-#mode:before{content:'';width:7px;height:7px;border-radius:50%;background:#bc96ff;box-shadow:0 0 11px #a26dff}
 #zoom{inset:50% var(--pad) auto auto;transform:translateY(-50%);flex-direction:column}
 .zoomPair{flex-direction:column;gap:0;border-radius:26px}
 .zoomPair div{width:22px;height:1px;background:var(--line)}
@@ -135,8 +133,6 @@ header.chrome{top:max(15px,env(safe-area-inset-top))}
 #brand .sep{height:17px}
 .logo{width:79px;height:34px}
 .controls{gap:7px}
-#mode{font-size:.8rem;gap:5px;padding:0 9px;height:36px}
-#mode:before{display:none}
 .round,.zoomPair button{width:40px;height:40px}
 i svg{width:19px;height:19px}
 #zoom{top:auto;bottom:calc(var(--bottom) + 124px);transform:none;gap:8px}
@@ -167,8 +163,6 @@ dialog.detail{max-height:51dvh}
 #brand{gap:8px;font-size:.74rem}
 nav button{font-size:.84rem;gap:5px;padding:0 6px}
 nav button [data-icon=down]{display:none}
-#mode{padding:0 8px}
-#mode i{display:none}
 #labels .tag{font-size:.74rem;letter-spacing:.035em}
 }
 @media(max-height:530px) and (orientation:landscape){
@@ -200,7 +194,6 @@ meter::-webkit-meter-bar{background:#2b3048;border:none}
  #brand{gap:6px;letter-spacing:.13em;font-size:.72rem}
  .controls{gap:4px}
  .logo{width:62px}
- #mode{font-size:.76rem;padding:0 5px}
  nav button{padding:0 5px;gap:3px;font-size:.8rem}
  nav button i svg{width:16px}
 }
@@ -210,3 +203,13 @@ body{position:fixed;inset:0}
 #brand i{margin-right:-12px;color:#b6a0f4}
 @media(max-width:760px){#brand i{margin-right:-7px}#brand i svg{width:16px}.logo{width:65px}}
 @media(max-width:390px){#brand .sep,#brand .sep+span{display:none}}
+
+@media (max-width:760px) {
+ #empty{top:43%;max-height:calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+ #empty button{margin:12px auto 2px}
+}
+@media(max-height:600px){
+ #empty svg,#empty p{display:none}
+ #empty{top:45%;max-height:48dvh}
+ #empty h2{font-size:1.25rem}
+}

@@ -1,15 +1,16 @@
-const version = "32523ddc5c2b55e65850"
+const version = "dfd1053f705d8b0af977"
 const resources = [
   "index.html",
   "nexus.html",
   "manifest.webmanifest",
   "style.css",
+  "guide.css",
   "aeon.css",
   "celestial.css",
   "aeon.js",
   "archive.js",
   "core.js",
-  "demo.js",
+  "guide.js",
   "emblems.js",
   "engine.js",
   "main.js",
