@@ -1,0 +1,285 @@
+import {aspects,key} from './core.js'
+import {rules as R,rankIndex,step,fun,trade} from './rules.js'
+import {id,today} from './archive.js'
+export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+export const sum=(xs,fn=x=>x)=>xs.reduce((s,v,i)=>s+(Number(fn(v,i))||0),0)
+export const avg=xs=>xs.length?Math.round(sum(xs)/xs.length):null
+const chron=(a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||'')
+export const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10)
+export const span=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000)
+export const dow=d=>(new Date(d+'T12:00:00Z').getUTCDay()+6)%7
+export function bounds(d,p){
+ const [y,m]=d.split('-').map(Number)
+ if(p==='day')return [d,d]
+ if(p==='week'){const start=shift(d,-dow(d));return [start,shift(start,6)]}
+ const n=p==='year'?12:p==='quarter'?3:1
+ const month=Math.floor((m-1)/n)*n
+ const date=i=>new Date(Date.UTC(y,i,1)).toISOString().slice(0,10)
+ return [date(month),shift(date(month+n),-1)]
+}
+export const inside=(date,start,end)=>date>=start&&date<=end
+export const getDay=(db,date)=>db.days.find(d=>d.date===date)
+export const interval=(db,date)=>db.intervals.find(i=>inside(date,i.date,i.end))
+export const closed=d=>d?.status==='closed'||d?.status==='recovered'
+export function paused(d){
+ const a=Number(d?.context)===3?['work']:[2,4].includes(+d?.context)?['home']:+d?.context===5?['home','work','sport','learn','art']:[]
+ return [...new Set([...(d?.paused??a),...(+d?.severity>=3?['sport']:[])])]
+}
+export function available(db,date,a){
+ return !paused(getDay(db,date)||interval(db,date)).includes(a)
+}
+export function parseTime(t){const [h,m]=String(t).split(':').map(Number);return h*60+m}
+export function sleep(d){
+ if(d?.noSleep)return 0
+ if(!d?.bed||!d.wake)return null
+ const n=(parseTime(d.wake)-parseTime(d.bed)+1440)%1440
+ return n||null
+}
+function interpolate(list,n){
+ for(let i=1;i<list.length;i++){
+  const [b,y]=list[i],[a,x]=list[i-1]
+  if(n<=b)return x+(y-x)*(n-a)/(b-a)
+ }
+ return list.at(-1)[1]
+}
+export function energy(d,ev=[]){
+ const minutes=sleep(d)
+ if(minutes==null)return null
+ const start=interpolate(R.sleep,minutes)
+ const cap=R.cap[d?.severity]??100
+ return Math.round(clamp(Math.min(start,cap)+interpolate(R.nap,d?.nap||0)-sum(ev,e=>R.load[e.load]),0,cap))
+}
+export function hpLabel(hp){
+ return hp==null?'Нет данных':hp>=95?'Полный ресурс':hp>=80?'Бодрость':hp>=60?'Равновесие':hp>=40?'Усталость':hp>=20?'Истощение':'Критическое состояние'
+}
+export const preset={id:'morning',a:'sport',title:'Утренняя зарядка',tier:0,weight:0,week:[0,1,2,3,4,5,6],date:'2000-01-01',type:'morning'}
+export function dueHabits(db,date){
+ return [...(db.settings.morning===false?[]:[preset]),...db.habits].filter(h=>h.date<=date&&(!h.end||h.end>date)&&h.week.includes(dow(date))&&available(db,date,h.a))
+}
+export function openDay(db,day){
+ const old=getDay(db,day.date)
+ if(!old&&db.days.some(d=>d.status==='open'))throw Error('Сначала завершите открытый день.')
+ if(old)Object.assign(old,day)
+ else db.days.push({...day,status:'open'})
+ for(const h of dueHabits(db,day.date)){
+  if(!db.tasks.some(t=>t.date===day.date&&t.habit===h.id)){
+   db.tasks.push({id:id(),date:day.date,title:h.title,a:h.a,habit:h.id,tier:h.tier,weight:h.weight,type:h.type,progress:0})
+  }
+ }
+}
+export function moveTask(db,t,to,reason=''){
+ if(to<=t.date)throw Error('Новая дата должна быть позже исходной.')
+ if(t.state||db.events.some(e=>e.task===t.id))throw Error('Эта задача уже разобрана.')
+ const next={...t,date:to,id:id(),from:t.id}
+ t.state='moved';t.to=to;t.reason=reason
+ db.tasks.push(next)
+ return next
+}
+export function streak(db,hid){
+ let current=0,best=0
+ const done=new Set(db.events.map(e=>e.task))
+ for(const t of db.tasks.filter(t=>t.habit===hid).sort(chron)){
+  if(done.has(t.id))current++
+  else if(closed(getDay(db,t.date))&&!['excused','protected','moved'].includes(t.state)&&available(db,t.date,t.a))current=0
+  best=Math.max(best,current)
+ }
+ return {current,best}
+}
+export function extra(db,date,events){
+ const mins=Object.keys(fun).map(k=>sum(events.filter(e=>e.type===k),e=>e.minutes))
+ const excess=sum(mins,(n,i)=>Math.max(0,n-db.settings[Object.keys(fun)[i]]))
+ const prepaid=db.orders.filter(o=>o.item==='play'&&o.date===date).length*30
+ const over=Math.max(0,Math.max(excess,sum(mins)-db.settings.total)-prepaid)
+ return {mins,prepaid,over,cost:Math.ceil((over+Math.max(0,over-R.soft))*R.extraPrice)}
+}
+export const sportMark=e=>e.type==='run'&&e.distance&&e.seconds?{label:'Бег · '+e.distance+' км',value:-e.seconds,result:duration(e.seconds)}
+ :e.type==='strength'&&e.best?{label:e.exercise||e.title,value:e.best,result:e.best+' повт.'}:null
+export function duration(sec){return [Math.floor(sec/3600)||null,Math.floor(sec/60)%60,sec%60].filter(x=>x!==null).map(v=>String(v).padStart(2,'0')).join(':')}
+export function projected(events){
+ const best=new Map()
+ return events.slice().sort(chron).map(e=>{
+  const record=sportMark(e)
+  if(record&&e.kind==='activity'&&(!best.has(record.label)||record.value>best.get(record.label))){
+   best.set(record.label,record.value)
+   return {...e,kind:'record',title:record.label,result:record.result,auto:true}
+  }
+  return e
+ })
+}
+export function finance(events,settings){
+ const total=type=>Math.round(sum(events.filter(e=>e.type===type),e=>e.amount)*100)/100
+ const income=total('income'),expense=total('expense'),saving=total('saving'),withdraw=total('withdraw')
+ const net=saving-withdraw
+ return {income,expense,saving,withdraw,net,cash:settings.cash+income-expense-net,reserve:Math.min(settings.reserve,Math.max(0,net)),buffer:Math.max(0,net-settings.reserve),
+ impulsive:sum(events.filter(e=>e.type==='expense'&&e.impulse),e=>e.amount)}
+}
+export function tally(events){
+ return {distance:sum(events,e=>e.distance),volume:sum(events,e=>e.volume),study:sum(events.filter(e=>e.aspects[0]==='learn'),e=>e.minutes),
+ words:sum(events,e=>e.words),posts:events.filter(e=>e.type==='post').length,
+ training:events.filter(e=>e.aspects[0]==='sport'&&['activity','record'].includes(e.kind)&&e.type!=='morning').length,
+ records:events.filter(e=>e.kind==='record').length,projects:new Set(events.filter(e=>e.kind==='project'&&e.progress===100).map(key)).size}
+}
+const maxGap=R.stale
+export const keyAreas=Object.keys(maxGap)
+function summaryScore(values,bonus=0){
+ if(!values.length)return {score:null,performance:null,balance:null,penalty:0}
+ const performance=avg(values)
+ const downside=sum(values,n=>Math.pow(Math.max(0,50-n)/50,2))
+ const balance=clamp(Math.round(100-Math.sqrt(sum(values,s=>Math.max(0,performance-s)**2)/values.length)*2),0,100)
+ const penalty=Math.round(12*downside),cap=Math.min(...values)<18&&values.length>=3?74:100
+ const score=clamp(Math.round(performance*.90+balance*.10-penalty+bonus),0,cap)
+ return {score,performance,balance,penalty}
+}
+function grade(db,day,tasks,events,paid){
+ const done=new Set(events.map(e=>e.task))
+ const expected=tasks.filter(t=>available(db,t.date,t.a)&&!['excused','moved','protected','cancelled'].includes(t.state)&&t.type!=='morning'&&t.a!=='rest')
+ const scores={},context=day||{}
+ for(const a of aspects.map(v=>v.id).filter(k=>k!=='rest')){
+  const ts=expected.filter(t=>t.a===a),es=events.filter(e=>e.aspects[0]===a&&paid.get(e.id)>0)
+  const w=t=>[3,2,1][t.tier]*(t.id===context.quest?1.5:1)
+  const complete=ts.length?sum(ts,t=>w(t)*(done.has(t.id)?1:(t.progress||0)/100))/sum(ts,w):0
+  const effort=sum(es,e=>paid.get(e.id))
+  if(!ts.length&&!effort)continue
+  if(!available(db,day.date,a))continue
+  const result=ts.length?Math.round(complete*80+Math.min(20,effort/7)):Math.min(92,Math.round(45+Math.sqrt(effort)*4))
+  scores[a]=result
+ }
+ const keys=Object.keys(scores).filter(k=>keyAreas.includes(k))
+ const selection=keys.length?keys:Object.keys(scores)
+ const generated=summaryScore(selection.map(k=>scores[k]))
+ if(generated.score!=null&&!keys.length)generated.score=Math.min(74,generated.score)
+ return {...generated,scores,expected:expected.length,done:expected.filter(t=>done.has(t.id)).length}
+}
+export function payout(score,period,ratio=1){
+ const multiplier=R.multipliers[rankIndex(score)]||0
+ const [q,s]=R.rewards[period]
+ return {q:Math.round(q*multiplier*ratio),s:Math.round(s*multiplier*ratio)}
+}
+export function statistics(db,rows,period,date){
+ const [start,end]=bounds(date,period),entries=rows.filter(r=>inside(r.date,start,end)),events=entries.flatMap(r=>r.events)
+ const known=entries.filter(r=>r.day&&closed(r.day))
+ const assessments=known.filter(r=>r.score!=null)
+ const scores={}
+ for(const a of aspects){
+  const v=assessments.map(r=>r.scores[a.id]).filter(Number.isFinite)
+  if(v.length)scores[a.id]=avg(v)
+ }
+ const money=finance(events,db.settings)
+ const monthCount=new Set(known.map(r=>r.date.slice(0,7))).size
+ if(period!=='week'&&monthCount&&events.some(e=>e.amount)){
+  const goal=(db.settings.reserve+db.settings.buffer)*monthCount
+  if(goal)scores.money=Math.round(clamp(money.net/goal,0,1)*95+5)
+ }
+ const points=keyAreas.map(a=>scores[a]).filter(Number.isFinite)
+ const totals=tally(events),days=span(start,end)+1
+ const strategic=Math.min(5,events.filter(e=>e.kind==='project'&&e.progress===100&&e.weight>=4).length*3)
+ const grade=summaryScore(points.length?points:assessments.map(r=>r.score),strategic)
+ const reward=payout(grade.score,period,Math.min(1,known.length/days))
+ return {start,end,days,observed:entries.length,closed:known.length,graded:assessments.length,...grade,scores,reward,strategic,
+  counts:aspects.map(a=>events.filter(e=>e.aspects.includes(a.id)).length),xp:sum(entries,e=>e.xp),hp:avg(entries.map(e=>e.hp).filter(Number.isFinite)),
+  sleep:avg(entries.map(e=>sleep(e.day)).filter(Number.isFinite)),money,...totals,done:sum(known,r=>r.completed),tasks:sum(known,r=>r.planned),
+  moments:entries.flatMap(r=>r.events.filter(e=>['achievement','record'].includes(e.kind)||e.kind==='project'&&e.progress===100).map(e=>({date:e.date,title:e.title}))).slice(0,60)}
+}
+export function reportsDue(db,rows,now){
+ const existing=new Set(db.reports.map(r=>r.id)),newReports=[]
+ for(const p of ['week','month','quarter','year']){
+  for(const r of rows){
+   if(!r.day&&!r.events.length&&!r.notes.length)continue
+   const [date,end]=bounds(r.date,p),rid=p+'_'+date
+   if(end>=now||existing.has(rid)||db.days.some(d=>d.status==='open'&&inside(d.date,date,end)))continue
+   const summary=statistics(db,rows,p,date)
+   existing.add(rid)
+   newReports.push({id:rid,date,end,period:p,summary,version:R.version,opened:false})
+  }
+ }
+ return newReports
+}
+export function build(db,now=today()){
+ const rows=[],byDate=new Map(),ledger=[],paid=new Map(),skills=new Map(),gap={},growth=new Map(),achievements=[],achieved=new Set(),projects=new Map()
+ const dates=new Set([now,...db.days.map(x=>x.date),...db.events.map(e=>e.date),...db.tasks.map(t=>t.date),...db.notes.map(t=>t.date),...db.orders.map(t=>t.date),...db.reports.map(r=>shift(r.end,1))])
+ const facts=projected(db.events)
+ const events=new Map(),tasks=new Map()
+ for(const [list,idx] of [[facts,events],[db.tasks,tasks]])for(const e of list){if(!idx.has(e.date))idx.set(e.date,[]);idx.get(e.date).push(e)}
+ let xp=0,level=1,earned=0,q=0,s=0
+ const complete=new Set(db.events.filter(e=>e.task).map(e=>e.task))
+ const add=(date,label,dq,ds)=>{
+  if(!dq&&!ds)return
+  q+=dq;s+=ds;ledger.push({date,label,q:dq,s:ds})
+ }
+ const badge=(date,name,label)=>{if(!achieved.has(name)){achieved.add(name);achievements.push({date,name,label})}}
+ const ranksBlocked=()=>keyAreas.filter(a=>(gap[a]||0)>=maxGap[a])
+ for(const date of [...dates].sort()){
+  const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
+  const hp=energy(day,es),seen=new Map(),routines=new Map()
+  let gained=0,small=0,recordReward=0
+  for(const e of es){
+   const a=e.aspects[0],metric=e.skill||e.title,group=a+'|'+(e.type==='strength'?'strength':metric.trim().toLowerCase())
+   const times=seen.get(group)||0
+   seen.set(group,times+1)
+   let w=e.weight??({activity:2,topic:0,achievement:3,record:3,project:2}[e.kind]||0)
+   if(['rest','money'].includes(a)||['morning','stats','contact'].includes(e.type))w=0
+   if(e.type==='routine')w=Math.min(w,1)
+   if(e.kind==='topic')w=0
+   let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
+   if(w===1){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
+   if(e.kind==='project'){
+    const before=projects.get(key(e))
+    if(e.progress===0||before&&before.peak>=e.progress)credit=0
+    if(credit&&e.progress===100&&w===4&&!before?.bonus)credit+=R.milestone
+    projects.set(key(e),{...e,peak:Math.max(before?.peak||0,e.progress),bonus:before?.bonus||e.progress===100})
+    if(e.progress===100)badge(date,'Завершённый проект',e.title)
+   }
+   if(e.kind==='record'){
+    badge(date,'Личный рекорд',e.title+' · '+e.result)
+    if(credit)recordReward+=3
+   }
+   if(e.kind==='achievement')badge(date,e.title,e.note||'Достижение')
+   if(e.type==='run'&&e.distance>=5)badge(date,'Пять километров','Завершена дистанция от 5 км')
+   paid.set(e.id,credit);gained+=credit
+   if(credit||e.type==='morning'&&times===0)small++
+   if(credit&&e.skill&&a!=='home'&&a!=='media'&&e.quality!=='read'){
+    const k=a+'|'+e.skill.toLowerCase().trim()
+    const sk=skills.get(k)||{name:e.skill,a,points:0,peak:0,dates:[],idle:0}
+    const value=Math.min(12,Math.max(1,Math.round(Math.sqrt(credit)*(e.quality==='test'?1.25:.75))))
+    sk.points+=value;sk.peak=Math.max(sk.peak,sk.points);sk.last=date;sk.idle=0;sk.dates.push({date,value:sk.points})
+    skills.set(k,sk);growth.set(k,(growth.get(k)||0)+value)
+   }
+  }
+  const finished=closed(day),isPast=date<=now
+  const gradeResult=finished?grade(db,day,ts,es,paid):{score:null,scores:{}}
+  const reward=payout(gradeResult.score,'day')
+  const over=extra(db,date,es)
+  const penalty=finished&&day.breach&&day.severity===0&&hp>=60&&day.tension<4?5:0
+  if(finished){
+   for(const a of keyAreas){
+    if(!available(db,date,a))continue
+    if(es.some(e=>e.aspects[0]===a&&(paid.get(e.id)>=10||a==='money'&&e.type==='saving')))gap[a]=0
+    else if((a!=='work'||ts.some(t=>t.a==='work'&&!t.state))&&(a!=='money'||es.some(e=>e.amount)))gap[a]=(gap[a]||0)+1
+   }
+   for(const sk of skills.values()){
+    if(sk.last===date||!available(db,date,sk.a))continue
+    sk.idle++
+    if(sk.idle>14&&sk.idle%7===0)sk.points=Math.max(0,sk.points-1)
+   }
+  }
+  if(isPast){
+   xp+=gained
+   add(date,'Активность',Math.min(5,small),0)
+   add(date,'Личный рекорд',Math.min(6,recordReward),0)
+   add(date,'Итоги дня',reward.q,reward.s)
+   for(const rep of db.reports.filter(r=>shift(r.end,1)===date))add(date,'За период до '+rep.end,rep.summary.reward.q,rep.summary.reward.s)
+   if(over.cost)add(date,'Дополнительный отдых',-over.cost,0)
+   if(penalty)add(date,'Подтверждённое нарушение',-penalty,0)
+   for(const o of db.orders.filter(o=>o.date===date))add(date,trade[o.item].name,o.unit==='q'?-o.cost:0,o.unit==='s'?-o.cost:0)
+   if(xp>=earned+step(level)&&growth.size>=2&&!ranksBlocked().length&&q>-R.debt.q&&s>-R.debt.s){
+    earned+=step(level);level++;growth.clear();add(date,'Уровень '+level,20,level%10===0?3:1)
+    if(level%10===0)badge(date,'Уровень '+level,'Рубеж развития')
+   }
+  }
+  const plan=ts.filter(t=>!['cancelled','excused','moved'].includes(t.state)&&(available(db,t.date,t.a)||complete.has(t.id)))
+  const row={date,day,events:es,notes,tasks:ts,hp,xp:gained,extra:over,reward,...gradeResult,penaltyScore:gradeResult.penalty??0,penalty,planned:plan.length,completed:plan.filter(t=>complete.has(t.id)).length}
+  rows.push(row);byDate.set(date,row)
+ }
+ const blocked=ranksBlocked()
+ return {rows,byDate,ledger,paid,skills,gap,level,earned,xp,q,s,projects,complete,achievements,growth,blocked,critical:q<=-R.debt.q||s<=-R.debt.s}
+}

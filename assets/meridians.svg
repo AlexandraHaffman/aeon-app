@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="none" fill="none">
+ <defs>
+  <linearGradient id="line" x2="1" y2=".2"><stop stop-color="#86caff"/><stop offset=".25" stop-color="#c5eaff" stop-opacity=".58"/><stop offset=".58" stop-color="#e4ccff"/><stop offset="1" stop-color="#ac8bff"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fff"/><stop offset=".2" stop-color="#b9bcff" stop-opacity=".65"/><stop offset="1" stop-color="#7764ff" stop-opacity="0"/></radialGradient>
+  <g id="star"><circle r="20" fill="url(#light)"/><path d="M-15 0 Q-1-1 0-14 Q1-1 15 0 Q1 1 0 14 Q-1 1-15 0" fill="#fff"/></g>
+  <g id="axis" stroke="url(#line)" stroke-width="1.6"><path d="M0 0H800"/><path d="M0-5H800" stroke-dasharray="1 8" opacity=".6"/></g>
+ </defs>
+ <g stroke="url(#line)" stroke-width="1.35">
+  <path d="M-38 327Q400-147 838 327M-48 327Q400-165 848 327" opacity=".32"/>
+  <path d="M-55 16C221 340 580 413 840 132M-48 152C149 381 487 369 842-18" opacity=".35"/>
+  <path d="M-45 192Q400 457 845 192M-45 191Q400 480 845 191" opacity=".32" stroke-dasharray="2 6"/>
+  <path d="M400-40V450" opacity=".42" stroke-dasharray="3 9"/>
+  <ellipse cx="400" cy="187" rx="268" ry="116" opacity=".22"/>
+  <circle cx="400" cy="187" r="166" opacity=".24"/>
+  <circle cx="400" cy="187" r="172" stroke-dasharray="1 7" opacity=".32"/>
+ </g>
+ <g opacity=".28"><use href="#axis" y="72"/><use href="#axis" y="302"/></g>
+ <g fill="#e3eaff" opacity=".8">
+  <circle cx="200" cy="72" r="2.4"/><circle cx="400" cy="72" r="2"/><circle cx="600" cy="72" r="2.4"/>
+  <circle cx="200" cy="302" r="2.4"/><circle cx="400" cy="302" r="2"/><circle cx="600" cy="302" r="2.4"/>
+ </g>
+ <use href="#star" x="400" y="187"/><use href="#star" x="204" y="131" opacity=".84"/><use href="#star" x="600" y="271" opacity=".85"/>
+ <path d="M400 165l12 22-12 22-12-22z" stroke="#dacffa" opacity=".53"/>
+</svg>

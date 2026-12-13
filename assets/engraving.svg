@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" preserveAspectRatio="none" fill="none">
+ <defs>
+ <linearGradient id="ink"><stop stop-color="#b9cfff" stop-opacity=".12"/><stop offset=".52" stop-color="#b4c5ff"/><stop offset=".92" stop-color="#e7deff" stop-opacity=".68"/><stop offset="1" stop-color="#cabdff" stop-opacity=".3"/></linearGradient>
+ <g id="spark" fill="#f6faff"><path d="M-19 0C-2-1-2-2 0-12 2-2 2-1 19 0 2 1 2 2 0 12-2 2-2 1-19 0"/></g>
+ </defs>
+ <g stroke="url(#ink)" stroke-width="1.25">
+  <path d="M-20 102C350 195 721 93 808-22M-30 109C380 211 741 87 823-21" opacity=".58"/>
+  <path d="M234-12Q680-4 837 240M379-38C452 29 650 100 810 98" opacity=".5"/>
+  <path d="M177-20Q655-27 800 206" stroke-dasharray="2 7" opacity=".58"/>
+  <ellipse cx="589" cy="19" rx="163" ry="37" transform="rotate(-16 589 19)" opacity=".48"/>
+  <circle cx="706" cy="37" r="180" opacity=".28"/>
+  <circle cx="706" cy="37" r="173" stroke-dasharray="1 6" opacity=".54"/>
+ </g>
+ <use href="#spark" x="627" y="74"/><use href="#spark" x="444" y="33"/>
+ <g fill="#dedcff"><circle cx="526" cy="39" r="3"/><circle cx="687" cy="50" r="2.5"/><circle cx="468" cy="115" r="3"/></g>
+</svg>

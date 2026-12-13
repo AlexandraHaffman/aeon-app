@@ -1,0 +1,82 @@
+// The journal is the source of truth. Stars and links are read-only projections.
+export const aspects = [
+ ['work','Работа','#39baf2','Проекты и рабочие процессы'],
+ ['sport','Атлетика','#ff334e','Тренировки и личные рекорды'],
+ ['learn','Познание','#43ebb1','Языки, навыки и исследования'],
+ ['art','Творчество','#ffb03e','Произведения и творческие проекты'],
+ ['money','Финансы','#a673ff','Накопления и финансовые цели'],
+ ['media','Присутствие','#ff68b8','Публикации и развитие аудитории'],
+ ['home','Пространство','#d6e3fc','Дом и обустройство'],
+ ['rest','Отдых','#4b6aff','Поездки и впечатления']
+].map(([id,name,color,desc])=>({id,name,color,desc}))
+export const A=Object.fromEntries(aspects.map(a=>[a.id,a]))
+export const kinds={project:'Проект',record:'Рекорд',achievement:'Достижение',topic:'Направление',month:'Звезда месяца',activity:'Обычное дело'}
+export const plural=(n,one,two,five)=>n%100>10&&n%100<20?five:n%10===1?one:n%10>=2&&n%10<=4?two:five
+export const stars=n=>n+' '+plural(n,'звезда','звезды','звёзд')
+export const months=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь']
+export const monthName=date=>months[Number(date.slice(5,7))-1]+' '+date.slice(0,4)
+export function valid(e){
+ const str=(s,max)=>typeof s==='string'&&s.trim().length>0&&s.length<=max
+ return !!e && str(e.id,80)&&/^[\w-]+$/.test(e.id)&&str(e.title,90)&&
+  typeof e.kind==='string'&&Object.hasOwn(kinds,e.kind)&&e.kind!=='month'&&Array.isArray(e.aspects)&&
+  e.aspects.length>0&&e.aspects.length<=2&&new Set(e.aspects).size===e.aspects.length&&
+  e.aspects.every(k=>typeof k==='string'&&Object.hasOwn(A,k))&&typeof e.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date)&&
+  Number.isFinite(Date.parse(e.date))&&new Date(e.date).toISOString().slice(0,10)===e.date&&
+  (e.note===undefined||typeof e.note==='string'&&e.note.length<=1000)&&
+  (e.kind!=='project'||(Number.isInteger(e.progress)&&e.progress>=0&&e.progress<=100))&&
+  (e.kind!=='record'||str(e.result,64))&&(!e.parent||str(e.parent,240))
+}
+export function unpack(data){
+ if(data?.app!=='aeon-nexus'||data.version!==1||!Array.isArray(data.events)||!data.events.every(valid)||
+ new Set(data.events.map(e=>e.id)).size!==data.events.length)throw Error('Нужна резервная копия NEXUS версии 1 без ошибок в записях.')
+ return data.events
+}
+export const pack=events=>JSON.stringify({app:'aeon-nexus',version:1,events},null,2)
+export const key=e=>['record','project','topic'].includes(e.kind)?e.kind+':'+[...e.aspects].sort().join('+')+':'+e.title.trim().toLowerCase().replace(/\s+/g,' '):'event:'+e.id
+export const monthKey=(a,d)=>a+':'+d.slice(0,7)
+export function derive(events,year='',until=''){
+ const nodes=new Map(), links=new Map(), groups=new Map(), pairs=[]
+ const put=(id,kind,aspects,title,e)=>{
+  if(!nodes.has(id))nodes.set(id,{id,kind,aspects,title,history:[],near:new Set()})
+  const n=nodes.get(id)
+  n.history.push(e)
+  n.date=e.date
+  if(kind==='project')n.progress=e.progress
+  if(kind==='record')n.result=e.result
+  return n
+ }
+ function link(l,r,t){
+  if(!nodes.has(l)||!nodes.has(r)||l===r||nodes.get(l).near.has(r))return
+  let a=nodes.get(l),b=nodes.get(r)
+  a.near.add(r);b.near.add(l);links.set(links.size,{a,b,t})
+ }
+ const sorted=events.filter(e=>(!year||e.date.startsWith(year))&&(!until||e.date.slice(0,7)<=until)).sort((a,b)=>a.date.localeCompare(b.date))
+ for(const e of sorted){
+  const id=key(e)
+  if(e.kind!=='activity'){
+   put(id,e.kind,e.aspects,e.title,e)
+   if(e.parent)pairs.push([e.parent,id,'topic'])
+  }
+  for(const a of e.aspects){
+   const mid=monthKey(a,e.date)
+   put(mid,'month',[a],monthName(e.date),e)
+   pairs.push([mid,id,'month'])
+   if(e.parent&&e.kind==='activity')pairs.push([mid,e.parent,'month'])
+  }
+ }
+ for(const n of nodes.values()){
+  for(const a of n.aspects){
+   if(!groups.has(a))groups.set(a,[])
+   groups.get(a).push(n)
+  }
+ }
+ for(const p of pairs)link(...p)
+ for(const group of groups.values()){
+  let prev
+  for(const node of group.filter(n=>n.kind==='month')){
+   if(prev&&prev.date.slice(0,4)===node.date.slice(0,4))link(prev.id,node.id,'time')
+   prev=node
+  }
+ }
+ return {nodes,groups,links:[...links.values()],events:sorted}
+}

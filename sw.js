@@ -1,0 +1,69 @@
+const version = "32523ddc5c2b55e65850"
+const resources = [
+  "index.html",
+  "nexus.html",
+  "manifest.webmanifest",
+  "style.css",
+  "aeon.css",
+  "celestial.css",
+  "aeon.js",
+  "archive.js",
+  "core.js",
+  "demo.js",
+  "emblems.js",
+  "engine.js",
+  "main.js",
+  "rules.js",
+  "space.js",
+  "ui.js",
+  "visual.js",
+  "assets/Manrope_400Regular.ttf",
+  "assets/Manrope_700Bold.ttf",
+  "assets/aeon.svg",
+  "assets/mark.svg",
+  "assets/dial.svg",
+  "assets/engraving.svg",
+  "assets/meridians.svg",
+  "assets/veil.webp",
+  "assets/sky.webp",
+  "assets/gas.webp",
+  "assets/dawn.webp",
+  "assets/optics.webp",
+  "assets/phases.webp",
+  "assets/spiral.webp",
+  "assets/icon-180.png",
+  "assets/icon-192.png",
+  "assets/icon-512.png",
+  "offline.js"
+]
+// Version and resource allowlist are prepended by build-app.mjs.
+// Only handle this application's files, even on a shared Pages host.
+const base = self.registration.scope
+const prefix = 'aeon-offline:' + base + ':'
+const cacheName = prefix + version
+const allowed = new Set(resources.map(path => new URL(path,base).href))
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName)
+    await cache.addAll([...allowed].map(url => new Request(url, {cache:'reload'})))
+  })())
+})
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const old = (await caches.keys()).filter(key => key.startsWith(prefix) && key !== cacheName)
+    await Promise.all(old.map(key => caches.delete(key)))
+    await self.clients.claim()
+  })())
+})
+self.addEventListener('fetch', event => {
+  const request = event.request
+  if (request.method !== 'GET' || !request.url.startsWith(base)) return
+  const url = new URL(request.url)
+  url.search = ''
+  url.hash = ''
+  const key = url.href === base ? base + 'index.html' : url.href
+  if (!allowed.has(key)) return
+  event.respondWith(caches.open(cacheName).then(cache => cache.match(key))
+    .catch(() => undefined).then(cached => cached || fetch(request)))
+})

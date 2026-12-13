@@ -1,0 +1,95 @@
+import {valid,unpack,A,aspects} from './core.js'
+import {trade,types} from './rules.js'
+
+export const dbKey='aeon.archive.2',oldKey='aeon.nexus.events.1'
+export const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+export const id=()=>crypto.randomUUID()
+const tables=['events','tasks','days','habits','intervals','orders','notes','reports']
+const okDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
+const text=(s,max=1000)=>typeof s==='string'&&s.length<=max
+const number=n=>Number.isFinite(n)&&Math.abs(n)<=1e12
+const token=s=>text(s,90)&&/^[a-zA-Z0-9_-]+$/.test(s)
+const key=e=>e.id||e.date
+export const defaults={reserve:30000,buffer:10000,threads:30,shorts:20,mobile:30,pc:30,total:110,artGoal:3,languageGoal:5,theme:'iris',cash:0}
+export function empty(events=[]){
+ return {app:'aeon',version:2,revision:0,since:today(),settings:{...defaults},events,days:[],tasks:[],habits:[],intervals:[],orders:[],reports:[],notes:[]}
+}
+export function verify(db){
+ const bad=()=>{throw Error('Копия повреждена или имеет несовместимую версию. Данные не изменены.')}
+ const index=(v,n)=>v==null||Number.isInteger(v)&&v>=0&&v<=n
+ if(!db||Object.hasOwn(db,'__proto__')||db.app!=='aeon'||db.version!==2||!okDate(db.since)||!Number.isSafeInteger(db.revision)||!db.settings)bad()
+ for(const k of Object.keys(defaults))if(k==='theme'?!['iris','ice','rose'].includes(db.settings[k]):!number(db.settings[k])||db.settings[k]<0)bad()
+ for(const t of tables){
+  if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
+ }
+ if(db.days.filter(d=>d.status==='open').length>1)throw Error('Есть два открытых дня. Завершите текущий день перед объединением.')
+ for(const k of ['task','license']){
+  const ids=db.events.map(e=>e[k]).filter(Boolean)
+  if(ids.length!==new Set(ids).size)throw Error('Найдены разные записи для одной задачи или лицензии. Журнал оставлен без изменений.')
+ }
+ for(const e of db.events){
+  if(!index(e.weight,4)||!index(e.load,5)||e.type&&!Object.hasOwn(types[e.aspects?.[0]]||{},e.type)&&e.type!=='morning')bad()
+  if(!valid(e)||e.task&&!token(e.task)||e.license&&!token(e.license))bad()
+  for(const k of ['minutes','load','distance','seconds','amount','count','extra','weight','words','correct','volume','best','followers','views','errors','setsCount'])if(e[k]!=null&&(!number(e[k])||e[k]<0))bad()
+  for(const k of ['skill','type','category','sets','time','metric','project','mode','exercise','quality','source','targetName'])if(e[k]!=null&&!text(e[k]))bad()
+ }
+ for(const x of [...db.tasks,...db.habits]){
+  if(!text(x.title,90)||!Object.hasOwn(A,x.a)||![0,1,2].includes(x.tier)||x.due&&!okDate(x.due)||x.habit&&!token(x.habit)||x.progress!=null&&(!number(x.progress)||x.progress<0||x.progress>100))bad()
+  if(!index(x.weight,4)||x.state&&!['missed','moved','protected','excused','cancelled'].includes(x.state)||x.state==='moved'&&!okDate(x.to)||x.history&&!Array.isArray(x.history)||x.end&&!okDate(x.end))bad()
+  if(x.week&&(!Array.isArray(x.week)||x.week.some(n=>!Number.isInteger(n)||n<0||n>6)))bad()
+ }
+ for(const h of db.habits)if(!h.week?.length)bad()
+ for(const d of db.days){
+  if(!index(d.mood,9)||!index(d.context,6)||!index(d.tension,5)||!index(d.health,3)||!index(d.severity,3)||!index(d.nap,720)||!index(d.sweet,5))bad()
+  for(const t of [d.bed,d.wake])if(t&&(!text(t,5)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))bad()
+ }
+ for(const d of db.days)if(!['open','closed','recovered'].includes(d.status)||d.quest&&!token(d.quest)||d.charge&&!token(d.charge)||d.note&&!text(d.note,3000)||d.paused&&(!Array.isArray(d.paused)||d.paused.some(a=>!Object.hasOwn(A,a))))bad()
+ for(const o of db.orders)if(!token(o.item)||!Object.hasOwn(trade,o.item)||o.unit!==trade[o.item].unit||!number(o.cost)||o.cost<0)bad()
+ for(const n of db.notes)if(!text(n.title)||!text(n.text??'',3000))bad()
+ for(const i of db.intervals)if(!index(i.context,6)||!okDate(i.end)||i.end<i.date||!text(i.title,90)||i.paused&&(!Array.isArray(i.paused)||i.paused.some(a=>!Object.hasOwn(A,a))))bad()
+ for(const r of db.reports){
+  const s=r.summary
+  if(!okDate(r.end)||r.date>r.end||!['week','month','quarter','year'].includes(r.period)||r.id!==r.period+'_'+r.date||!s||!Array.isArray(s.counts)||s.counts.length!==aspects.length||!s.counts.every(number))bad()
+  if(!Array.isArray(s.moments)||s.moments.some(m=>!m||!okDate(m.date)||!text(m.title,90))||!s.money||!s.scores||!s.reward||!number(s.reward.q)||!number(s.reward.s)||!index(s.score,100))bad()
+  for(const k of ['observed','days','closed','graded','xp','study','distance','words','done','tasks','training','records','projects'])if(!number(s[k]))bad()
+  if(!index(s.hp,100)||!index(s.sleep,1440)||!Object.values(s.money).every(number)||!Object.values(s.scores).every(number))bad()
+ }
+ return db
+}
+
+export function decode(data){
+ if(data?.app==='aeon-nexus')return verify(empty(unpack(data)))
+ return verify(data)
+}
+export function read(storage=localStorage){
+ const raw=storage.getItem(dbKey)
+ if(raw!=null)return verify(JSON.parse(raw))
+ const old=storage.getItem(oldKey)
+ return old==null?empty():decode(JSON.parse(old))
+}
+// Copy-on-write keeps the last good in-memory state if validation, storage or a concurrent edit fails.
+export function write(before,change,storage=localStorage){
+ const next=structuredClone(before)
+ change(next)
+ next.revision=before.revision+1
+ verify(next)
+ if(read(storage).revision!==before.revision)throw Error('Журнал изменился в другой вкладке. Обновите страницу перед записью.')
+ try{storage.setItem(dbKey,JSON.stringify(next))}catch{throw Error('Сохранить не удалось. Проверьте доступ к хранилищу и свободное место.')}
+ return next
+}
+export function combine(left,right){
+ const db=structuredClone(left)
+ for(const t of tables){
+  const seen=new Set(db[t].map(t==='days'?x=>x.date:key))
+  for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
+ }
+ if(!tables.some(k=>left[k].length))db.settings=right.settings
+ if(right.since<db.since)db.since=right.since
+ return verify(db)
+}
+export function download(db){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}))
+ a.download='AEON-'+today()+'.json';document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
