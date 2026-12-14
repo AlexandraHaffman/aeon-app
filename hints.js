@@ -1,0 +1,294 @@
+import {A,key} from './core.js'
+import {icon,esc} from './ui.js'
+
+function popup(name,html){
+ const d=document.createElement('dialog')
+ d.className='aidBox'
+ d.setAttribute('aria-label',name)
+ d.innerHTML='<div class="aidHead"><h2>'+esc(name)+'</h2><button type="button" aria-label="Закрыть">'+icon('close')+'</button></div>'+html
+ document.body.append(d)
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclick=e=>{
+  if(e.target!==d)return
+  const r=d.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()
+ }
+ d.onclose=()=>d.remove()
+ d.showModal()
+ return d
+}
+
+// Keep the real value in the form. Browsing, changing filters and cancelling never modify it.
+export const parentField='<div class="attach"><input type="hidden" name="parent" id="parent"><span>Проект или направление</span><button type="button" aria-haspopup="dialog" data-parent></button></div>'
+export function bindParent(events,base,areas){
+ const value=document.getElementById('parent'),button=document.querySelector('[data-parent]')
+ if(!button)return
+ const index=new Map(),self=base&&key(base)
+ for(const e of events){
+  if(e.kind!=='project'&&e.kind!=='topic')continue
+  const id=key(e)
+  if(id===self)continue
+  if(!index.has(id)||index.get(id).date<=e.date)index.set(id,e)
+ }
+ if(!index.size&&!base?.parent){button.parentElement.hidden=true;return}
+ function choose(id){
+  value.value=id
+  const selected=index.get(id)
+  const title=selected?.title||(id?'Сохранённая связь':'Нет')
+  button.innerHTML='<span>'+esc(title)+'</span>'+icon('down')
+  button.setAttribute('aria-label','Проект или направление · '+title)
+ }
+ choose(base?.parent||'')
+ button.onclick=()=>{
+  const active=areas().filter(Boolean)
+  const related=e=>e.aspects.some(a=>active.includes(a))
+  const rows=[...index].sort(([,a],[,b])=>Number(a.progress===100)-Number(b.progress===100)||b.date.localeCompare(a.date)||a.title.localeCompare(b.title,'ru'))
+  const d=popup('Проект или направление',
+   '<div class="aidFilter"><input type="search" aria-label="Поиск по названию" placeholder="Поиск по названию" autocomplete="off">'+
+   '<div class="aidModes"><button type="button">По Аспектам</button><button type="button">Все</button></div>'+
+   '<p></p><button class="detach" type="button">Без связи</button></div><div class="aidList"></div>')
+  const query=d.querySelector('input'),[local,all]=d.querySelectorAll('.aidModes button'),list=d.querySelector('.aidList')
+  let global=false
+  const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е')
+  function render(){
+   const term=normalize(query.value)
+   // A search also finds projects outside the current Aspects.
+   const showAll=global||!!term
+   local.setAttribute('aria-pressed',String(!showAll))
+   all.setAttribute('aria-pressed',String(showAll))
+   d.querySelector('p').textContent=showAll?'Все Аспекты':active.map(a=>A[a].name).join(' · ')
+   const visible=rows.filter(([,e])=>(showAll||related(e))&&normalize(e.title).includes(term))
+   list.innerHTML=visible.map(([id,e])=>'<button type="button" data-choice="'+esc(id)+'" aria-pressed="'+(value.value===id)+'"><span>'+esc(e.title)+'</span><small>'+
+    (e.kind==='topic'?'Направление':e.progress===100?'Завершён':'Проект · '+e.progress+'%')+' · '+e.aspects.map(a=>A[a].name).join(' + ')+'</small></button>').join('')||
+    '<p>'+(showAll?'Совпадений нет. Попробуйте другое название.':'Здесь пока нет проектов и направлений. Посмотрите «Все» или оставьте запись без связи.')+'</p>'
+   list.scrollTop=0
+  }
+  local.onclick=()=>{global=false;query.value='';render()}
+  all.onclick=()=>{global=true;render()}
+  query.oninput=render
+  d.querySelector('.detach').onclick=()=>{choose('');d.close()}
+  list.onclick=e=>{const b=e.target.closest('button');if(b){choose(b.dataset.choice);d.close()}}
+  render()
+ }
+}
+
+const kindTips={
+ activity:'Разовое занятие, например поездка или урок. Можно связать с проектом. Процент его готовности останется прежним.',
+ project:'Дело с конечным результатом. Укажите общую готовность. Для продолжения используйте то же название и те же Аспекты.',
+ achievement:'Отдельный результат, который хочется сохранить как самостоятельную звезду в Нексусе.',
+ record:'Лучший результат с измеримым значением. Одинаковые названия и Аспекты объединяют историю рекорда.',
+ topic:'Долгосрочное направление без конечного процента, например изучение языка. К нему можно привязывать занятия.'
+}
+const fieldTips={
+ second:'Выберите, если занятие относится сразу к двум Аспектам. Оно получит дополнительную связь в Нексусе. Дополнительные XP не начисляются. Покупки в поездке записываются отдельно в Финансах.',
+ parent:'Связывает запись с существующим проектом или направлением в Нексусе. Сначала видны проекты выбранных Аспектов. «Все» и поиск охватывают весь журнал. Для самостоятельного события оставьте «Нет».',
+ progress:'Сколько готово от всего проекта на эту дату. Если было 60% и сделана ещё десятая часть, укажите 70%. При 100% проект считается завершённым.',
+ title:'Короткое название для Хроники и Нексуса. Для продолжения проекта сохраняйте название и набор Аспектов.',
+ skill:'Под этим названием собирается практика в Мастерстве. Используйте одно и то же название для занятий одним навыком.',
+ weight:'Масштаб влияет на базовый опыт. Рутина даёт 0 XP, небольшой результат 10, обычный 30, значимый 70, крупный 160. Повторы и лимиты могут уменьшить награду. Финансы и отдых опыта не дают.',
+ task:'Свяжите результат с задачей того же дня. Задача закроется без повторной записи. Для спонтанного занятия оставьте «Вне плана».',
+ a:'Выберите сферу жизни, к которой относится запись. Она определяет, где искать результат.',
+ tier:'«Основа» — самое важное, «Баланс» — обычный план, «Пик» — дополнительная цель. Их вес при оценке плана равен 3, 2 и 1 соответственно.',
+ due:'Крайний срок. Поле «В план на» задаёт день, когда предстоит заняться задачей.',
+ date:'Дата, под которой появится запись. Для прошедшего события выберите день, когда оно произошло.',
+ time:'Время события в Хронике. При записи задним числом можно заменить текущее время.',
+ note:'Необязательные детали для себя. Можно оставить воспоминание или пояснить результат.',
+ minutes:'Общая длительность в минутах. Например, для четырёх часов введите 240.',
+ amount:'Введите положительную сумму в рублях. Вид операции определит, как изменится остаток.',
+ category:'Уточняет группу записи. Для сравнения похожих занятий или расходов выбирайте одну категорию.',
+ impulse:'Отметьте спонтанную покупку, чтобы видеть такие траты отдельно в аналитике.',
+ license:'Используйте приобретённую лицензию один раз для подходящей покупки. Сумма всё равно учитывается в расходах.',
+ budget:'Подтверждение, что покупка укладывается в реальный бюджет. Игровая лицензия сама по себе денег не добавляет.',
+ load:'Физическая нагрузка уменьшает запас HP за день. Выберите по ощущениям, отдельно от сложности результата.',
+ distance:'Длина пробежки в километрах. Вместе со временем нужна для расчёта темпа.',
+ runMin:'Полное число минут пробежки. Один час и пять минут — 65.',
+ runSec:'Остаток секунд после полных минут, от 0 до 59.',
+ sets:'Укажите число повторений в каждом подходе через пробел. Например, 8 7 5 даст 20 повторений за три подхода.',
+ mode:'Как построено упражнение. При увеличении или снижении повторов по ступеням выберите «Лесенка».',
+ exercise:'Название движения или норматива. Используйте одно название, чтобы сравнивать результаты.',
+ quality:'Для самостоятельной работы выберите «Практика», для изучения материала — «Знакомство», для контрольного задания — «Проверка знаний». Знакомство не добавляет Мастерство.',
+ count:'Сколько единиц выполнено за это занятие. В тесте это общее число заданий, включая ошибки.',
+ correct:'Сколько заданий выполнено верно из общего числа за эту попытку.',
+ words:'Число слов за эту сессию. Значения из отдельных записей складываются.',
+ result:'Запишите измеримый итог с единицами, например время забега или число повторений.',
+ bed:'Время засыпания перед этим днём. Для расчёта HP также заполните пробуждение.',
+ wake:'Время пробуждения. AEON учитывает переход через полночь.',
+ noSleep:'Выберите, если сна действительно не было. При неизвестном времени оставьте оба поля пустыми.',
+ nap:'Суммарное время дневного сна в минутах. Учитывается при расчёте HP.',
+ context:'Режим дня задаёт доступность Аспектов. В отпуске по умолчанию приостановлена Работа, в поездке — Пространство. Отдых и Финансы остаются доступны.',
+ health:'Самочувствие задаёт ограничения на день. Если выбрано недомогание, болезнь или травма, уточните степень.',
+ severity:'Степень ограничения снижает максимум HP. При тяжёлой степени Атлетика ставится на паузу.',
+ quest:'Одна важная задача дня. Её вес в плане увеличивается в полтора раза. Можно выбрать позже.',
+ morning:'Добавляет зарядку отдельной строкой плана при открытии дня. Она не обязательна для оценки дня и не даёт XP.',
+ choice:'Перенос создаст задачу на другую дату. Объективная причина исключает задачу из оценки. Пропуск сохраняет её невыполненной.',
+ tension:'Субъективное напряжение за день для истории самочувствия. Само по себе баллы не снижает.',
+ sweet:'Приблизительная отметка за весь день. «Не отмечено» оставляет поле пустым, а 0 означает день без сладкого.',
+ breach:'Отмечайте только существенное нарушение с последствиями без объективной причины. Возможен штраф. Отдых и обычный перенос сюда не относятся.',
+ cash:'Остаток до первой внесённой операции. AEON прибавляет доходы и вычитает расходы и чистые накопления.',
+ reserve:'Месячная цель по резерву. Чистые накопления сначала заполняют её.',
+ buffer:'Дополнительная цель на месяц. Сюда относятся накопления сверх резерва.',
+ total:'Общий дневной лимит лент и игр. Действует одновременно с отдельными лимитами. Поездки сюда не входят.'
+}
+
+const actions={
+ start:'Откройте день, чтобы учесть сон, режим и регулярные задачи. Для прошедшей даты можно восстановить известные факты.',
+ chooseDate:'Переход к другой дате для просмотра или дополнения журнала.',
+ dayInfo:'Оценка, опыт и награда за день. Разверните «Как рассчитаны итоги», чтобы увидеть вклад Аспектов.',
+ health:'Здесь можно уточнить время сна, самочувствие и режим дня. HP пересчитаются.',
+ quick:'Добавьте то, что уже произошло. Для будущего дела используйте «Задача».',
+ task:'Запланируйте дело на выбранную дату. Если результат уже записан, создавать задачу задним числом не обязательно.',
+ taskEdit:'Откройте задачу, чтобы уточнить план, прогресс или причину переноса.',
+ tier:fieldTips.tier,quest:fieldTips.quest,pickQuest:fieldTips.quest,createQuest:fieldTips.quest,
+ resolve:fieldTips.choice,closingTask:fieldTips.choice,
+ done:'Отметка выполнения или переход к вводу результата. Уже отмеченную задачу не нужно ещё раз записывать через «+».',
+ finish:'Проверка результатов, состояния и впечатлений. Итог сохранится на последнем шаге.',
+ closeState:'Перейти к оценке самочувствия и напряжения перед закрытием дня.',
+ log:'Запишите состоявшееся занятие или операцию в этом Аспекте. Если задача уже есть в плане, её можно связать с результатом.',
+ event:'Посмотреть или исправить эту запись. После сохранения итоги и карта пересчитаются.',
+ project:'Создайте проект с процентом готовности, отдельное достижение, рекорд или направление.',
+ projectArea:kindTips.project,
+ note:'Воспоминание или важное событие для Хроники. Само по себе не даёт XP и не создаёт звезду.',
+ habits:'Расписание повторяющихся задач. Зарядка включается отдельно в «Нормах и целях».',
+ habit:'Выберите дни недели, когда дело должно появляться в плане.',
+ stopHabit:'Остановить добавление этой задачи в будущие дни.',
+ intervals:'Один режим на несколько дней, например отпуск или командировка. Можно указать даты заранее.',
+ interval:'Укажите начало и конец периода, чтобы применить один контекст к нескольким дням.',
+ more:'Открывает Хронику, отчёты, расписание, настройки и другие разделы.',
+ guide:'Открывает пошаговое руководство и поиск по темам.',
+ setup:'Пошаговая настройка режима, целей и быстрых кнопок. Данные журнала сохраняются.',
+ goals:'Настройте зарядку, дни практики, бюджет и лимиты развлечений.',
+ export:'Скачает копию журнала. Сохраните её перед сменой устройства или очисткой данных браузера.',
+ import:'Открывает выбор файла. Перед загрузкой можно проверить число записей и выбрать способ восстановления.',
+ merge:'Добавляет недостающие записи, сохраняя текущие настройки и данные с совпадающими идентификаторами.',
+ replace:'После подтверждения полностью заменит журнал данными из выбранного файла.',
+ deleteEvent:'Удалит результат после подтверждения. Итоги пересчитаются, связанная задача вернётся в план.',
+ removeNote:'Удаление личного события из Хроники.',
+ agenda:'Показывает дела, поставленные на будущие даты.',
+ backlog:'Незавершённые дела прошлых дней. Их можно перенести или снять с плана.',
+ period:'Выберите длительность периода для анализа результатов.',
+ report:'Показывает данные за период. У сохранённых отчётов можно сравнить исходный итог с пересчётом.',
+ original:'Переключает исходный отчёт и актуальные расчёты. Повторной награды за период не будет.',
+ ledger:'История начислений и списаний игровой валюты.',
+ buy:'Проверьте стоимость и действие покупки. Используется игровая валюта AEON.',
+ theme:'Применяет выбранное оформление интерфейса.',
+ redeem:'Использовать предмет из инвентаря. Перед применением проверьте, для какой цели он нужен.',
+ close:'Закрывает окно. Несохранённые изменения формы будут потеряны.',
+ search:'Найдите звезду по названию или записи. Можно уточнить Аспект и тип.',
+ time:'Выбор периода показывает, как росла карта. Данные вне периода остаются в журнале.',
+ lines:'Показывает или скрывает линии между связанными звёздами. Сами связи сохраняются.',
+ aspects:'Выберите Аспект, чтобы рассмотреть его область карты.',
+ settings:'Параметры отображения Нексуса и работа с копиями журнала.',
+ add:'Новая запись для карты. Для следующего этапа проекта откройте его звезду и добавьте результат.',
+ update:'Добавляет очередной результат к существующей истории, сохраняя название и Аспекты.',
+ hide:'Скрывает управление для просмотра галактики на весь экран.',
+ reset:'Возвращает общий вид галактики.',plus:'Приблизить карту для просмотра отдельных звёзд.',minus:'Отдалить карту для общего обзора.',
+ space:'Проведите пальцем для поворота, сведите или разведите два пальца для масштаба. Коснитесь звезды для просмотра истории.'
+}
+const pages={
+ home:'План, состояние и факты выбранного дня. Здесь открывают день и подводят итоги.',
+ areas:'Все сферы жизни. В каждой доступны её записи, показатели и проекты.',
+ log:'Хроника хранит личные события и результаты по датам. Здесь можно исправить запись.',
+ history:'Календарь, итоги дней и сравнение результатов за периоды.',
+ settings:actions.goals+' Здесь же можно сохранить копию журнала.',
+ shop:'Атриум позволяет потратить игровую валюту. Баланс в рублях ведётся отдельно в Финансах.',
+ vault:'Приобретённые предметы и доступные оформления.',
+ profile:'Уровень, накопленный опыт, Мастерство и серии занятий.'
+}
+function explain(el){
+ const {do:action,id,pick}=el.dataset
+ const code=el.name||el.id
+ const name=({eA:'a',eB:'second',etype:'kind',ename:'title',edate:'date',main:'quest'})[code]||code
+ const label=el.closest('label')
+ const title=el.getAttribute('aria-label')||label?.firstChild?.textContent?.trim()||label?.innerText?.trim()||el.innerText?.trim().split('\n')[0]||el.placeholder||'Подсказка'
+ let tip=fieldTips[name]||actions[action||el.id]
+ if(action==='nav')tip=pages[id]
+ if(el.dataset.mode!==undefined)tip=fieldTips.context
+ if(el.dataset.count)tip='Настройте цель от 0 до 7 дней практики в неделю. Расписание выбирается отдельно в Привычках.'
+ if(el.dataset.pref)tip=({labels:'Названия на карте. Звёзды останутся видны и без подписей.',gas:'Фон Нексуса. Можно убрать туманности, чтобы видеть только звёзды.',motion:'Плавность движения карты при навигации.',lines:actions.lines})[el.dataset.pref]
+ if(el.dataset.n)tip='Открывает карточку звезды с историей результатов и связанными записями.'
+ if(el.dataset.edit)tip=actions.event
+ if(el.dataset.year!==undefined)tip='Показать рост карты за выбранный год.'
+ if(el.closest('#panel')&&name==='time')tip=actions.time
+ if(name==='end')tip='Последняя дата, когда действует выбранный режим. Она тоже входит в период.'
+ if(name==='reason')tip='Необязательное пояснение, почему задача перенесена или снята с плана.'
+ if(name==='to')tip='Когда задача снова появится в плане.'
+ if(name==='tone')tip='Как это событие повлияло на настроение. Оценка дня от этой отметки не меняется.'
+ if(name==='followers'||name==='views')tip='Сохраните показатель площадки на момент записи для сравнения со следующими результатами.'
+ if(name==='scrub')tip='Проведите по шкале, чтобы увидеть карту на выбранный месяц.'
+ if(name==='play')tip='Показывает появление звёзд по месяцам.'
+ if(name==='apply')tip='Оставить на карте выбранный период.'
+ if(name==='clearTime')tip='Вернуть на карту все месяцы и годы.'
+ if(name==='back'||name==='setupBack')tip='Вернуться к предыдущему шагу.'
+ if(name==='heading')tip=actions.aspects
+ if(name==='query')tip=actions.search
+ if(name==='instructions'||name==='help')tip=actions.guide
+ if(name==='brand')tip=pages.home
+ if(name==='fullSettings')tip=pages.settings
+ if(name==='remove')tip=actions.deleteEvent
+ if(action==='area')tip=A[id]?.desc+'. Откройте Аспект, чтобы увидеть статистику и последние записи.'
+ if(pick!==undefined)tip='Кнопка этого Аспекта на Горизонте. Выберите четыре часто используемых Аспекта.'
+ if(el.matches('[data-parent]'))tip=fieldTips.parent
+ if(name==='kind')tip=el.selectedOptions[0].textContent+' — '+kindTips[el.value]+'\n\n'+Object.entries(kindTips).filter(([k])=>k!==el.value).map(([k])=>({activity:'Дело',project:'Проект',topic:'Направление',achievement:'Достижение',record:'Рекорд'})[k]+' — '+({activity:'разовое занятие',project:'общая готовность',topic:'группа записей',achievement:'отдельная звезда',record:'лучший показатель'})[k]).join('\n')
+ if(name==='type'){
+  const money={expense:'Расход уменьшает остаток.',income:'Доход увеличивает остаток.',saving:'Переводит деньги из остатка в накопления.',withdraw:'Возвращает деньги из накоплений в доступный остаток.'}
+  tip=money[el.value]||(el.querySelector('[value=trip]')?'Для выезда выберите «Поездка», для прогулки — «Отдых». Только лента, короткие видео и игры расходуют лимиты. Название само по себе вид отдыха не меняет.':'Выберите вид занятия. От него зависят поля ниже и показатели, которые попадут в статистику.')
+ }
+ if(name==='progress'&&el.type==='range')tip='Укажите, какая часть этой задачи уже выполнена. Для полного завершения используйте отметку выполнения в плане.'
+ if(name==='mood')tip='Выберите общее настроение вечера. Это необязательная отметка для истории дня, без влияния на баллы.'
+ if(name.startsWith('allow_'))tip='Снимите отметку, если сегодня этот Аспект недоступен. Его задачи не войдут в расчёт, но результат можно записать.'
+ if(/^wk\d$/.test(name))tip='Отметьте дни недели, в которые задача должна появляться автоматически.'
+ if(['threads','shorts','mobile','pc'].includes(name))tip='Дневной лимит этого развлечения в минутах. Одновременно действует общий лимит.'
+ if(['artGoal','languageGoal'].includes(name))tip='Сколько дней в неделю хочется заниматься. Несколько занятий за один день считаются одним днём практики.'
+ if(el.matches('a[href*="nexus"]'))tip='Откроет Нексус — трёхмерную карту проектов, занятий и связей между Аспектами.'
+ if(el.tagName==='SUMMARY')tip=({'Связи и подробности':'Здесь можно указать дополнительный Аспект и связать запись с проектом. Для обычной записи этот раздел можно пропустить.','Доступность Аспектов':'Отметьте доступные сегодня сферы. Снятая отметка исключит задачи Аспекта из оценки дня.'})[title]||'Открывает дополнительные сведения. Повторное нажатие свернёт раздел.'
+ if(el.type==='submit')tip=el.closest('form')?.querySelector('#specific,#etype')?'Сохранит результат, пересчитает показатели и обновит Нексус. Для одной операции достаточно одной записи.':/Удалить|Заменить/.test(title)?'Подтверждает изменение данных. Для отмены закройте окно.':'Подтверждает введённые значения и завершает текущий шаг.'
+ if(!tip&&el.matches('select'))tip='Доступные варианты — '+Array.from(el.options,o=>o.textContent).join(', ')+'.'
+ return [title,tip||el.querySelector('small')?.textContent||'Подробности об этом разделе можно найти в руководстве AEON через значок «?» в верхней части экрана.']
+}
+
+let stop
+export function askAboutControl(){
+ if(stop){stop();return}
+ const sheet=document.querySelector('#sheet[open],#panel[open]')
+ const root=sheet||document.body
+ const message=document.createElement('button')
+ message.type='button'
+ message.className='aidPrompt'
+ message.innerHTML='<span>Коснитесь кнопки или поля</span>'+icon('close')
+ message.setAttribute('aria-label','Коснитесь кнопки или поля. Отменить подсказку')
+ if(sheet)sheet.firstElementChild.after(message)
+ else root.append(message)
+ root.classList.add('asking')
+ const abort=new AbortController()
+ const listen=(target,type,fn)=>target.addEventListener(type,fn,{capture:true,signal:abort.signal})
+ const cancel=()=>{abort.abort();message.remove();root.classList.remove('asking');stop=null}
+ stop=cancel
+ if(sheet)listen(sheet,'close',cancel)
+ const block=e=>{e.preventDefault();e.stopImmediatePropagation()}
+ listen(document,'keydown',e=>{if(e.key==='Escape'){block(e);cancel()}else if(e.key==='Enter'&&e.target.matches('input,textarea,select')){block(e);e.target.click()}else if(e.target.matches('select,input,textarea')&&e.key!=='Tab')block(e)})
+ listen(document,'submit',block)
+ listen(document,'pointerdown',e=>{if(e.target.closest('canvas,#labels'))e.stopImmediatePropagation()})
+ listen(document,'mousedown',e=>{if(e.target.closest('input,select,textarea'))block(e)})
+ listen(document,'click',e=>{
+  block(e)
+  if(message.contains(e.target)||e.target.closest('.askAid')||e.target===sheet){cancel();return}
+  let el=e.target.closest('button,a,summary,label,input,select,textarea,canvas')
+  if(!el)return
+  if(el.tagName==='LABEL')el=el.control||el
+  const [title,tip]=explain(el)
+  cancel()
+  const d=popup(title,'<p class="aidText">'+esc(tip)+'</p><div class="aidFoot"><button type="button">Ещё подсказка</button><button type="button">Понятно</button></div>')
+  const [more,ok]=d.querySelectorAll('.aidFoot button')
+  more.onclick=()=>{d.close();askAboutControl()}
+  ok.onclick=()=>d.close()
+ })
+}
+
+const dismiss=globalThis.document?.querySelector('#dismiss,#close')
+if(dismiss){
+ const b=document.createElement('button')
+ b.type='button';b.className='icon askAid';b.innerHTML=icon('help')
+ b.setAttribute('aria-label','Подсказки по кнопкам и полям')
+ b.onclick=askAboutControl
+ dismiss.before(b)
+}

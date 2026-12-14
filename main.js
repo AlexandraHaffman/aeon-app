@@ -1,3 +1,4 @@
+import {parentField,bindParent} from './hints.js'
 import {read,write,download} from './archive.js'
 import {projected} from './engine.js'
 import {A,aspects,kinds,key,monthKey,monthName,stars,plural,valid,derive,pack,unpack} from './core.js'
@@ -232,7 +233,6 @@ function form(edit=null,update=null,back=null,aspect=null){
  const base=edit||update?.history.at(-1)
  const cur=base?.aspects[0]||aspect||space.group||'art',secondary=base?.aspects[1]||''
  const choices=Object.entries(kinds).filter(([k])=>k!=='month')
- const existing=[...derive(personal).nodes.values()].filter(n=>['project','topic'].includes(n.kind)&&(!base||n.id!==key(base)))
  show(edit?'Изменить запись':update?'Продолжить историю':'Личная запись','<form id="entry">'+
  '<label>Тип записи<select id="etype" '+(update?'disabled':'')+'>'+opts(choices,base?.kind||'achievement')+'</select></label>'+
  '<p class="small" id="desc"></p>'+
@@ -242,7 +242,7 @@ function form(edit=null,update=null,back=null,aspect=null){
  '<label id="projectL">Прогресс, %<input id="progress" type="number" inputmode="numeric" min="0" max="100" step="1" value="'+(base?.kind==='project'?base.progress:0)+'"></label>'+
  '<label id="recordL">Результат<input id="result" maxlength="64" placeholder="Например, 24:51" value="'+esc(edit?.result)+'"></label>'+
  '<label>Дата<input type="date" id="edate" required max="'+localDate()+'" value="'+(edit?.date||localDate())+'"></label>'+
- '<label id="parentL">Связь с проектом или направлением<select id="parent"></select></label>'+
+ parentField+
  '<label>Заметка<textarea rows="2" id="note" maxlength="1000" placeholder="Что запомнилось?">'+esc(edit?.note)+'</textarea></label>'+
  '<p class="small">Запись останется в этом браузере на личной карте.</p><p class="danger" role="alert" id="err"></p><button type="submit" class="primary">Сохранить</button>'+
  (edit?'<button type="button" class="secondary danger" id="remove">Удалить эту запись</button>':'')+'</form>',{back})
@@ -255,10 +255,8 @@ function form(edit=null,update=null,back=null,aspect=null){
   const a=$('eA').value,b=$('eB').value
   for(const op of $('eB').options)op.disabled=op.value===a
   if(b===a)$('eB').value=''
-  const subset=existing.filter(n=>n.aspects.includes(a)||n.aspects.includes($('eB').value))
-  $('parentL').hidden=!subset.length
-  $('parent').innerHTML=opts([['','Без связи'],...subset.map(n=>[n.id,n.title])],$('parent').value||base?.parent)
  }
+ bindParent(personal,base,()=>[$('eA').value,$('eB').value])
  adjust();for(const k of ['etype','eA','eB'])$(k).onchange=adjust
  if(edit)click('remove',()=>{
   show('Удалить запись?','<p>'+esc(edit.title)+' · '+dateLabel(edit.date)+'</p><p>Карта пересчитается по оставшимся записям.</p><p id="err"></p><button class="secondary danger" id="confirm">Удалить</button><button class="primary" id="cancel">Отмена</button>')

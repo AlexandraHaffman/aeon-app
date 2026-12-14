@@ -1,4 +1,4 @@
-const version = "453256d75e74c3a1248d"
+const version = "20261214-help-01"
 const resources = [
   "index.html",
   "nexus.html",
@@ -11,6 +11,7 @@ const resources = [
   "archive.js",
   "core.js",
   "guide.js",
+  "hints.js",
   "emblems.js",
   "engine.js",
   "main.js",

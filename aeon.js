@@ -1,3 +1,4 @@
+import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
@@ -324,7 +325,6 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  const current=e.date||t?.date||selected
  const detailed=!!e.type||!event||e.source==='aeon'
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
- const parents=[...new Map(db.events.filter(f=>['project','topic'].includes(f.kind)&&f.id!==event?.id).map(f=>[key(f),f.title])).entries()]
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
  const mainType=primary?hint('Утренняя зарядка · отдельная ежедневная норма'):detailed?select(typeName,'type',Object.entries(types[a]),type):''
  const tasks=db.tasks.filter(task=>task.date===current&&task.a===a&&!task.state&&!model.complete.has(task.id)&&task.type!=='morning')
@@ -336,7 +336,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  '<div id="specific"></div>'+
  (!primary&&(a!=='money'||kind!=='activity')?'<details '+(event&&e.aspects?.length>1?'open':'')+'><summary>Связи и подробности</summary>'+
  select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||'')+
- (parents.length?select('Проект или направление','parent',[['','Нет'],...parents],e.parent||''):'')+
+ parentField+
  (!['rest','home','media'].includes(a)?field('Навык','skill',e.skill||'','text','maxlength="70" placeholder="По виду занятия"'):'')+
  (a!=='rest'?select('Масштаб результата','weight',[[0,'Рутина'],[1,'Небольшой'],[2,'Обычный'],[3,'Значимый'],[4,'Крупный']],e.weight??t?.weight??({sport:3,home:1}[a]||2)):'')+'</details>':'')+
  pair(field('Дата','date',current,'date','max="'+today()+'" required '+(t?'readonly':'')),field('Время','time',e.time||(!event?nowTime():''),'time'))+
@@ -393,6 +393,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
+ bindParent(db.events,event,()=>[a,form.elements.second?.value])
  function fields(){
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   let html=''

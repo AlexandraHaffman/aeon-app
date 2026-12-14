@@ -1,3 +1,4 @@
+import {askAboutControl} from './hints.js'
 import {icon,esc,glyph} from './ui.js'
 import {A} from './core.js'
 
@@ -180,12 +181,13 @@ export function openGuide(topic=''){
  const box=document.createElement('dialog')
  box.id='manual'
  box.setAttribute('aria-label','Руководство AEON')
- box.innerHTML='<div class="guideBar"><button class="gBack">'+icon('back')+'Все темы</button><strong>Руководство</strong><button class="gClose" aria-label="Закрыть руководство">'+icon('close')+'</button></div><div class="gScroll"></div>'
+ box.innerHTML='<div class="guideBar"><button class="gBack">'+icon('back')+'Все темы</button><strong>Руководство</strong><button class="gClose" aria-label="Закрыть руководство">'+icon('close')+'</button></div><button class="gAsk">'+icon('help')+'Подсказки по кнопкам и полям</button><div class="gScroll"></div>'
  document.body.append(box)
  const find=s=>box.querySelector(s),scroller=find('.gScroll'),back=find('.gBack'),close=find('.gClose')
  let query='',position=0
  box.onclose=()=>box.remove()
  close.onclick=()=>box.close()
+ find('.gAsk').onclick=()=>{box.close();askAboutControl()}
  box.onclick=e=>{if(e.target===box)box.close()}
  function list(){
   const groups=searchGuide(query)
