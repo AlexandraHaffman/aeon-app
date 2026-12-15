@@ -53,15 +53,15 @@ export function hpLabel(hp){
  return hp==null?'Нет данных':hp>=95?'Полный ресурс':hp>=80?'Бодрость':hp>=60?'Равновесие':hp>=40?'Усталость':hp>=20?'Истощение':'Критическое состояние'
 }
 export const preset={id:'morning',a:'sport',title:'Утренняя зарядка',tier:0,weight:0,week:[0,1,2,3,4,5,6],date:'2000-01-01',type:'morning'}
-export function dueHabits(db,date){
- return [...(db.settings.morning===false?[]:[preset]),...db.habits].filter(h=>h.date<=date&&(!h.end||h.end>date)&&h.week.includes(dow(date))&&available(db,date,h.a))
+export function dueHabits(db,date,morning=db.settings.morning!==false){
+ return [...(morning?[preset]:[]),...db.habits].filter(h=>h.date<=date&&(!h.end||h.end>date)&&h.week.includes(dow(date))&&available(db,date,h.a))
 }
-export function openDay(db,day){
+export function openDay(db,day,morning){
  const old=getDay(db,day.date)
  if(!old&&db.days.some(d=>d.status==='open'))throw Error('Сначала завершите открытый день.')
  if(old)Object.assign(old,day)
  else db.days.push({...day,status:'open'})
- for(const h of dueHabits(db,day.date)){
+ for(const h of dueHabits(db,day.date,morning)){
   if(!db.tasks.some(t=>t.date===day.date&&t.habit===h.id)){
    db.tasks.push({id:id(),date:day.date,title:h.title,a:h.a,habit:h.id,tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }

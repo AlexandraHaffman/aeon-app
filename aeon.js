@@ -124,7 +124,7 @@ function horizon(){
  }).join('')
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+'<div class="tiers">'+group+'</div>'+
  tasks.slice().sort((a,b)=>a.tier-b.tier).map(taskLine).join('')+
- suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),'В плане при запуске дня','',I('repeat'))).join('')+
+ suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'7 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
@@ -145,8 +145,9 @@ actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit'
 actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 function taskLine(t){
  const done=model.complete.has(t.id),suspended=!available(db,t.date,t.a)
- const desc=done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
- return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act('taskEdit',glyph(t.a)+'<span class="grow">'+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'
+ const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
+ const desc=guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
+ return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
@@ -167,6 +168,61 @@ actions.chooseDate=()=>modal('День',field('Дата','date',selected,'date',
 actions.tier=t=>taskForm(null,{tier:Number(t)})
 actions.quick=()=>modal('Быстрая запись','<div class="choices">'+aspects.map(a=>areaControl('log',a.id,quickLabels[a.id],'choice')).join('')+'</div>'+cardLink('task',I('task'),'Новая задача')+cardLink('note',I('book'),'Событие хроники')+cardLink('project',I('flag'),'Проект или достижение')+cardLink('health',I('moon'),'Сон и состояние'))
 
+const warmup=[
+ ['Шаг на месте',180,'Начните медленно. Расслабьте кисти, согните локти. Двигайте руками в такт шагам. Понемногу ускоряйтесь, пока легко разговаривать.'],
+ ['Пятки вперёд',60,'По очереди ставьте пятку перед собой, носок вверх. Оставляйте опорное колено чуть согнутым. Возвращайте стопу под таз.'],
+ ['Подъёмы коленей',30,'Выпрямитесь. Поочерёдно поднимайте колено к противоположной ладони на удобную высоту. Не тянитесь корпусом вниз.'],
+ ['Круги плечами',30,'Продолжайте шагать, руки свободно опущены. Сделайте по 5 плавных кругов плечами вперёд и назад. Если удобно, повторите.'],
+ ['Полуприседания',60,'Стопы на ширине плеч. Вытяните руки вперёд, слегка отведите таз назад и неглубоко согните ноги. Колени направлены по носкам, пятки на полу. До 10 раз, затем легонько шагайте.'],
+ ['Спокойный шаг',60,'Уменьшайте темп и длину шага. Дышите свободно. Если дыхание ещё не выровнялось, продолжайте медленно ходить.']
+]
+const stamp=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+const caution='Двигайтесь без усилия и в удобной амплитуде. При боли, головокружении или плохом самочувствии остановитесь.'
+const warmList=()=>warmup.map(([name,time,tip])=>'<details><summary>'+stamp(time)+' · '+name+'</summary>'+hint(tip)+'</details>').join('')
+const warmPreview=()=>'<details><summary>План зарядки · 7 минут</summary>'+hint('Стоя, без прыжков. Таймер доступен в плане после начала дня.')+warmList()+hint(caution)+'</details>'
+actions.warmup=k=>{
+ const t=taskBy(k)
+ if(!t||t.type!=='morning'||t.state||model.complete.has(k)||day.day?.status!=='open'||!available(db,t.date,t.a))return
+ const button=(key,title,cls='secondary fill')=>'<button type="button" class="'+cls+'" id="warm'+key+'">'+title+'</button>'
+ function overview(){
+  modal('Утренняя зарядка','<div class="orbitIntro"><h2>7 минут · 6 движений</h2><p>Стоя, без инвентаря. Между движениями таймер ждёт вашего нажатия.</p></div>'+hint(caution)+button('Go','Начать по шагам','primary fill')+warmList()+btn('taskEdit','Изменить задачу',k,'link'))
+  $('warmGo').onclick=()=>step(0)
+ }
+ function step(i){
+  if(i===warmup.length){
+   modal('Зарядка завершена',hint('Отметить зарядку в плане дня?')+btn('done','Отметить выполнение',k,'primary fill')+btn('close','Закрыть без отметки','','secondary fill'))
+   return
+  }
+  const [name,seconds,tip]=warmup[i]
+  modal('Зарядка · '+(i+1)+' из 6','<div class="orbitIntro"><div class="orbitSteps">'+warmup.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div><h2>'+name+'</h2><p>'+tip+'</p></div>'+
+   '<div id="warmClock" role="timer" style="width:136px;aspect-ratio:1;margin:14px auto;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 24px #996cff36;font:600 32px system-ui;font-variant-numeric:tabular-nums"></div>'+
+   hint(i<5?'Далее · '+warmup[i+1][0]:'Последнее движение')+button('Pause','Пауза','primary fill')+pair(button('Back',i?'Назад':'К плану'),button('Next',i<5?'Дальше':'Завершить'))+hint(caution))
+  const clock=$('warmClock'),pause=$('warmPause')
+  let left=seconds*1000,until=performance.now()+left,running=true
+  function paint(){
+   clock.textContent=stamp(Math.ceil(left/1000))
+   clock.style.background='radial-gradient(closest-side,#17193b 93%,transparent 95%),conic-gradient(#c0acff '+left/(seconds*10)+'%,#393957 0)'
+  }
+  function tick(){
+   if(!S.open||!clock.isConnected)return clearInterval(timer)
+   if(!running)return
+   left=Math.max(0,until-performance.now())
+   paint()
+   if(!left){running=false;pause.textContent='Повторить';$('warmNext').className='primary fill'}
+   else if(document.hidden){running=false;pause.textContent='Продолжить'}
+  }
+  pause.onclick=()=>{
+   if(running){left=Math.max(0,until-performance.now());running=false;pause.textContent=left?'Продолжить':'Повторить'}
+   else{left=left||seconds*1000;until=performance.now()+left;running=true;pause.textContent='Пауза';$('warmNext').className='secondary fill'}
+   paint()
+  }
+  $('warmNext').onclick=()=>step(i+1)
+  $('warmBack').onclick=()=>i?step(i-1):overview()
+  paint()
+  const timer=setInterval(tick,200)
+ }
+ overview()
+}
 function dayForm(){
  const d=day.day||interval(db,selected)||{},past=selected<today()
  if(!past&&!day.day&&db.days.some(t=>t.status==='open'))return modal('День ещё открыт',hint('Предыдущий день можно закончить сейчас без штрафа.')+cardLink('date',I('moon'),'Вернуться к открытому дню','',db.days.find(t=>t.status==='open').date))
@@ -179,7 +235,7 @@ function dayForm(){
  pair(select('Самочувствие','health',health,d.health||0),select('Степень','severity',[[1,'Лёгкая'],[2,'Средняя'],[3,'Тяжёлая']],d.severity||1))+
  (!day.day?select('Главный квест','quest',[['','Выбрать позже'],...choices,['new','Создать задачу']],day.day?.quest||'')+
  '<div id="newQuest">'+field('Название','title','','text','maxlength="90"')+select('Аспект','a',areas,'work')+'</div>'+
- (past?hint('Пропущенные показатели останутся без оценки.'):check('morning','Включить утреннюю зарядку',db.settings.morning!==false)):'')+
+ (past?hint('Пропущенные показатели останутся без оценки.'):check('morning','Включить утреннюю зарядку',db.settings.morning!==false)+warmPreview()):'')+
  '<details><summary>Доступность Аспектов</summary>'+hint('Снимите отметку для недоступной области. Добровольные результаты можно записывать в любом случае.')+'<div id="availability"></div></details>',
  (f,form)=>{
   const value=readState(f)
@@ -194,8 +250,7 @@ function dayForm(){
    if(existing)Object.assign(getDay(v,selected),value)
    else if(past)v.days.push({...value,status:'recovered'})
    else{
-    openDay(v,value)
-    if(!f.morning)v.tasks=v.tasks.filter(t=>t.date!==selected||t.habit!=='morning')
+    openDay(v,value,!!f.morning)
    }
   },existing?'Состояние обновлено':past?'День восстановлен':'День открыт')
  },day.day?'Сохранить':past?'Восстановить':'Начать день')
