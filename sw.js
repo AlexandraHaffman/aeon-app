@@ -1,4 +1,4 @@
-const version = "20261215-morning-01"
+const version = "3c848ed18e1482409aba"
 const resources = [
   "index.html",
   "nexus.html",
@@ -12,6 +12,7 @@ const resources = [
   "core.js",
   "guide.js",
   "hints.js",
+  "rhythm.js",
   "emblems.js",
   "engine.js",
   "main.js",
@@ -68,4 +69,9 @@ self.addEventListener('fetch', event => {
   if (!allowed.has(key)) return
   event.respondWith(caches.open(cacheName).then(cache => cache.match(key))
     .catch(() => undefined).then(cached => cached || fetch(request)))
+})
+
+// Activate early only after an explicit user action.
+self.addEventListener('message', event=>{
+  if(event.data==='AEON_ACTIVATE')event.waitUntil(self.skipWaiting())
 })

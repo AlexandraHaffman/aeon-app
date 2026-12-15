@@ -1,3 +1,4 @@
+import {templates,templateHabit,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
@@ -86,6 +87,8 @@ function draw(){
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map','history','shop'].map(k=>navItem(k,current)).join('')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile'].includes(current)?'selected':''))
  P.innerHTML=({home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
+ updateStatus()
 }
 function status(day){
  return ({open:'Открыт',closed:'Завершён',recovered:'Восстановлен'})[day?.status]||'Не начат'
@@ -123,6 +126,7 @@ function horizon(){
   return act('tier','<span class="levelMark">'+[1,2,3].map(i=>'<i class="'+(i<=k+1?'on':'')+'"></i>').join('')+'</span><span>'+n+'</span><small>'+count+'/'+total+'</small>','tier',String(k),'Добавить задачу · '+n)
  }).join('')
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+'<div class="tiers">'+group+'</div>'+
+ (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
  tasks.slice().sort((a,b)=>a.tier-b.tier).map(taskLine).join('')+
  suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'7 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
@@ -146,7 +150,8 @@ actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 function taskLine(t){
  const done=model.complete.has(t.id),suspended=!available(db,t.date,t.a)
  const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
- const desc=guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
+ const written=t.wordGoal?db.events.find(e=>e.task===t.id)?.words||0:0
+ const desc=t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
  return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
@@ -162,7 +167,7 @@ const noteLine=n=>cardLink('note',I('book'),E(n.title),E(dateLabel(n.date)+' · 
 actions.nav=nav;actions.area=a=>nav('area',a)
 actions.close=close
 actions.guide=k=>openGuide(k)
-actions.more=()=>modal('AEON',cardLink('setup',I('orbit'),'Настроить AEON','Пошаговая настройка')+cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
+actions.more=()=>modal('AEON',cardLink('weekPlan',I('calendar'),'План недели','Занятия по дням недели')+cardLink('diagnostics',I('chart'),'Диагностика','Скопировать JSON для диалога')+cardLink('setup',I('orbit'),'Настроить AEON','Пошаговая настройка')+cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
 actions.date=date=>{if(date>today())return actions.agenda();selected=date;refresh();nav('home')}
 actions.chooseDate=()=>modal('День',field('Дата','date',selected,'date','required max="'+today()+'"')+btn('date','Сегодня',today(),'secondary fill'),f=>actions.date(f.date),'Перейти')
 actions.tier=t=>taskForm(null,{tier:Number(t)})
@@ -224,7 +229,7 @@ actions.warmup=k=>{
  overview()
 }
 function dayForm(){
- const d=day.day||interval(db,selected)||{},past=selected<today()
+ const period=interval(db,selected),d=day.day||period||{},past=selected<today()
  if(!past&&!day.day&&db.days.some(t=>t.status==='open'))return modal('День ещё открыт',hint('Предыдущий день можно закончить сейчас без штрафа.')+cardLink('date',I('moon'),'Вернуться к открытому дню','',db.days.find(t=>t.status==='open').date))
  const choices=day.tasks.filter(t=>!t.state&&t.type!=='morning').map(t=>[t.id,t.title])
  modal(day.day?'Сон и состояние':past?'Восстановить день':'Начать день',
@@ -232,6 +237,9 @@ function dayForm(){
  check('noSleep','Без сна',d.noSleep)+'<div id="hpPreview"></div>'+
  (day.day||past?num('Дневной сон, мин','nap',d.nap||0,720):'')+
  select('Контекст','context',contexts,d.context||0)+
+ (!past?'<div id="periodOptions">'+(period?hint('Интервал «'+E(contexts[period.context])+'» по '+dateLabel(period.end)+'. Смена режима затронет только этот день.'):'')+
+ check('repeatContext',period?'Изменить дату окончания интервала':'Сохранить режим на несколько дней')+
+ field('По какую дату включительно','through',period?.end||selected,'date','min="'+selected+'" required')+'</div>':'')+
  pair(select('Самочувствие','health',health,d.health||0),select('Степень','severity',[[1,'Лёгкая'],[2,'Средняя'],[3,'Тяжёлая']],d.severity||1))+
  (!day.day?select('Главный квест','quest',[['','Выбрать позже'],...choices,['new','Создать задачу']],day.day?.quest||'')+
  '<div id="newQuest">'+field('Название','title','','text','maxlength="90"')+select('Аспект','a',areas,'work')+'</div>'+
@@ -246,7 +254,8 @@ function dayForm(){
   if(f.quest&&f.quest!=='new')value.quest=f.quest
   value.paused=aspects.map(a=>a.id).filter(a=>!f['allow_'+a])
   save(v=>{
-   if(f.quest==='new')v.tasks.push({id:value.quest,title:f.title.trim(),date:selected,a:f.a,weight:2,tier:0,progress:0})
+   if(f.repeatContext)setPeriod(v,selected,f.through,value.context)
+    if(f.quest==='new')v.tasks.push({id:value.quest,title:f.title.trim(),date:selected,a:f.a,weight:2,tier:0,progress:0})
    if(existing)Object.assign(getDay(v,selected),value)
    else if(past)v.days.push({...value,status:'recovered'})
    else{
@@ -258,7 +267,13 @@ function dayForm(){
  const form=$('form')
  const update=()=>{
   const f=Object.fromEntries(new FormData(form)),s=readState(f),hp=energy(s,day.events)
-  form.elements.severity.parentElement.hidden=!s.health
+  if(!past){
+    const same=!period||period.context===s.context
+    form.elements.repeatContext.disabled=!same
+    form.elements.repeatContext.parentElement.hidden=!same
+    form.elements.through.parentElement.hidden=form.elements.through.disabled=!same||!f.repeatContext
+   }
+   form.elements.severity.parentElement.hidden=!s.health
   form.elements.health.parentElement.parentElement.style.gridTemplateColumns=s.health?'':'1fr'
   form.elements.bed.disabled=form.elements.wake.disabled=s.noSleep
   if($('newQuest'))$('newQuest').hidden=f.quest!=='new'
@@ -280,18 +295,20 @@ function taskForm(t=null,override={}){
  (t?'<label>Прогресс · <output id="percent">'+q.progress+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label>':field('В план на','date',q.date,'date','required'))+
  (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||day.day.quest===q.id):'')+
  (t?btn('resolve','Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link'))+
- hint('Выполнение отмечается в плане. Изменение процента не завершает задачу.'),f=>{
+ hint(t?.wordGoal?'Нажмите квадрат в плане и укажите итоговый объём за день. Цель · '+fmt(t.wordGoal)+' слов.':'Выполнение отмечается в плане. Изменение процента не завершает задачу.'),f=>{
   if(!f.title.trim())throw Error('Введите название задачи.')
   const item={...q,title:f.title.trim(),id:q.id||id(),a:f.a,date:f.date||q.date,weight:+f.weight,tier:+f.tier,due:f.due,progress:+f.progress||0}
   delete item.quest
   if(f.main&&item.date!==selected)throw Error('Главный квест должен относиться к выбранному дню.')
   save(v=>{
+   if(q.a!==item.a&&t?.type)throw Error('Аспект шаблонной задачи задаётся в расписании.')
    if(t){const old=v.tasks.find(o=>o.id===t.id);if(t.progress!==item.progress)item.history=[...(t.history||[]),{at:new Date().toISOString(),progress:item.progress}];Object.assign(old,item)}
    else v.tasks.push(item)
    const d=getDay(v,selected)
    if(d&&item.date===selected&&!closed(d)){if(f.main)d.quest=item.id;else if(d.quest===item.id)delete d.quest}
   },'План обновлён')
  })
+ if(t?.wordGoal)$('form').elements.progress.parentElement.hidden=true
  if(t)$('form').elements.progress.oninput=e=>$('percent').textContent=e.target.value+'%'
 }
 actions.task=()=>taskForm();actions.taskEdit=k=>taskForm(taskBy(k))
@@ -382,10 +399,10 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
  const mainType=primary?hint('Утренняя зарядка · отдельная ежедневная норма'):detailed?select(typeName,'type',Object.entries(types[a]),type):''
- const tasks=db.tasks.filter(task=>task.date===current&&task.a===a&&!task.state&&!model.complete.has(task.id)&&task.type!=='morning')
+ const tasks=db.tasks.filter(task=>task.date===current&&task.a===a&&!task.state&&!db.events.some(e=>e.task===task.id)&&task.type!=='morning')
  const choices=(!event&&!t&&tasks.length)?select('Закрыть задачу этим результатом','task',[['','Вне плана'],...tasks.map(x=>[x.id,x.title])],''):''
  modal((event?'Изменить · ':t?'Результат · ':'')+A[a].name,
- mainType+choices+
+ mainType+choices+(t?.wordGoal?hint('Цель · '+fmt(t.wordGoal)+' слов. Укажите общий объём за день. Нажмите квадрат в плане ещё раз, чтобы дополнить результат.'):'')+
  (!t&&(a!=='money'||kind!=='activity')?select('Вид записи','kind',freeKinds,kind):'')+
  field('Название','title',e.title||t?.title||'','text','maxlength="90" placeholder="По виду занятия"')+
  '<div id="specific"></div>'+
@@ -403,7 +420,12 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   const title=(f.title||'').trim()||taskBy(at)?.title||types[a][ty]||A[a].name
   if((!f.title.trim()&&['project','record','achievement','topic'].includes(k)))throw Error('Для этой звезды укажите название.')
   const v={id:e.id||id(),date:f.date,created:e.created||new Date().toISOString(),time:f.time,source:'aeon',kind:k,title,aspects:[a,...(f.second?[f.second]:[])],note:f.note.trim(),weight:Number(f.weight??0)}
-  if(at)v.task=at
+  if(at){
+   v.task=at
+   const goal=taskBy(at)?.wordGoal
+   if(goal&&(k!=='activity'||ty!=='write'||!Number(f.words)))throw Error('Для этой задачи выберите «Писательство» и укажите число слов.')
+   if(!f.parent&&f.task&&!t&&taskBy(at)?.parent)v.parent=taskBy(at).parent
+  }
   if(detailed&&k==='activity')v.type=ty
   if(f.parent&&f.parent!==key(v))v.parent=f.parent
   if(e.parent&&f.parent==null)v.parent=e.parent
@@ -440,7 +462,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    if(event){
     const before=key(event),after=key(v)
     data.events=data.events.map(x=>x.id===v.id?v:x)
-    if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of data.events)if(x.parent===before)x.parent=after
+    if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits])if(x.parent===before)x.parent=after
    }else data.events.push(v)
   })
   const xp=model.paid.get(v.id)
@@ -448,7 +470,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
- bindParent(db.events,event,()=>[a,form.elements.second?.value])
+ bindParent(db.events,event||(t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
  function fields(){
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   let html=''
@@ -489,7 +511,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
 }
 actions.deleteEvent=k=>{
  const e=db.events.find(v=>v.id===k)
- modal('Удалить запись?',hint(E(e.title)+' · '+dateLabel(e.date))+hint('Итоги и карта пересчитаются. Связанная задача вернётся в план.'),()=>save(v=>{v.events=v.events.filter(x=>x.id!==k);if(!v.events.some(x=>key(x)===key(e)))for(const x of v.events)if(x.parent===key(e))delete x.parent},'Запись удалена'),'Удалить')
+ modal('Удалить запись?',hint(E(e.title)+' · '+dateLabel(e.date))+hint('Итоги и карта пересчитаются. Связанная задача вернётся в план.'),()=>save(v=>{v.events=v.events.filter(x=>x.id!==k);if(!v.events.some(x=>key(x)===key(e)))for(const x of [...v.events,...v.tasks,...v.habits])if(x.parent===key(e))delete x.parent},'Запись удалена'),'Удалить')
 }
 actions.note=k=>{
  const n=db.notes.find(n=>n.id===k)
@@ -502,13 +524,14 @@ actions.note=k=>{
 actions.removeNote=k=>modal('Удалить событие?',hint('Событие исчезнет из хроники.'),()=>save(v=>v.notes=v.notes.filter(n=>n.id!==k)),'Удалить')
 actions.habits=()=>{
  const list=db.habits.filter(h=>!h.end)
- modal('Привычки и расписание',hint('Повторяющиеся задачи добавляются при запуске дня. Серия учитывает только дни по расписанию.')+list.map(h=>{
+ modal('Привычки и расписание',btn('weekPlan','План недели','','secondary fill')+hint('Повторяющиеся задачи добавляются при запуске дня. Серия учитывает только дни по расписанию.')+list.map(h=>{
   const s=streak(db,h.id)
   return cardLink('habit',glyph(h.a),E(h.title),'Серия · '+s.current+'　Лучшая · '+s.best,h.id)
  }).join('')+btn('habit',I('plus')+'Добавить','','primary fill'))
 }
 actions.habit=k=>{
  const h=db.habits.find(r=>r.id===k)
+ if(h?.template)return actions.weekPlan()
  modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+pair(select('Аспект','a',areas,h?.a||'learn'),select('План','tier',tiers,h?.tier??0))+
  sub('Дни недели')+'<div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>check('wk'+i,day,h?h.week.includes(i):i<5)).join('')+'</div>'+
  select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Значимая']],h?.weight??2)+(h?btn('stopHabit','Остановить повторение',k,'link danger'):''),f=>{
@@ -565,7 +588,7 @@ function aspectPage(){
  if(area==='sport')more=head('Тренировки')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
-  more=head('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
+  more=head('Испанский язык')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
  }
  if(area==='art')more=head('Творческая неделя')+hint(counts+' из '+db.settings.artGoal+' дней')+bar(counts,db.settings.artGoal,a.color)+metrics(stat('Слова',fmt(all.words))+stat('Проекты',all.projects))
  if(area==='rest'){
@@ -675,16 +698,77 @@ actions.ledger=(k='q')=>modal('История операций','<div class="swi
  (model.ledger.slice().reverse().filter(o=>o[k]).map(o=>'<div class="line compactLine"><span>'+E(o.label)+'<small>'+dateLabel(o.date)+'</small></span><b>'+(o[k]>0?'+':'')+o[k]+'</b></div>').join('')||hint('Операций пока нет.')))
 
 
+const buildLabel=()=>window.aeonUpdate?.build?.slice(0,8)||'локально'
+function updateStatus(){
+ const api=window.aeonUpdate
+ const bar=$('release')
+ if(!bar)return
+ bar.innerHTML=api?.ready?btn('applyRelease','Обновить AEON','','primary fill'):page==='settings'?btn('checkRelease','Проверить обновления','','secondary fill'):''
+ if($('releaseText'))$('releaseText').textContent=api?.status||'Предпросмотр'
+}
+window.addEventListener('aeon-update',updateStatus)
+actions.checkRelease=()=>window.aeonUpdate?.check()
+actions.applyRelease=()=>window.aeonUpdate?.apply()
+actions.weekPlan=()=>{
+ const date=today(),begun=!!getDay(db,date),first=!db.settings.weekConfigured
+ const projects=[...model.projects].filter(([,p])=>p.aspects.includes('art')).map(([id,p])=>[id,p.title])
+ const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
+ modal('План недели',hint('Отметьте занятия и дни. При открытии дня AEON добавит задачи в план. Зарядка настраивается отдельно.')+
+ field('Новые задачи с','start',begun?shift(date,1):date,'date','required min="'+(closed(getDay(db,date))?shift(date,1):date)+'"')+
+ templates.map(([type,a,name,week])=>{
+  const h=templateHabit(db,type)
+  const enabled=!!h||first&&!db.habits.some(x=>!x.end&&x.a===a)
+  return '<section class="rhythm" style="--tone:'+A[a].color+'">'+check(type,name,enabled)+
+   '<fieldset><div class="week">'+days.map((label,i)=>check(type+i,label,(h?.week||week).includes(i))).join('')+'</div>'+
+   (type==='write'?field('Название задачи','writing',h?.title||'','text','placeholder="Название произведения" maxlength="90"')+
+    num('Цель на день, слов','wordGoal',h?.wordGoal||500,999999,1,true)+
+    (projects.length?select('Связать с проектом','writingProject',[['','Без связи'],...projects],h?.parent):hint('Если создать проект в Творчестве, здесь можно будет связать с ним задачу.')):'')+
+   '</fieldset></section>'
+ }).join('')+hint('Снятая галочка остановит повторения. Изменения расписания действуют при следующих запусках дня. Уже добавленные задачи сохранятся.')+
+ '<p class="hint" id="weekSummary" role="status"></p>',
+ f=>save(v=>applyWeek(v,f,date),'Расписание сохранено'),'Сохранить расписание')
+ const form=$('form')
+ function paint(){
+  const counts=days.map(()=>0)
+  for(const [type] of templates){
+   const el=form.elements[type],enabled=el.checked
+   el.closest('section').querySelector('fieldset').disabled=!enabled
+   if(enabled)days.forEach((_,i)=>{if(form.elements[type+i].checked)counts[i]++})
+  }
+  $('weekSummary').textContent='Задач по шаблонам · '+days.map((d,i)=>d+' '+counts[i]).join('   ')
+ }
+ form.oninput=paint
+ paint()
+}
+actions.diagnostics=()=>{
+ const data=diagnostic(db,model,today(),buildLabel())
+ const json=JSON.stringify(data,null,2)
+ modal('Диагностика',hint('Для разбора в чате. В сводке есть даты, режим, расписание, счётчики и прогресс. Названия проектов, заметки, сон и суммы не включены.')+
+ metrics(stat('Дни',data.trackedDays)+stat('Звёзды',data.stars)+stat('Проекты',data.projects))+
+ hint('Скопируйте сводку и вставьте в диалог. AEON ничего не отправляет автоматически.')+
+ btn('copyCheck','Скопировать JSON','','primary fill')+'<p class="hint" id="copyStatus" role="status"></p>'+
+ '<details id="preview"><summary>Посмотреть данные</summary><textarea readonly id="checkData" rows="10" aria-label="Данные диагностики">'+E(json)+'</textarea></details>')
+}
+actions.copyCheck=async()=>{
+ const data=$('checkData'),message=$('copyStatus')
+ try{await navigator.clipboard.writeText(data.value);message.textContent='Скопировано. Вставьте в чат.'}
+ catch{if(data.isConnected){$('preview').open=true;data.focus();data.select();message.textContent='Выделите текст и нажмите «Скопировать».'}}
+}
+actions.spanish=()=>{
+ const task=day.tasks.find(t=>t.type==='spanish'&&!t.state&&!model.complete.has(t.id))
+ eventEditor(null,'learn',task)
+}
+
 function settingsPage(){
  return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(cardLink('setup',I('orbit'),'Настроить AEON','Пройти настройку заново')+cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
- cardLink('goals',I('target'),'Нормы и цели','Практика, финансы и отдых')+cardLink('habits',I('repeat'),'Привычки и расписание')+
+ cardLink('weekPlan',I('calendar'),'План недели','Настроить типовые занятия')+cardLink('goals',I('target'),'Нормы и цели','Практика, финансы и отдых')+cardLink('habits',I('repeat'),'Привычки и расписание')+
  cardLink('intervals',I('calendar'),'Интервалы','Дежурство, командировка или отпуск'))+
  panel(head('Разделы')+['profile','vault','log','history'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join(''))+
- '</div><div class="stack">'+panel(head('Личные данные')+metrics(stat('Дни',db.days.length)+stat('Задачи',db.tasks.length)+stat('Записи',db.events.length))+
+ '</div><div class="stack">'+panel(cardLink('diagnostics',I('chart'),'Диагностика','Сводка для диалога · JSON'))+panel(head('Личные данные')+metrics(stat('Дни',db.days.length)+stat('Задачи',db.tasks.length)+stat('Записи',db.events.length))+
  hint('Журнал хранится в этом браузере. Перед очисткой данных или переходом на другое устройство сохраните копию. В неё входят планы, настройки, события, покупки и отчёты.')+
  btn('export','Сохранить копию AEON','','primary fill')+btn('import','Загрузить копию','','secondary fill')+
  '<input hidden id="file" type="file" accept="application/json,.json">')+
- panel(head('AEON',pill('β · '+rules.version))+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+'</div></div>'
+ panel(head('AEON',pill('Сборка · '+buildLabel()))+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>'+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+'</div></div>'
 }
 actions.setup=()=>{
  const date=today(),existing=getDay(db,date)||interval(db,date)

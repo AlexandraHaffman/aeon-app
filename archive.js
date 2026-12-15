@@ -36,6 +36,7 @@ export function verify(db){
  for(const x of [...db.tasks,...db.habits]){
   if(!text(x.title,90)||!Object.hasOwn(A,x.a)||![0,1,2].includes(x.tier)||x.due&&!okDate(x.due)||x.habit&&!token(x.habit)||x.progress!=null&&(!number(x.progress)||x.progress<0||x.progress>100))bad()
   if(!index(x.weight,4)||x.state&&!['missed','moved','protected','excused','cancelled'].includes(x.state)||x.state==='moved'&&!okDate(x.to)||x.history&&!Array.isArray(x.history)||x.end&&!okDate(x.end))bad()
+  if(x.wordGoal!=null&&(!Number.isInteger(x.wordGoal)||x.wordGoal<1||x.wordGoal>999999)||x.parent!=null&&!text(x.parent,240))bad()
   if(x.week&&(!Array.isArray(x.week)||x.week.some(n=>!Number.isInteger(n)||n<0||n>6)))bad()
  }
  for(const h of db.habits)if(!h.week?.length)bad()

@@ -63,21 +63,29 @@ export function openDay(db,day,morning){
  else db.days.push({...day,status:'open'})
  for(const h of dueHabits(db,day.date,morning)){
   if(!db.tasks.some(t=>t.date===day.date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date:day.date,title:h.title,a:h.a,habit:h.id,tier:h.tier,weight:h.weight,type:h.type,progress:0})
+   db.tasks.push({id:id(),date:day.date,title:h.title,a:h.a,habit:h.id,...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
+function completedTasks(tasks,events){
+ const goals=new Map(tasks.filter(t=>t.wordGoal).map(t=>[t.id,t.wordGoal]))
+ return new Set(events.filter(e=>e.task&&(!goals.has(e.task)||e.words>=goals.get(e.task))).map(e=>e.task))
+}
 export function moveTask(db,t,to,reason=''){
  if(to<=t.date)throw Error('Новая дата должна быть позже исходной.')
- if(t.state||db.events.some(e=>e.task===t.id))throw Error('Эта задача уже разобрана.')
+ if(t.state||completedTasks([t],db.events).has(t.id))throw Error('Эта задача уже разобрана.')
  const next={...t,date:to,id:id(),from:t.id}
+ if(t.wordGoal){
+  next.wordGoal-=db.events.find(e=>e.task===t.id)?.words||0
+  next.progress=0
+ }
  t.state='moved';t.to=to;t.reason=reason
  db.tasks.push(next)
  return next
 }
 export function streak(db,hid){
  let current=0,best=0
- const done=new Set(db.events.map(e=>e.task))
+ const done=completedTasks(db.tasks,db.events)
  for(const t of db.tasks.filter(t=>t.habit===hid).sort(chron)){
   if(done.has(t.id))current++
   else if(closed(getDay(db,t.date))&&!['excused','protected','moved'].includes(t.state)&&available(db,t.date,t.a))current=0
@@ -131,13 +139,13 @@ function summaryScore(values,bonus=0){
  return {score,performance,balance,penalty}
 }
 function grade(db,day,tasks,events,paid){
- const done=new Set(events.map(e=>e.task))
+ const done=completedTasks(tasks,events)
  const expected=tasks.filter(t=>available(db,t.date,t.a)&&!['excused','moved','protected','cancelled'].includes(t.state)&&t.type!=='morning'&&t.a!=='rest')
  const scores={},context=day||{}
  for(const a of aspects.map(v=>v.id).filter(k=>k!=='rest')){
   const ts=expected.filter(t=>t.a===a),es=events.filter(e=>e.aspects[0]===a&&paid.get(e.id)>0)
   const w=t=>[3,2,1][t.tier]*(t.id===context.quest?1.5:1)
-  const complete=ts.length?sum(ts,t=>w(t)*(done.has(t.id)?1:(t.progress||0)/100))/sum(ts,w):0
+  const complete=ts.length?sum(ts,t=>w(t)*(done.has(t.id)?1:t.wordGoal?(events.find(e=>e.task===t.id)?.words||0)/t.wordGoal:(t.progress||0)/100))/sum(ts,w):0
   const effort=sum(es,e=>paid.get(e.id))
   if(!ts.length&&!effort)continue
   if(!available(db,day.date,a))continue
@@ -201,7 +209,7 @@ export function build(db,now=today()){
  const events=new Map(),tasks=new Map()
  for(const [list,idx] of [[facts,events],[db.tasks,tasks]])for(const e of list){if(!idx.has(e.date))idx.set(e.date,[]);idx.get(e.date).push(e)}
  let xp=0,level=1,earned=0,q=0,s=0
- const complete=new Set(db.events.filter(e=>e.task).map(e=>e.task))
+ const complete=completedTasks(db.tasks,db.events)
  const add=(date,label,dq,ds)=>{
   if(!dq&&!ds)return
   q+=dq;s+=ds;ledger.push({date,label,q:dq,s:ds})
