@@ -33,6 +33,7 @@ export function bindParent(events,base,areas){
  if(!index.size&&!base?.parent){button.parentElement.hidden=true;return}
  function choose(id){
   value.value=id
+  value.dispatchEvent(new Event('input',{bubbles:true}))
   const selected=index.get(id)
   const title=selected?.title||(id?'Сохранённая связь':'Нет')
   button.innerHTML='<span>'+esc(title)+'</span>'+icon('down')

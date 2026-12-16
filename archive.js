@@ -19,6 +19,11 @@ export function verify(db){
  const index=(v,n)=>v==null||Number.isInteger(v)&&v>=0&&v<=n
  if(!db||Object.hasOwn(db,'__proto__')||db.app!=='aeon'||db.version!==2||!okDate(db.since)||!Number.isSafeInteger(db.revision)||!db.settings)bad()
  for(const k of Object.keys(defaults))if(k==='theme'?!['iris','ice','rose'].includes(db.settings[k]):!number(db.settings[k])||db.settings[k]<0)bad()
+ if(db.manuscripts!==undefined){
+  const m=db.manuscripts
+  if(!m||typeof m!=='object'||Array.isArray(m))bad()
+  for(const [k,v] of Object.entries(m))if(!/^(text|topic|project):/.test(k)||k.length>320||!Number.isSafeInteger(v)||v<0||v>999999999)bad()
+ }
  if(!index(db.settings.morningTier,2))bad()
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
@@ -96,6 +101,7 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
+ if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
  if(right.since<db.since)db.since=right.since
  return verify(db)
 }

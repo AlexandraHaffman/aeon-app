@@ -79,6 +79,7 @@ export function linkWriting(db,project,date){
  if(!h?.wordGoal||project.kind!=='project'||!project.aspects.includes('art'))throw Error('Проверьте шаблон писательства и проект.')
  const parent=key(project)
  if(h.parent&&h.parent!==parent)throw Error('Изменить текущий проект можно в плане недели.')
+ moveStart(db,textKey(h.title),parent)
  h.parent=parent
  if(getDay(db,date)?.status!=='open')return
  const matches=db.tasks.filter(t=>t.date===date&&!t.state&&!t.from&&t.type==='write'&&t.a==='art'&&
@@ -90,6 +91,18 @@ export function linkWriting(db,project,date){
   const result=db.events.find(e=>e.task===t.id)
   if(result&&!result.parent)result.parent=parent
  }
+}
+export function moveStart(db,from,to){
+ const m=db.manuscripts
+ if(!from||!to||from===to||m?.[from]==null)return
+ if(m[to]!=null&&m[to]!==m[from])throw Error('Для обоих текстов уже задан начальный объём. Сначала сверьте значения в Творчестве.')
+ m[to]=m[from]
+ delete m[from]
+}
+export const textKey=title=>'text:'+norm(title)
+export function manuscriptId(h,t,e){
+ const title=t?.title||e.title
+ return e.parent||t?.parent||(t&&h?.parent&&norm(title)===norm(h.title)?h.parent:textKey(title))
 }
 export function volumes(db,area,date){
  const media=area==='media',unit=media?'posts':'words'
@@ -104,12 +117,13 @@ export function volumes(db,area,date){
  const platform=name=>group('site:'+norm(name),name.trim()||'Без площадки')
  const text=(title,parent)=>parent?group(parent,projects.get(parent)||title):group('text:'+norm(title),title)
  const h=media?null:templateHabit(db,'write')
+ if(!media)for(const [id,title] of projects)if(db.manuscripts?.[id]!=null)group(id,title)
  const preferred=media?platform('Threads'):h?text(h.title,h.parent):all
  for(const e of db.events){
   if(e.baseline||e.date>date||!(media?e.type==='post':e.words>0&&e.aspects[0]==='art'))continue
   const t=tasks.get(e.task)
   const title=t?.title||e.title
-  const linked=e.parent||t?.parent||(t&&h?.parent&&norm(title)===norm(h.title)?h.parent:'')
+  const linked=media?'':manuscriptId(h,t,e)
   const g=media?platform(e.category||''):text(title,linked)
   all.events.push(e)
   g.events.push(e)
@@ -118,7 +132,15 @@ export function volumes(db,area,date){
  const prevWeek=bounds(shift(week[0],-1),'week'),prevMonth=bounds(shift(month[0],-1),'month')
  return [...groups.values()].map(g=>{
   const count=range=>tally(g.events.filter(e=>inside(e.date,...range)))[unit]
-  return {id:g.id,label:g.label,preferred:g===preferred,today:count([date,date]),week:count(week),
+  const extra={}
+  if(!media&&g!==all){
+   const start=db.manuscripts?.[g.id]??0
+   const last=g.events.reduce((d,e)=>d>e.date?d:e.date,'')
+   const added=last?count([last,last]):0
+   const size=start+tally(g.events).words
+   Object.assign(extra,{start,last,added,size,growth:size>added?100*added/(size-added):null})
+  }
+  return {...extra,id:g.id,label:g.label,preferred:g===preferred,today:count([date,date]),week:count(week),
    prevWeek:count(prevWeek),month:count(month),prevMonth:count(prevMonth),total:tally(g.events)[unit]}
  })
 }
@@ -175,6 +197,7 @@ export function applyWeek(db,f,date){
    rule.wordGoal=Number(f.wordGoal)
    if(!Number.isInteger(rule.wordGoal)||rule.wordGoal<1||rule.wordGoal>999999)throw Error('Укажите цель в словах.')
    rule.parent=f.writingProject||''
+   if(rule.parent&&!old?.parent)moveStart(db,textKey(title),rule.parent)
    if(rule.parent&&!db.events.some(e=>e.kind==='project'&&key(e)===rule.parent))throw Error('Выберите доступный проект.')
   }
   if(old){
