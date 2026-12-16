@@ -6,7 +6,7 @@ import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
 import {read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
-import {build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
+import {taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
 const cap=v=>v[0].toUpperCase()+v.slice(1)
@@ -128,10 +128,10 @@ function horizon(){
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+'<div class="tiers">'+group+'</div>'+
  (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
  (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
- tasks.slice().sort((a,b)=>a.tier-b.tier).map(taskLine).join('')+
+ tasks.slice().sort(taskOrder).map(taskLine).join('')+
  suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'7 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
- (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
+ (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
  (reminders.length?cardLink('backlog',I('clock'),'Осталось с прошлых дней',reminders.length+' '+plural(reminders.length,'задача','задачи','задач')):'')+
  (open&&!(quest&&model.complete.has(quest.id))?btn('finish',I('moon')+'Завершить день'+(pending.length?' · '+pending.length+' в плане':''),'','secondary fill'):''),'planPanel')
@@ -143,10 +143,11 @@ function horizon(){
  return (selected<today()&&!running?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
  hero+state+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
 }
+const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||a.tier-b.tier
 function upcoming(){
- return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||a.tier-b.tier)
+ return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||taskOrder(a,b))
 }
-actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+' · '+tiers[t.tier],t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
+actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+' · '+tiers[t.tier],t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
 actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 const restLabel='Сегодня день отдыха'
 function workoutControls(t){
@@ -165,14 +166,14 @@ function taskLine(t){
  if(t.recovery)return workoutControls(t)||hint('День отдыха · '+workoutName(t.type))
  const done=model.complete.has(t.id),suspended=!available(db,t.date,t.a)
  const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
- const result=(t.wordGoal||t.type==='post')&&db.events.find(e=>e.task===t.id)
+ const result=taskMode(t)==='quantity'&&db.events.find(e=>e.task===t.id)
  const written=result?.words||0
- const desc=t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
- return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
+ const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
+ return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
- const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count?fmt(e.count)+' ед.':null,e.category,e.quality==='test'?'Проверка':null]
+ const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count&&!e.words&&e.type!=='post'?fmt(e.count)+' '+(taskBy(e.task)?.countUnit||'ед.'):null,e.category,e.quality==='test'?'Проверка':null]
  return details.filter(Boolean).join(' · ')
 }
 function eventLine(e){
@@ -304,29 +305,61 @@ function taskForm(t=null,override={}){
  const done=t&&model.complete.has(t.id)
  if(done)return eventEditor(db.events.find(e=>e.task===t.id))
  if(t?.state)return modal(t.title,hint(t.state==='moved'?'Задача перенесена на '+dateLabel(t.to):'Решение сохранено.')+hint(E(t.reason||''))+(t.state==='moved'?btn('taskEdit','К перенесённой задаче',db.tasks.find(x=>x.from===t.id)?.id||''):btn('undoTask','Вернуть в план',t.id)))
+ const preset=!!(q.wordGoal||q.type==='post')
+ const fixed=!!(q.habit||q.type||q.cycle)
+ const hasCount=q.countGoal&&db.events.some(e=>e.task===q.id)
+ const mode=taskMode(q)
+ const options=[['once','Разовая'],['staged','Поэтапная'],['quantity','Количественная']]
  modal(t?'Задача · '+dateLabel(q.date):override.quest?'Новый главный квест':'Новая задача',
  field('Название','title',q.title||'','text','required maxlength="90" placeholder="Что предстоит сделать?"')+
  pair(select('Аспект','a',areas,q.a),select('План','tier',tiers,q.tier))+
  pair(select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Сложная'],[4,'Крупная']],q.weight),field('Срок','due',q.due||'','date'))+
- (t?'<label>Прогресс · <output id="percent">'+q.progress+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label>':field('В план на','date',q.date,'date','required'))+
+ pair(!t?field('В план на','date',q.date,'date','required'):field('В плане на','plannedDate',q.date,'date','disabled'),field('Время, если нужно','atTime',q.atTime||'','time'))+
+ (preset?hint(q.wordGoal?'Количественная · '+fmt(q.wordGoal)+' слов':'Количественная · 1 пост'):
+  (fixed||hasCount?hint(options.find(([id])=>id===mode)[1]):select('Тип задачи','taskMode',options,mode))+
+  '<div id="stages"><label>Прогресс · <output id="percent">'+(q.progress||0)+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label></div>'+
+  '<div id="counter">'+pair(num('Цель','countGoal',q.countGoal||'',999999,1,true),field('Единица','countUnit',q.countUnit||'','text','required maxlength="24" placeholder="Например, стр." '+(hasCount?'readonly':'')))+'</div>')+
+ '<p class="hint" id="taskHelp"></p>'+
  (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||day.day.quest===q.id):'')+
  (t?.cycle?workoutControls(t):'')+
- (t?btn('resolve',t.cycle?'Другие решения':'Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link'))+
- hint(t?.wordGoal?'Нажмите квадрат в плане и укажите итоговый объём за день. Цель · '+fmt(t.wordGoal)+' слов.':'Выполнение отмечается в плане. Изменение процента не завершает задачу.'),f=>{
+ (t?btn('resolve',t.cycle?'Другие решения':'Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link')),f=>{
   if(!f.title.trim())throw Error('Введите название задачи.')
   const item={...q,title:f.title.trim(),id:q.id||id(),a:f.a,date:f.date||q.date,weight:+f.weight,tier:+f.tier,due:f.due,progress:+f.progress||0}
+  const chosen=f.taskMode||mode
+  if(f.atTime)item.atTime=f.atTime
+  else delete item.atTime
+  if(!preset){
+   item.staged=chosen==='staged'
+   if(!item.staged)item.progress=0
+   if(chosen==='quantity'){
+    item.countGoal=Number(f.countGoal)
+    item.countUnit=f.countUnit.trim()
+    if(!item.countUnit)throw Error('Укажите единицу счёта.')
+    if(hasCount&&item.a!==q.a)throw Error('У задачи уже есть результат. Сохраните прежний Аспект.')
+   }else{delete item.countGoal;delete item.countUnit}
+  }
   delete item.quest
   if(f.main&&item.date!==selected)throw Error('Главный квест должен относиться к выбранному дню.')
   save(v=>{
    if(q.a!==item.a&&t?.type)throw Error('Аспект шаблонной задачи задаётся в расписании.')
-   if(t){const old=v.tasks.find(o=>o.id===t.id);if(t.progress!==item.progress)item.history=[...(t.history||[]),{at:new Date().toISOString(),progress:item.progress}];Object.assign(old,item)}
+   if(t){const old=v.tasks.find(o=>o.id===t.id);if(t.progress!==item.progress)item.history=[...(t.history||[]),{at:new Date().toISOString(),progress:item.progress}];v.tasks[v.tasks.indexOf(old)]=item}
    else v.tasks.push(item)
    const d=getDay(v,selected)
    if(d&&item.date===selected&&!closed(d)){if(f.main)d.quest=item.id;else if(d.quest===item.id)delete d.quest}
   },'План обновлён')
  })
- if(t?.wordGoal)$('form').elements.progress.parentElement.hidden=true
- if(t)$('form').elements.progress.oninput=e=>$('percent').textContent=e.target.value+'%'
+ const controls=$('form').elements
+ function showMode(){
+  const m=controls.taskMode?.value||mode
+  if(!preset){
+   $('stages').hidden=controls.progress.disabled=m!=='staged'
+   $('counter').hidden=controls.countGoal.disabled=controls.countUnit.disabled=m!=='quantity'
+  }
+  $('taskHelp').textContent=m==='quantity'?'Нажмите квадрат в плане, чтобы записать результат. При повторном вводе укажите новый итог.':m==='staged'?'Ползунок сохраняет частичный прогресс. Для завершения нажмите квадрат в плане.':'После выполнения нажмите квадрат в плане.'
+ }
+ if(controls.taskMode)controls.taskMode.onchange=showMode
+ if(controls.progress)controls.progress.oninput=e=>$('percent').textContent=e.target.value+'%'
+ showMode()
 }
 actions.task=()=>taskForm();actions.taskEdit=k=>taskForm(taskBy(k))
 actions.quest=()=>{
@@ -364,6 +397,7 @@ actions.done=k=>{
  if(event)return eventEditor(event)
  if(t.state)return taskForm(t)
  if(!day.day&&t.date===selected)return dayForm()
+ if(t.countGoal)return countEditor(t)
  if(isThreads(t)&&day.day?.status==='open'&&t.date===selected&&available(db,t.date,t.a)){
   const fact={id:id(),task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:['media'],weight:t.weight,type:'post',category:'Threads',posts:1}
   save(v=>v.events.push(fact),'1 пост в Threads · Нажмите галочку, чтобы изменить число')
@@ -433,15 +467,38 @@ actions.project=()=>page==='area'?actions.projectArea(area):modal('Выбери�
 actions.projectArea=a=>eventEditor(null,a,null,'project')
 actions.event=k=>eventEditor(db.events.find(e=>e.id===k))
 const freeKinds=[['activity','Дело или занятие'],['project','Проект'],['achievement','Достижение'],['record','Рекорд'],['topic','Направление']]
+function countEditor(t,event){
+ const unit=t.countUnit.trim().toLowerCase()
+ const words=t.a==='art'&&['слов','слова','слово'].includes(unit)
+ const posts=t.a==='media'&&['пост','постов','поста'].includes(unit)
+ modal(t.title,sub(dateLabel(t.date)+' · Цель '+fmt(t.countGoal)+' '+E(t.countUnit))+
+  num('Сделано за день, '+t.countUnit,'count',event?.count,999999,1,true)+
+  hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.')+
+  field('Время записи','time',event?.time??nowTime(),'time')+
+  label('Заметка',textarea('note',event?.note||''))+
+  (event?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
+   const count=Number(f.count)
+   const result={id:event?.id||id(),task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,time:f.time,note:f.note.trim(),count}
+   if(words)Object.assign(result,{type:'write',words:count})
+   if(posts)Object.assign(result,{type:'post',posts:count})
+   if(t.a==='home')result.type='routine'
+   if(t.a==='work')Object.assign(result,{type:'job',skill:'Рабочие задачи'})
+   save(data=>{
+    if(event)data.events[data.events.findIndex(e=>e.id===event.id)]=result
+    else data.events.push(result)
+   },fmt(count)+' / '+fmt(t.countGoal)+' '+t.countUnit)
+  },event?'Сохранить изменения':'Записать')
+}
 function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity'){
  if(event?.task)t=taskBy(event.task)
+ if(t?.countGoal)return countEditor(t,event)
  const e=event||{},primary=!!t&&t.type==='morning',type=e.type||t?.type||Object.keys(types[a])[0],kind=e.kind||initial
  const current=e.date||t?.date||selected
  const detailed=!!e.type||!event||e.source==='aeon'
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
  const mainType=primary?hint('Утренняя зарядка · отдельная ежедневная норма'):detailed?select(typeName,'type',Object.entries(types[a]).filter(([k])=>!t?.cycle||['run','strength'].includes(k)),type):''
- const tasks=db.tasks.filter(task=>task.date===current&&task.a===a&&!task.state&&!db.events.some(e=>e.task===task.id)&&task.type!=='morning')
+ const tasks=db.tasks.filter(task=>!task.countGoal&&task.date===current&&task.a===a&&!task.state&&!db.events.some(e=>e.task===task.id)&&task.type!=='morning')
  const choices=(!event&&!t&&tasks.length)?select('Закрыть задачу этим результатом','task',[['','Вне плана']],''):''
  const writing=a==='art'&&!t&&templateHabit(db,'write')
  const allowLink=writing?.wordGoal&&(!writing.parent||event&&writing.parent===key(e))

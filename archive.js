@@ -44,6 +44,9 @@ export function verify(db){
  for(const x of [...db.tasks,...db.habits]){
   if(!text(x.title,90)||!Object.hasOwn(A,x.a)||![0,1,2].includes(x.tier)||x.due&&!okDate(x.due)||x.habit&&!token(x.habit)||x.progress!=null&&(!number(x.progress)||x.progress<0||x.progress>100))bad()
   if(!index(x.weight,4)||x.state&&!['missed','moved','protected','excused','cancelled'].includes(x.state)||x.state==='moved'&&!okDate(x.to)||x.history&&!Array.isArray(x.history)||x.end&&!okDate(x.end))bad()
+  if(x.atTime!=null&&(typeof x.atTime!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.atTime)))bad()
+  if(x.staged!=null&&typeof x.staged!=='boolean')bad()
+  if(x.countGoal!=null&&(!Number.isInteger(x.countGoal)||x.countGoal<1||x.countGoal>999999||!text(x.countUnit,24)||!x.countUnit.trim()||x.wordGoal||x.staged||x.progress||x.type==='post'))bad()
   if(x.wordGoal!=null&&(!Number.isInteger(x.wordGoal)||x.wordGoal<1||x.wordGoal>999999)||x.parent!=null&&!text(x.parent,240))bad()
   if(x.week&&(!Array.isArray(x.week)||x.week.some(n=>!Number.isInteger(n)||n<0||n>6)))bad()
  }

@@ -224,3 +224,5 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 @keyframes orbitRise {from{opacity:0;transform:scale(.62) rotate(-23deg)}to{opacity:1;transform:none}}
 @keyframes rankRise {from{opacity:0;transform:translateY(8px) scale(.93)}to{opacity:1;transform:none}}
 @keyframes rankLight {0%{opacity:0}45%{opacity:1;transform:scale(1.45)}100%{opacity:1;transform:none}}
+.planTime {display:inline-block;padding:1px 6px;margin-right:3px;border-radius:6px;color:#d4c6ff;background:#aa90ff24;font-size:.92em;font-variant-numeric:tabular-nums}
+#stages input[type=range]{accent-color:var(--accent);min-height:36px}

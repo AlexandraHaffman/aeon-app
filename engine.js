@@ -70,7 +70,7 @@ export function trainingDays(db,through){
  return n
 }
 function plannedType(t){
- if(t.a!=='sport')return
+ if(t.a!=='sport'||t.countGoal)return
  if(['run','strength'].includes(t.type))return t.type
  if(!t.type&&!t.habit){
   const name=t.title.trim().toLowerCase()
@@ -132,15 +132,25 @@ export function addScheduled(db,date,habits){
   }
  }
 }
+export function taskMode(t){
+ if(t.wordGoal||t.countGoal||t.type==='post')return 'quantity'
+ return t.staged||t.progress>0?'staged':'once'
+}
+function fraction(t,e){
+ if(t.wordGoal)return (e?.words||0)/t.wordGoal
+ if(t.countGoal)return (e?.count||0)/t.countGoal
+ return e?1:(t.progress||0)/100
+}
 function completedTasks(tasks,events){
- const goals=new Map(tasks.filter(t=>t.wordGoal).map(t=>[t.id,t.wordGoal]))
- return new Set(events.filter(e=>e.task&&(!goals.has(e.task)||e.words>=goals.get(e.task))).map(e=>e.task))
+ const byId=new Map(tasks.map(t=>[t.id,t]))
+ return new Set(events.filter(e=>e.task&&(!byId.has(e.task)||fraction(byId.get(e.task),e)>=1)).map(e=>e.task))
 }
 export function moveTask(db,t,to,reason=''){
  if(t.cycle)throw Error('Выберите день отдыха. Очередь тренировки сохранится.')
  if(to<=t.date)throw Error('Новая дата должна быть позже исходной.')
  if(t.state||completedTasks([t],db.events).has(t.id))throw Error('Эта задача уже разобрана.')
  const next={...t,date:to,id:id(),from:t.id}
+ if(t.countGoal)next.countGoal-=db.events.find(e=>e.task===t.id)?.count||0
  if(t.wordGoal){
   next.wordGoal-=db.events.find(e=>e.task===t.id)?.words||0
   next.progress=0
@@ -212,7 +222,7 @@ function grade(db,day,tasks,events,paid){
  for(const a of aspects.map(v=>v.id).filter(k=>k!=='rest')){
   const ts=expected.filter(t=>t.a===a),es=events.filter(e=>e.aspects[0]===a&&paid.get(e.id)>0)
   const w=t=>[3,2,1][t.tier]*(t.id===context.quest?1.5:1)
-  const complete=ts.length?sum(ts,t=>w(t)*(done.has(t.id)?1:t.wordGoal?(events.find(e=>e.task===t.id)?.words||0)/t.wordGoal:(t.progress||0)/100))/sum(ts,w):0
+  const complete=ts.length?sum(ts,t=>w(t)*(done.has(t.id)?1:fraction(t,events.find(e=>e.task===t.id))))/sum(ts,w):0
   const effort=sum(es,e=>paid.get(e.id))
   if(!ts.length&&!effort)continue
   if(!available(db,day.date,a))continue
