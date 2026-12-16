@@ -196,7 +196,9 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 }
 
 /* Daily rank and manuscript totals */
+.rankScene:focus-visible {outline:2px solid var(--shine);outline-offset:2px}
 .rankScene {
+ width:100%;gap:0;box-sizing:border-box;touch-action:manipulation;
  position:relative; isolation:isolate; display:grid; justify-items:center; overflow:hidden;
  margin:10px 0 16px; padding:8px 0 16px; border-radius:21px;
  background:linear-gradient(180deg,#080d23aa,#0b0f26ed),url(assets/sky.webp) center/cover;

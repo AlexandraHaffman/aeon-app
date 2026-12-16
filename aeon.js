@@ -399,12 +399,19 @@ function closeMood(){
   actions.dayInfo(selected,true)
  },'Завершить день')
 }
+actions.replayRank=()=>{
+ const scene=B.querySelector('.rankScene')
+ if(!scene)return
+ scene.classList.remove('reveal')
+ void scene.offsetWidth
+ scene.classList.add('reveal')
+}
 function rankScene(score,play){
  if(score==null)return hint('Недостаточно данных для оценки')
  const color=['#aeb4cd','#c4d6ec','#75daff','#83f4d0','#c0a1ff','#ff9cc3','#ffdb91'][rankIndex(score)]
- return '<section class="rankScene'+(play?' reveal':'')+'" style="--shine:'+color+'">'+
+ return '<button type="button" data-do="replayRank" aria-label="Итог дня · '+rank(score)+' · '+score+' из 100. Повторить анимацию" class="rankScene'+(play?' reveal':'')+'" style="--shine:'+color+'">'+
   '<svg viewBox="0 0 280 116" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="140" cy="58" r="44" opacity=".35"/><circle cx="140" cy="58" r="51" stroke-dasharray="1 5" opacity=".55"/><ellipse cx="140" cy="58" rx="114" ry="19" transform="rotate(-12 140 58)" opacity=".6"/><path d="M4 58h98m76 0h98M140 25l9 24 24 9-24 9-9 24-9-24-24-9 24-9z"/></g><path fill="white" d="M140 19l4 35 21 4-21 4-4 35-4-35-21-4 21-4z"/><g fill="currentColor"><circle cx="58" cy="62" r="3"/><circle cx="221" cy="54" r="2"/><circle cx="184" cy="58" r="3"/></g></svg>'+
-  '<small>Итог дня</small><strong>'+rank(score)+'</strong><span><b>'+score+'</b> / 100</span></section>'
+  '<small>Итог дня</small><strong>'+rank(score)+'</strong><span><b>'+score+'</b> / 100</span></button>'
 }
 actions.dayInfo=(date,play=false)=>{
  const r=model.byDate.get(date),d=r?.day
