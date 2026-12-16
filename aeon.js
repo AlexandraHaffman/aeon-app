@@ -1,4 +1,4 @@
-import {templates,templateHabit,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
+import {templates,templateHabit,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
@@ -157,7 +157,7 @@ function taskLine(t){
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
- const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count?fmt(e.count)+' ед.':null,e.category,e.quality==='test'?'Проверка':null]
+ const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count?fmt(e.count)+' ед.':null,e.category,e.quality==='test'?'Проверка':null]
  return details.filter(Boolean).join(' · ')
 }
 function eventLine(e){
@@ -406,7 +406,9 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
  const mainType=primary?hint('Утренняя зарядка · отдельная ежедневная норма'):detailed?select(typeName,'type',Object.entries(types[a]),type):''
  const tasks=db.tasks.filter(task=>task.date===current&&task.a===a&&!task.state&&!db.events.some(e=>e.task===task.id)&&task.type!=='morning')
- const choices=(!event&&!t&&tasks.length)?select('Закрыть задачу этим результатом','task',[['','Вне плана'],...tasks.map(x=>[x.id,x.title])],''):''
+ const choices=(!event&&!t&&tasks.length)?select('Закрыть задачу этим результатом','task',[['','Вне плана']],''):''
+ const writing=a==='art'&&!t&&templateHabit(db,'write')
+ const allowLink=writing?.wordGoal&&(!writing.parent||event&&writing.parent===key(e))
  modal((event?'Изменить · ':t?'Результат · ':'')+A[a].name,
  mainType+choices+(t?.wordGoal?hint('Цель · '+fmt(t.wordGoal)+' слов. Укажите общий объём за день. Нажмите квадрат в плане ещё раз, чтобы дополнить результат.'):'')+
  (!t&&(a!=='money'||kind!=='activity')?select('Вид записи','kind',freeKinds,kind):'')+
@@ -436,7 +438,10 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(detailed&&k==='activity')v.type=ty
   if(f.parent&&f.parent!==key(v))v.parent=f.parent
   if(e.parent&&f.parent==null)v.parent=e.parent
-  if(k==='project')v.progress=+f.progress
+  if(k==='project'){
+   v.progress=+f.progress
+   if(f.baseline&&!at)v.baseline=true
+  }
   if(k==='record'){v.result=f.result.trim();if(!v.result)throw Error('Укажите результат.')}
   for(const key of ['count','minutes','distance','words','posts','load','amount','correct','views','followers','errors','extra'])if(f[key])v[key]=Number(f[key])
   for(const key of ['category','quality','exercise','mode','targetName','license'])if(f[key])v[key]=f[key]
@@ -471,8 +476,10 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
     data.events=data.events.map(x=>x.id===v.id?v:x)
     if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits])if(x.parent===before)x.parent=after
    }else data.events.push(v)
+   if(k==='project'&&f.linkWriting)linkWriting(data,v,today())
   })
   const xp=model.paid.get(v.id)
+  if(v.baseline)return toast('Начальное состояние сохранено · 0 XP')
   toast((event?'Итог обновлён':'Записано')+(!event&&xp?' · +'+xp+' XP':'')+(sportMarkText(v)?' · '+sportMarkText(v):''))
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
@@ -482,9 +489,21 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   let html=''
   if(form.elements.type)form.elements.type.parentElement.hidden=k!=='activity'
+  if(choices){
+   const el=form.elements.task,previous=el.value
+   const compatible=tasks.filter(x=>k!=='project'&&(!x.wordGoal||k==='activity'&&ty==='write')&&(x.type!=='post'||k==='activity'&&ty==='post'))
+   el.innerHTML=opts([['','Вне плана'],...compatible.map(x=>[x.id,x.title])],previous)
+   el.parentElement.hidden=el.disabled=!compatible.length
+  }
   if(form.elements.title)form.elements.title.placeholder=k==='activity'?(a==='money'?'По операции и категории':'По виду занятия'):kinds[k]
   const minutes=num('Минуты','minutes',e.minutes,1440,0)
-  if(k==='project')html+=num('Готовность, %','progress',e.progress??0,100,0,true)
+  if(k==='project'){
+   html+=num('Готовность, %','progress',e.progress??0,100,0,true)
+   if(!t)html+=check('baseline','Начальное состояние · без XP',event?!!event.baseline:true)+
+    hint('Уже сделано до начала учёта. Проект останется в Аспекте и Нексусе. В результаты дня эта запись не войдёт.')+
+    (allowLink?check('linkWriting','Связать с задачей «'+writing.title+'» · '+fmt(writing.wordGoal)+' слов')+
+     hint('Применить цель из плана недели и к совпадающей задаче на сегодня. Написанные слова сохранятся.'):'')
+  }
   if(k==='record')html+=field('Результат','result',e.result||'','text','required maxlength="64"')
   if(detailed&&k==='activity'&&!primary){
    if(a==='sport'){
@@ -507,6 +526,19 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    }
   }
   $('specific').innerHTML=html
+  if(k==='project'&&!event&&!t&&form.elements.baseline){
+   const box=form.elements.baseline
+   let chosen=false
+   const suggest=()=>{
+    if(chosen||!box.isConnected)return
+    const project={kind:'project',title:form.elements.title.value,aspects:[a,form.elements.second?.value].filter(Boolean)}
+    box.checked=!model.projects.has(key(project))
+   }
+   box.onchange=()=>{chosen=true}
+   form.elements.title.oninput=suggest
+   if(form.elements.second)form.elements.second.onchange=suggest
+   suggest()
+  }
   if($('pace')){
    const preview=()=>{const f=Object.fromEntries(new FormData(form)),n=(+f.runMin||0)*60+(+f.runSec||0);$('pace').innerHTML=n&&+f.distance?hint('Темп · '+duration(Math.round(n/f.distance))+' / км'):''}
    $('specific').oninput=preview;preview()
@@ -572,7 +604,7 @@ function moneyGrid(m){
 }
 function allAreas(){
  return pageHead('Аспекты',btn('quick',I('plus')+'Запись','','primary'))+'<div class="catalog">'+aspects.map(a=>{
-  const es=db.events.filter(e=>e.aspects.includes(a.id)).sort((a,b)=>b.date.localeCompare(a.date))
+  const es=db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).sort((a,b)=>b.date.localeCompare(a.date))
   const gap=model.gap[a.id]||0
   const label=!available(db,today(),a.id)?'Приостановлен':!es.length?'Нет записей':gap>=(rules.stale[a.id]||999)?'Угасание':gap>=(rules.stale[a.id]||999)/2?'Застой':new Set(es.filter(e=>e.date>=shift(today(),-6)).map(e=>e.date)).size>=4?'Подъём':'Активен'
   const meta=!es.length?label:label+' · '+es.length+' '+plural(es.length,'запись','записи','записей')

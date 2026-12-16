@@ -1,4 +1,4 @@
-import {valid,unpack,A,aspects} from './core.js'
+import {valid,checkBaselines,unpack,A,aspects} from './core.js'
 import {trade,types} from './rules.js'
 
 export const dbKey='aeon.archive.2',oldKey='aeon.nexus.events.1'
@@ -34,6 +34,7 @@ export function verify(db){
   for(const k of ['minutes','load','distance','seconds','amount','count','extra','weight','words','correct','volume','best','followers','views','errors','setsCount'])if(e[k]!=null&&(!number(e[k])||e[k]<0))bad()
   for(const k of ['skill','type','category','sets','time','metric','project','mode','exercise','quality','source','targetName'])if(e[k]!=null&&!text(e[k]))bad()
  }
+ checkBaselines(db.events)
  for(const x of [...db.tasks,...db.habits]){
   if(!text(x.title,90)||!Object.hasOwn(A,x.a)||![0,1,2].includes(x.tier)||x.due&&!okDate(x.due)||x.habit&&!token(x.habit)||x.progress!=null&&(!number(x.progress)||x.progress<0||x.progress>100))bad()
   if(!index(x.weight,4)||x.state&&!['missed','moved','protected','excused','cancelled'].includes(x.state)||x.state==='moved'&&!okDate(x.to)||x.history&&!Array.isArray(x.history)||x.end&&!okDate(x.end))bad()

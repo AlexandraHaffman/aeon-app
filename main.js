@@ -146,7 +146,7 @@ function openStar(id,back=null){
  (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
  (history.length>1?'<h3>История</h3>':'')+
  history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+'<button data-edit="'+e.id+'">Изменить</button></div>'+
- (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.kind==='project'?e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
+ (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
  (related.length?'<h3>Связанные звёзды · '+related.length+'</h3>'+related.map(entryRow).join(''):'')
  show(kinds[n.kind],html,{back,detail:true})
  content.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>goTo(el.dataset.g))
@@ -240,6 +240,7 @@ function form(edit=null,update=null,back=null,aspect=null){
  '<label>Аспект<select id="eA" '+(update?'disabled':'')+'>'+opts(aspectOptions,cur)+'</select></label>'+
  '<label>Второй Аспект<select id="eB" '+(update?'disabled':'')+'>'+opts([['','Без второго Аспекта'],...aspectOptions],secondary)+'</select></label>'+
  '<label id="projectL">Прогресс, %<input id="progress" type="number" inputmode="numeric" min="0" max="100" step="1" value="'+(base?.kind==='project'?base.progress:0)+'"></label>'+
+ '<label id="baseL">Учёт проекта<select id="baseMode">'+opts([['initial','Начальное состояние · без XP'],['result','Результат за день']],edit?!edit.baseline?'result':'initial':update?'result':'initial')+'</select></label>'+
  '<label id="recordL">Результат<input id="result" maxlength="64" placeholder="Например, 24:51" value="'+esc(edit?.result)+'"></label>'+
  '<label>Дата<input type="date" id="edate" required max="'+localDate()+'" value="'+(edit?.date||localDate())+'"></label>'+
  parentField+
@@ -248,6 +249,7 @@ function form(edit=null,update=null,back=null,aspect=null){
  (edit?'<button type="button" class="secondary danger" id="remove">Удалить эту запись</button>':'')+'</form>',{back})
  function adjust(){
   const kind=$('etype').value
+  $('baseL').hidden=kind!=='project'||!!update
   $('desc').textContent=({activity:'Войдёт в звезду месяца без отдельной звезды.',record:'Одинаковое название и Аспекты объединяют результаты в историю одного рекорда.',project:'При обновлении проекта используйте прежнее название и те же Аспекты.',topic:'Объединяет связанные достижения, например в беге или испанском языке.',achievement:'Значимый результат получит собственную звезду.'})[kind]
   for(const [k,id] of [['project','progress'],['record','result']]){
    $(k+'L').hidden=kind!==k;$(id).disabled=kind!==k;$(id).required=kind===k
@@ -257,7 +259,15 @@ function form(edit=null,update=null,back=null,aspect=null){
   if(b===a)$('eB').value=''
  }
  bindParent(personal,base,()=>[$('eA').value,$('eB').value])
- adjust();for(const k of ['etype','eA','eB'])$(k).onchange=adjust
+ let chosen=!!(edit||update)
+ $('baseMode').onchange=()=>{chosen=true}
+ function suggest(){
+  if(chosen||$('etype').value!=='project')return
+  const p={kind:'project',title:$('ename').value,aspects:[$('eA').value,$('eB').value].filter(Boolean)}
+  $('baseMode').value=personal.some(e=>key(e)===key(p))?'result':'initial'
+ }
+ $('ename').oninput=suggest
+ adjust();for(const k of ['etype','eA','eB'])$(k).onchange=()=>{adjust();suggest()}
  if(edit)click('remove',()=>{
   show('Удалить запись?','<p>'+esc(edit.title)+' · '+dateLabel(edit.date)+'</p><p>Карта пересчитается по оставшимся записям.</p><p id="err"></p><button class="secondary danger" id="confirm">Удалить</button><button class="primary" id="cancel">Отмена</button>')
   click('cancel',()=>form(edit,null,back))
@@ -268,7 +278,10 @@ function form(edit=null,update=null,back=null,aspect=null){
  $('entry').onsubmit=e=>{
   e.preventDefault()
   const fact={id:edit?.id||crypto.randomUUID(),title:$('ename').value.trim(),date:$('edate').value,kind:$('etype').value,aspects:[$('eA').value,$('eB').value].filter(Boolean),note:$('note').value.trim()}
-  if(fact.kind==='project')fact.progress=Number($('progress').value)
+  if(fact.kind==='project'){
+   fact.progress=Number($('progress').value)
+   if(!update&&$('baseMode').value==='initial')fact.baseline=true
+  }
   if(fact.kind==='record')fact.result=$('result').value.trim()
   if($('parent').value&&$('parent').value!==key(fact))fact.parent=$('parent').value
   if(!valid(fact)){$('err').textContent='Проверьте название и обязательные поля.';return}
@@ -280,7 +293,7 @@ function form(edit=null,update=null,back=null,aspect=null){
    const id=fact.kind==='activity'?monthKey(fact.aspects[0],fact.date):key(fact)
    if(graph.groups.size>1&&fact.aspects.length===1)space.see(fact.aspects[0])
    buttons()
-   const nova=fact.progress===100&&prev?.progress!==100
+   const nova=!fact.baseline&&fact.progress===100&&prev?.progress!==100
    space.flash={id,start:performance.now(),nova};space.wake()
    toast(nova?'Проект завершён':fact.kind==='activity'?'Добавлено в звезду месяца':'Сохранено на личной карте')
   }catch(err){$('err').textContent=err.message}

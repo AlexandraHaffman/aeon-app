@@ -125,6 +125,7 @@ export function finance(events,settings){
  impulsive:sum(events.filter(e=>e.type==='expense'&&e.impulse),e=>e.amount)}
 }
 export function tally(events){
+ events=events.filter(e=>!e.baseline)
  return {distance:sum(events,e=>e.distance),volume:sum(events,e=>e.volume),study:sum(events.filter(e=>e.aspects[0]==='learn'),e=>e.minutes),
  words:sum(events,e=>e.words),posts:sum(events,e=>e.type==='post'?(e.posts??1):0),
  training:events.filter(e=>e.aspects[0]==='sport'&&['activity','record'].includes(e.kind)&&e.type!=='morning').length,
@@ -207,12 +208,18 @@ export function reportsDue(db,rows,now){
 }
 export function build(db,now=today()){
  const rows=[],byDate=new Map(),ledger=[],paid=new Map(),skills=new Map(),gap={},growth=new Map(),achievements=[],achieved=new Set(),projects=new Map()
- const dates=new Set([now,...db.days.map(x=>x.date),...db.events.map(e=>e.date),...db.tasks.map(t=>t.date),...db.notes.map(t=>t.date),...db.orders.map(t=>t.date),...db.reports.map(r=>shift(r.end,1))])
- const facts=projected(db.events)
+ // A baseline sets the initial high-water mark without consuming any daily credit.
+ const active=db.events.filter(e=>!e.baseline)
+ for(const e of db.events)if(e.baseline){
+  projects.set(key(e),{...e,peak:e.progress,bonus:e.progress===100})
+  paid.set(e.id,0)
+ }
+ const dates=new Set([now,...db.days.map(x=>x.date),...active.map(e=>e.date),...db.tasks.map(t=>t.date),...db.notes.map(t=>t.date),...db.orders.map(t=>t.date),...db.reports.map(r=>shift(r.end,1))])
+ const facts=projected(active)
  const events=new Map(),tasks=new Map()
  for(const [list,idx] of [[facts,events],[db.tasks,tasks]])for(const e of list){if(!idx.has(e.date))idx.set(e.date,[]);idx.get(e.date).push(e)}
  let xp=0,level=1,earned=0,q=0,s=0
- const complete=completedTasks(db.tasks,db.events)
+ const complete=completedTasks(db.tasks,active)
  const add=(date,label,dq,ds)=>{
   if(!dq&&!ds)return
   q+=dq;s+=ds;ledger.push({date,label,q:dq,s:ds})

@@ -1,5 +1,5 @@
 (()=>{
- const api=window.aeonUpdate={build:'4ed3898c25c8bafd9f5c',status:'Подключение…',ready:false}
+ const api=window.aeonUpdate={build:'b6c8b631027653e954e1',status:'Подключение…',ready:false}
  let registration,applying=false
  const signal=(status,ready=false)=>{
   Object.assign(api,{status,ready})

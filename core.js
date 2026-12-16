@@ -23,6 +23,7 @@ export function valid(e){
   e.aspects.every(k=>typeof k==='string'&&Object.hasOwn(A,k))&&typeof e.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date)&&
   Number.isFinite(Date.parse(e.date))&&new Date(e.date).toISOString().slice(0,10)===e.date&&
   (e.note===undefined||typeof e.note==='string'&&e.note.length<=1000)&&
+  (e.baseline===undefined||e.baseline===true&&e.kind==='project'&&!e.task&&!e.type&&!e.license)&&
   (e.kind!=='project'||(Number.isInteger(e.progress)&&e.progress>=0&&e.progress<=100))&&
   (e.kind!=='record'||str(e.result,64))&&(!e.parent||str(e.parent,240))
 }
@@ -34,6 +35,17 @@ export function unpack(data){
 export const pack=events=>JSON.stringify({app:'aeon-nexus',version:1,events},null,2)
 export const key=e=>['record','project','topic'].includes(e.kind)?e.kind+':'+[...e.aspects].sort().join('+')+':'+e.title.trim().toLowerCase().replace(/\s+/g,' '):'event:'+e.id
 export const monthKey=(a,d)=>a+':'+d.slice(0,7)
+// An opening balance is part of the project history, even on a day without any work.
+export function checkBaselines(events){
+ const starts=new Map()
+ for(const e of events)if(e.baseline){
+  const k=key(e)
+  if(starts.has(k))throw Error('Для этого проекта уже указано начальное состояние. Откройте его для исправления.')
+  starts.set(k,e.date)
+ }
+ for(const e of events)if(e.kind==='project'&&!e.baseline&&starts.get(key(e))>e.date)
+  throw Error('Начальное состояние должно предшествовать результатам проекта. Проверьте дату.')
+}
 export function derive(events,year='',until=''){
  const nodes=new Map(), links=new Map(), groups=new Map(), pairs=[]
  const put=(id,kind,aspects,title,e)=>{
@@ -50,13 +62,14 @@ export function derive(events,year='',until=''){
   let a=nodes.get(l),b=nodes.get(r)
   a.near.add(r);b.near.add(l);links.set(links.size,{a,b,t})
  }
- const sorted=events.filter(e=>(!year||e.date.startsWith(year))&&(!until||e.date.slice(0,7)<=until)).sort((a,b)=>a.date.localeCompare(b.date))
+ const sorted=events.filter(e=>(!year||e.date.startsWith(year))&&(!until||e.date.slice(0,7)<=until)).sort((a,b)=>a.date.localeCompare(b.date)||Number(!!b.baseline)-Number(!!a.baseline))
  for(const e of sorted){
   const id=key(e)
   if(e.kind!=='activity'){
    put(id,e.kind,e.aspects,e.title,e)
    if(e.parent)pairs.push([e.parent,id,'topic'])
   }
+  if(e.baseline)continue
   for(const a of e.aspects){
    const mid=monthKey(a,e.date)
    put(mid,'month',[a],monthName(e.date),e)

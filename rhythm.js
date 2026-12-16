@@ -48,6 +48,25 @@ export function setDailyPair(db,date){
  db.settings.weekConfigured=true
 }
 
+// Explicitly link the writing schedule and reuse today's existing task if unambiguous.
+// Dates, other routines and the recorded word count stay intact.
+export function linkWriting(db,project,date){
+ const h=templateHabit(db,'write')
+ if(!h?.wordGoal||project.kind!=='project'||!project.aspects.includes('art'))throw Error('Проверьте шаблон писательства и проект.')
+ const parent=key(project)
+ if(h.parent&&h.parent!==parent)throw Error('Изменить текущий проект можно в плане недели.')
+ h.parent=parent
+ if(getDay(db,date)?.status!=='open')return
+ const matches=db.tasks.filter(t=>t.date===date&&!t.state&&!t.from&&t.type==='write'&&t.a==='art'&&
+  (!t.parent||t.parent===parent)&&norm(t.title)===norm(h.title)&&(!t.habit||t.habit===h.id))
+ if(matches.length>1)throw Error('В плане несколько подходящих задач. Оставьте привязку для плана недели.')
+ if(matches.length){
+  const t=matches[0]
+  Object.assign(t,{habit:h.id,parent,wordGoal:h.wordGoal})
+  const result=db.events.find(e=>e.task===t.id)
+  if(result&&!result.parent)result.parent=parent
+ }
+}
 export function volumes(db,area,date){
  const media=area==='media',unit=media?'posts':'words'
  const tasks=new Map(db.tasks.map(t=>[t.id,t]))
@@ -63,7 +82,7 @@ export function volumes(db,area,date){
  const h=media?null:templateHabit(db,'write')
  const preferred=media?platform('Threads'):h?text(h.title,h.parent):all
  for(const e of db.events){
-  if(e.date>date||!(media?e.type==='post':e.words>0&&e.aspects[0]==='art'))continue
+  if(e.baseline||e.date>date||!(media?e.type==='post':e.words>0&&e.aspects[0]==='art'))continue
   const t=tasks.get(e.task)
   const title=t?.title||e.title
   const linked=e.parent||t?.parent||(t&&h?.parent&&norm(title)===norm(h.title)?h.parent:'')
@@ -137,7 +156,7 @@ export function diagnostic(db,model,date,build){
   today:{posts,words,tasks:row?.planned??0,done:row?.completed??0,quest:!!day?.quest,
    missingScheduled:day?.status==='open'?dueHabits(db,date,false).filter(h=>!row.tasks.some(t=>t.habit===h.id)).map(h=>h.a):[]},
   trackedDays:db.days.length,openSince:db.days.find(d=>d.status==='open')?.date,
-  entries:Object.fromEntries(aspects.map(a=>[a.id,db.events.filter(e=>e.aspects.includes(a.id)).length])),
+  entries:Object.fromEntries(aspects.map(a=>[a.id,db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).length])),
   projects:model.projects.size,stars:derive(projected(db.events)).nodes.size,level:model.level,xp:model.xp,
   achievements:model.achievements.length,reports:db.reports.length}
 }
