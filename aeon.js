@@ -1,4 +1,4 @@
-import {templates,templateHabit,applyWeek,setPeriod,diagnostic} from './rhythm.js'
+import {templates,templateHabit,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
@@ -150,13 +150,14 @@ actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 function taskLine(t){
  const done=model.complete.has(t.id),suspended=!available(db,t.date,t.a)
  const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
- const written=t.wordGoal?db.events.find(e=>e.task===t.id)?.words||0:0
- const desc=t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
+ const result=(t.wordGoal||t.type==='post')&&db.events.find(e=>e.task===t.id)
+ const written=result?.words||0
+ const desc=t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
  return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
- const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.count?fmt(e.count)+' ед.':null,e.category,e.quality==='test'?'Проверка':null]
+ const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count?fmt(e.count)+' ед.':null,e.category,e.quality==='test'?'Проверка':null]
  return details.filter(Boolean).join(' · ')
 }
 function eventLine(e){
@@ -343,6 +344,11 @@ actions.done=k=>{
  if(event)return eventEditor(event)
  if(t.state)return taskForm(t)
  if(!day.day&&t.date===selected)return dayForm()
+ if(isThreads(t)&&day.day?.status==='open'&&t.date===selected&&available(db,t.date,t.a)){
+  const fact={id:id(),task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:['media'],weight:t.weight,type:'post',category:'Threads',posts:1}
+  save(v=>v.events.push(fact),'1 пост в Threads · Нажмите галочку, чтобы изменить число')
+  return
+ }
  if(['sport','learn','money','art','media','rest'].includes(t.a)&&t.type!=='morning')return eventEditor(null,t.a,t)
  const fact={id:id(),task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,type:t.type||(t.a==='home'?'routine':'job'),skill:t.a==='work'?'Рабочие задачи':''}
  save(v=>v.events.push(fact),'Выполнено')
@@ -422,6 +428,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   const v={id:e.id||id(),date:f.date,created:e.created||new Date().toISOString(),time:f.time,source:'aeon',kind:k,title,aspects:[a,...(f.second?[f.second]:[])],note:f.note.trim(),weight:Number(f.weight??0)}
   if(at){
    v.task=at
+   if(taskBy(at)?.type==='post'&&(k!=='activity'||ty!=='post'))throw Error('Для этой задачи выберите «Публикация».')
    const goal=taskBy(at)?.wordGoal
    if(goal&&(k!=='activity'||ty!=='write'||!Number(f.words)))throw Error('Для этой задачи выберите «Писательство» и укажите число слов.')
    if(!f.parent&&f.task&&!t&&taskBy(at)?.parent)v.parent=taskBy(at).parent
@@ -431,7 +438,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(e.parent&&f.parent==null)v.parent=e.parent
   if(k==='project')v.progress=+f.progress
   if(k==='record'){v.result=f.result.trim();if(!v.result)throw Error('Укажите результат.')}
-  for(const key of ['count','minutes','distance','words','load','amount','correct','views','followers','errors','extra'])if(f[key])v[key]=Number(f[key])
+  for(const key of ['count','minutes','distance','words','posts','load','amount','correct','views','followers','errors','extra'])if(f[key])v[key]=Number(f[key])
   for(const key of ['category','quality','exercise','mode','targetName','license'])if(f[key])v[key]=f[key]
   if(f.impulse)v.impulse=true
   if(f.license&&!f.budget)throw Error('Для лицензии отдельно подтвердите доступность денег в бюджете.')
@@ -466,7 +473,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    }else data.events.push(v)
   })
   const xp=model.paid.get(v.id)
-  toast('Записано'+(xp?' · +'+xp+' XP':'')+(sportMarkText(v)?' · '+sportMarkText(v):''))
+  toast((event?'Итог обновлён':'Записано')+(!event&&xp?' · +'+xp+' XP':'')+(sportMarkText(v)?' · '+sportMarkText(v):''))
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
@@ -489,7 +496,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    if(a==='learn')html+=select('Тема','category',(ty==='spanish'?['Словарь','Грамматика','Говорение','Аудирование','Чтение','Письмо']:['Теория','Инструменты','Практика']).map(x=>[x,x]),e.category)+pair(minutes,num('Слов или заданий','count',e.count))+select('Способ работы','quality',[['practice','Практика'],['read','Знакомство'],['test','Проверка знаний']],e.quality)+num('Правильных ответов','correct',e.correct)
    if(a==='art')html+=ty==='write'?pair(minutes,num('Слов','words',e.words)):pair(minutes,num('Результатов','count',e.count))
    if(a==='work')html+=pair(minutes,num('Единиц работы','count',e.count))+select('Физическая нагрузка','load',['Без нагрузки','Очень лёгкая','Лёгкая','Обычная','Тяжёлая','Предельная'],e.load||0)
-   if(a==='media')html+=field('Площадка','category',e.category||'Threads','text','maxlength="45"')+pair(num('Просмотры','views',e.views),num('Подписчики','followers',e.followers))
+   if(a==='media')html+=(ty==='post'?num('Постов','posts',e.posts??1,999999,1,true)+(t?hint('Введите итог для этой задачи. Если уже учтён один пост из пяти, укажите 5.'):''):'')+field('Площадка','category',e.category??'Threads','text','maxlength="45"')+pair(num('Просмотры','views',e.views),num('Подписчики','followers',e.followers))
    if(a==='home')html+=minutes+field('Комната или зона','category',e.category||'','text','maxlength="60"')
    if(a==='rest')html+=num('Длительность, мин','minutes',e.minutes,1440,1,!!fun[ty])+(fun[ty]?hint('Дневной лимит · '+db.settings[ty]+' мин. Общий лимит · '+db.settings.total+' мин.'):'')
    if(a==='money'){
@@ -572,6 +579,22 @@ function allAreas(){
   return areaControl('area',a.id,'<b>'+a.name+'</b><small>'+a.desc+'</small>','areaCard',I('next')+'<span class="meta">'+meta+'</span>')
  }).join('')+'</div>'
 }
+const volumeChoice={}
+function volumePanel(a){
+ const groups=volumes(db,a,today()),media=a==='media'
+ const g=groups.find(g=>g.id===volumeChoice[a])||groups.find(g=>g.preferred)
+ const stats=metrics(stat('Сегодня',fmt(g.today))+stat('Эта неделя',fmt(g.week))+stat('Этот месяц',fmt(g.month)))+
+  metrics(stat('Всего',fmt(g.total))+stat('Прошлая неделя',fmt(g.prevWeek))+stat('Прошлый месяц',fmt(g.prevMonth)))
+ return panel(head(media?'Опубликовано постов':'Написано слов')+
+  sel('volumeScope',groups.map(x=>[x.id,x.label]),g.id,'aria-label="'+(media?'Площадка':'Текст или проект')+'"')+
+  '<div aria-live="polite">'+stats+'</div>','volumePanel')
+}
+P.addEventListener('change',e=>{
+ if(e.target.name!=='volumeScope')return
+ volumeChoice[area]=e.target.value
+ e.target.closest('.volumePanel').outerHTML=volumePanel(area)
+ P.querySelector('[name="volumeScope"]').focus({preventScroll:true})
+})
 function aspectPage(){
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
  const [start,end]=bounds(today(),'week'),week=events.filter(e=>inside(e.date,start,end)),all=tally(events)
@@ -590,18 +613,21 @@ function aspectPage(){
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
   more=head('Испанский язык')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
  }
- if(area==='art')more=head('Творческая неделя')+hint(counts+' из '+db.settings.artGoal+' дней')+bar(counts,db.settings.artGoal,a.color)+metrics(stat('Слова',fmt(all.words))+stat('Проекты',all.projects))
+ if(area==='art'){
+  const recent=tally(week)
+  more=head('Творческая неделя')+hint('Дней с любым творчеством · '+counts+' из '+db.settings.artGoal)+bar(counts,db.settings.artGoal,a.color)+metrics(stat('Слов во всех текстах',fmt(recent.words))+stat('Завершено проектов',recent.projects))
+ }
  if(area==='rest'){
   const x=model.byDate.get(today()).extra
   more=head('Развлечения сегодня')+Object.keys(fun).map((k,i)=>sub(fun[k]+' · '+x.mins[i]+' из '+db.settings[k]+' мин')+bar(x.mins[i],db.settings[k],a.color)).join('')+hint('За пределами лимита · '+x.over+' мин<br>Списано квантов · '+x.cost)+btn('nav','Дополнительное время','shop')
  }
- if(area==='media')more=head('Публикации')+metrics(stat('Материалы',all.posts)+stat('Просмотры',fmt(sum(events,e=>e.views)))+stat('Аудитория',fmt(events.find(e=>e.followers!=null)?.followers)))
+ if(area==='media')more=head('Все площадки')+metrics(stat('Постов',fmt(all.posts))+stat('Просмотры',fmt(sum(events,e=>e.views)))+stat('Аудитория',fmt(events.find(e=>e.followers!=null)?.followers)))
  if(area==='home')more=head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>hint(E(k)+' · '+dateLabel(events.find(e=>e.title===k).date))).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
  return backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
- '<div class="columns"><div class="stack">'+panel(more)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
- panel(head('Активность')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
+ '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
+ panel(head('Записей в журнале')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
  (skills.length?panel(head('Мастерство')+skills.map(skillLine).join('')):'')+
  panel(head('Проекты')+([...model.projects.values()].filter(p=>p.aspects.includes(area)).map(e=>eventLine(e)+bar(e.progress,100,a.color)).join('')||hint('Этапы с одним названием объединяются в историю проекта.')))+'</div></div>'
 }
@@ -641,7 +667,7 @@ function retrospect(){
 function summaryBody(s,full){
  return (full?'<div class="review"><b>'+rank(s.score)+'</b>'+funds(s.reward.q,s.reward.s)+'</div>'+hint('Дней с записями · '+s.observed+' из '+s.days+'<br>Дней с оценкой · '+s.graded+(s.closed<s.days?' · неполный период':'')):'')+
  metrics(stat('Опыт',fmt(s.xp)+' XP')+stat('Энергия',s.hp==null?'—':s.hp+' HP')+stat('Сон',s.sleep==null?'—':mins(s.sleep)))+
- metrics(stat('Бег',fmt(s.distance)+' км')+stat('Учёба',mins(s.study))+stat('Слов',fmt(s.words)))+
+ metrics(stat('Бег',fmt(s.distance)+' км')+stat('Учёба',mins(s.study))+stat('Слов',fmt(s.words))+(s.posts!=null?stat('Постов',fmt(s.posts)):''))+
  (full?hint('Выполнено задач · '+s.done+' из '+s.tasks+'<br>Тренировок · '+s.training+'　Рекордов · '+s.records+'<br>Завершено проектов · '+s.projects):'')+
  (s.money.expense||s.money.income||s.money.net?moneyGrid(s.money):'')+
  s.counts.map((n,i)=>n?'<div class="line compactLine">'+glyph(aspects[i].id)+'<span class="grow">'+aspects[i].name+'</span><b>'+n+'</b>'+(full&&s.scores[aspects[i].id]!=null?pill(rank(s.scores[aspects[i].id])):'')+'</div>':'').join('')
@@ -709,11 +735,18 @@ function updateStatus(){
 window.addEventListener('aeon-update',updateStatus)
 actions.checkRelease=()=>window.aeonUpdate?.check()
 actions.applyRelease=()=>window.aeonUpdate?.apply()
+actions.dailyGoals=()=>{
+ const [post,write]=dailyPair(db),date=today()
+ modal('Ежедневные цели',hint('Каждый день, включая выходные, с '+dateLabel(closed(getDay(db,date))?shift(date,1):date))+
+  metrics(stat('1 публикация',E(post.title))+stat('300 слов',E(write.title)))+
+  hint('Цель можно перевыполнить. В итогах останется весь объём. Изменятся только эти два повтора и их задачи на сегодня, если день открыт. Записанные результаты сохранятся.'),
+  ()=>save(v=>setDailyPair(v,date),'Ежедневные цели сохранены'),'Применить')
+}
 actions.weekPlan=()=>{
- const date=today(),begun=!!getDay(db,date),first=!db.settings.weekConfigured
+ const date=today(),begun=!!getDay(db,date),first=!db.settings.weekConfigured&&!db.habits.some(h=>!h.end&&h.template)
  const projects=[...model.projects].filter(([,p])=>p.aspects.includes('art')).map(([id,p])=>[id,p.title])
  const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
- modal('План недели',hint('Отметьте занятия и дни. При открытии дня AEON добавит задачи в план. Зарядка настраивается отдельно.')+
+ modal('План недели',(dailyPair(db)?btn('dailyGoals','Ежедневно · Threads и 300 слов','','secondary fill'):'')+hint('Отметьте занятия и дни. При открытии дня AEON добавит задачи в план. Зарядка настраивается отдельно.')+
  field('Новые задачи с','start',begun?shift(date,1):date,'date','required min="'+(closed(getDay(db,date))?shift(date,1):date)+'"')+
  templates.map(([type,a,name,week])=>{
   const h=templateHabit(db,type)
@@ -721,7 +754,7 @@ actions.weekPlan=()=>{
   return '<section class="rhythm" style="--tone:'+A[a].color+'">'+check(type,name,enabled)+
    '<fieldset><div class="week">'+days.map((label,i)=>check(type+i,label,(h?.week||week).includes(i))).join('')+'</div>'+
    (type==='write'?field('Название задачи','writing',h?.title||'','text','placeholder="Название произведения" maxlength="90"')+
-    num('Цель на день, слов','wordGoal',h?.wordGoal||500,999999,1,true)+
+    num('Цель на день, слов','wordGoal',h?.wordGoal||300,999999,1,true)+
     (projects.length?select('Связать с проектом','writingProject',[['','Без связи'],...projects],h?.parent):hint('Если создать проект в Творчестве, здесь можно будет связать с ним задачу.')):'')+
    '</fieldset></section>'
  }).join('')+hint('Снятая галочка остановит повторения. Изменения расписания действуют при следующих запусках дня. Уже добавленные задачи сохранятся.')+

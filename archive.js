@@ -29,6 +29,7 @@ export function verify(db){
  }
  for(const e of db.events){
   if(!index(e.weight,4)||!index(e.load,5)||e.type&&!Object.hasOwn(types[e.aspects?.[0]]||{},e.type)&&e.type!=='morning')bad()
+  if(e.posts!=null&&(e.type!=='post'||!Number.isInteger(e.posts)||e.posts<1||e.posts>999999))bad()
   if(!valid(e)||e.task&&!token(e.task)||e.license&&!token(e.license))bad()
   for(const k of ['minutes','load','distance','seconds','amount','count','extra','weight','words','correct','volume','best','followers','views','errors','setsCount'])if(e[k]!=null&&(!number(e[k])||e[k]<0))bad()
   for(const k of ['skill','type','category','sets','time','metric','project','mode','exercise','quality','source','targetName'])if(e[k]!=null&&!text(e[k]))bad()

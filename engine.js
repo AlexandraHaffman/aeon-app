@@ -61,9 +61,12 @@ export function openDay(db,day,morning){
  if(!old&&db.days.some(d=>d.status==='open'))throw Error('Сначала завершите открытый день.')
  if(old)Object.assign(old,day)
  else db.days.push({...day,status:'open'})
- for(const h of dueHabits(db,day.date,morning)){
-  if(!db.tasks.some(t=>t.date===day.date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date:day.date,title:h.title,a:h.a,habit:h.id,...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
+ addScheduled(db,day.date,dueHabits(db,day.date,morning))
+}
+export function addScheduled(db,date,habits){
+ for(const h of habits){
+  if(!db.tasks.some(t=>t.date===date&&t.habit===h.id)){
+   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
@@ -123,7 +126,7 @@ export function finance(events,settings){
 }
 export function tally(events){
  return {distance:sum(events,e=>e.distance),volume:sum(events,e=>e.volume),study:sum(events.filter(e=>e.aspects[0]==='learn'),e=>e.minutes),
- words:sum(events,e=>e.words),posts:events.filter(e=>e.type==='post').length,
+ words:sum(events,e=>e.words),posts:sum(events,e=>e.type==='post'?(e.posts??1):0),
  training:events.filter(e=>e.aspects[0]==='sport'&&['activity','record'].includes(e.kind)&&e.type!=='morning').length,
  records:events.filter(e=>e.kind==='record').length,projects:new Set(events.filter(e=>e.kind==='project'&&e.progress===100).map(key)).size}
 }

@@ -1,19 +1,83 @@
 import {aspects, key, derive} from './core.js'
 import {id, shortcuts} from './archive.js'
-import {getDay, interval, paused, openDay, projected, shift, dow, dueHabits} from './engine.js'
+import {getDay, interval, paused, openDay, projected, shift, dow, dueHabits, addScheduled, bounds, tally, inside, closed} from './engine.js'
 import {contexts, rules} from './rules.js'
 
 export const templates=[
  ['spanish','learn','Испанский язык',[0,1,2,3,4],0],
  ['run','sport','Бег',[0,2,4],1],
  ['strength','sport','Силовая тренировка',[1,3,5],1],
- ['post','media','Пост в Threads',[0,1,2,3,4],1],
- ['write','art','Писательство',[0,2,4],1]
+ ['post','media','Пост в Threads',[0,1,2,3,4,5,6],1],
+ ['write','art','Писательство',[0,1,2,3,4,5,6],1]
 ]
 const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase()
 export function templateHabit(db,type){
  const [,a,title]=templates.find(t=>t[0]===type)
  return db.habits.find(h=>!h.end&&h.a===a&&(h.template===type||(!h.template&&norm(h.title)===norm(title))))
+}
+export const isThreads=t=>t.a==='media'&&t.type==='post'&&/\bthreads\b/i.test(t.title)
+export function dailyPair(db){
+ const post=templateHabit(db,'post'),write=templateHabit(db,'write')
+ return post&&isThreads(post)&&write?.type==='write'?[post,write]:null
+}
+// Reuse a matching one-off task in an already opened day. Leave history,
+// unrelated routines and ambiguous matches alone.
+export function setDailyPair(db,date){
+ const pair=dailyPair(db),day=getDay(db,date)
+ if(!pair)throw Error('Проверьте расписание публикаций и писательства.')
+ const start=closed(day)?shift(date,1):date
+ for(const h of pair){
+  h.week=[0,1,2,3,4,5,6]
+  if(h.date>start)h.date=start
+  if(h.type==='write')h.wordGoal=300
+  if(day?.status!=='open')continue
+  const tasks=db.tasks.filter(t=>t.date===date&&t.a===h.a&&t.type===h.type)
+  let t=tasks.find(t=>t.habit===h.id)
+  if(!t){
+   const matches=tasks.filter(x=>!x.habit&&!x.from&&(h.type==='post'?isThreads(x):norm(x.title)===norm(h.title)&&(!x.parent||x.parent===h.parent)))
+   if(matches.length>1)throw Error('В плане несколько подходящих задач. Настройте расписание со следующего дня.')
+   t=matches[0]
+   if(t)t.habit=h.id
+  }
+  if(t&&!t.state&&h.type==='write'){
+   t.wordGoal=h.wordGoal
+   if(h.parent)t.parent=h.parent
+  }
+ }
+ if(day?.status==='open')addScheduled(db,date,dueHabits(db,date,false).filter(h=>pair.includes(h)))
+ db.settings.weekConfigured=true
+}
+
+export function volumes(db,area,date){
+ const media=area==='media',unit=media?'posts':'words'
+ const tasks=new Map(db.tasks.map(t=>[t.id,t]))
+ const projects=new Map(db.events.filter(e=>['project','topic'].includes(e.kind)).map(e=>[key(e),e.title]))
+ const groups=new Map()
+ const group=(id,label)=>{
+  if(!groups.has(id))groups.set(id,{id,label,events:[]})
+  return groups.get(id)
+ }
+ const all=group('*',media?'Все площадки':'Все тексты')
+ const platform=name=>group('site:'+norm(name),name.trim()||'Без площадки')
+ const text=(title,parent)=>parent?group(parent,projects.get(parent)||title):group('text:'+norm(title),title)
+ const h=media?null:templateHabit(db,'write')
+ const preferred=media?platform('Threads'):h?text(h.title,h.parent):all
+ for(const e of db.events){
+  if(e.date>date||!(media?e.type==='post':e.words>0&&e.aspects[0]==='art'))continue
+  const t=tasks.get(e.task)
+  const title=t?.title||e.title
+  const linked=e.parent||t?.parent||(t&&h?.parent&&norm(title)===norm(h.title)?h.parent:'')
+  const g=media?platform(e.category||''):text(title,linked)
+  all.events.push(e)
+  g.events.push(e)
+ }
+ const week=bounds(date,'week'),month=bounds(date,'month')
+ const prevWeek=bounds(shift(week[0],-1),'week'),prevMonth=bounds(shift(month[0],-1),'month')
+ return [...groups.values()].map(g=>{
+  const count=range=>tally(g.events.filter(e=>inside(e.date,...range)))[unit]
+  return {id:g.id,label:g.label,preferred:g===preferred,today:count([date,date]),week:count(week),
+   prevWeek:count(prevWeek),month:count(month),prevMonth:count(prevMonth),total:tally(g.events)[unit]}
+ })
 }
 export function setPeriod(db,start,end,context){
  const current=interval(db,start)
@@ -64,12 +128,13 @@ export function diagnostic(db,model,date,build){
  const schedule=habits.map(h=>({aspect:h.a,days:h.week.map(n=>n+1),from:h.date,
   activity:templates.find(t=>t[0]===h.template)?.[0]||'custom',goal:h.wordGoal,linked:!!h.parent}))
  const row=model.byDate.get(date)
+ const {posts,words}=tally(row?.events||[])
  return {format:'aeon-check-1',build,rules:rules.version,date,day:day?.status||'new',
   context:contexts[state?.context??0],period:period?{context:contexts[period.context],through:period.end}:null,
   paused:paused(state),setup:db.settings.setupDone===true,shortcuts:shortcuts(db.settings),
   morning:db.settings.morning!==false,schedule,weekGoals:{spanish:db.settings.languageGoal,art:db.settings.artGoal},
   weekSpanishDays:new Set(db.events.filter(e=>e.date>=week&&e.date<=date&&e.type==='spanish').map(e=>e.date)).size,
-  today:{tasks:row?.planned??0,done:row?.completed??0,quest:!!day?.quest,
+  today:{posts,words,tasks:row?.planned??0,done:row?.completed??0,quest:!!day?.quest,
    missingScheduled:day?.status==='open'?dueHabits(db,date,false).filter(h=>!row.tasks.some(t=>t.habit===h.id)).map(h=>h.a):[]},
   trackedDays:db.days.length,openSince:db.days.find(d=>d.status==='open')?.date,
   entries:Object.fromEntries(aspects.map(a=>[a.id,db.events.filter(e=>e.aspects.includes(a.id)).length])),
