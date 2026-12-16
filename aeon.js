@@ -1,4 +1,4 @@
-import {templates,templateHabit,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
+import {templates,templateHabit,spanishOffer,planSpanish,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
@@ -127,6 +127,7 @@ function horizon(){
  }).join('')
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+'<div class="tiers">'+group+'</div>'+
  (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
+ (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
  tasks.slice().sort((a,b)=>a.tier-b.tier).map(taskLine).join('')+
  suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'7 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
@@ -678,7 +679,7 @@ function aspectPage(){
  if(area==='sport')more=head('Тренировки')+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
-  more=head('Испанский язык')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
+  more=head('Испанский язык')+(spanishOffer(db,today())?btn('planSpanish',I('calendar')+'Испанский на сегодня','','secondary fill'):'')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
  }
  if(area==='art'){
   const recent=tally(week)
@@ -828,6 +829,7 @@ actions.weekPlan=()=>{
  }
  const canStart=!cycle||cycle.date>date
  modal('План недели',field('Новые задачи с','start',begun?shift(date,1):date,'date','required min="'+(closed(getDay(db,date))?shift(date,1):date)+'"')+
+  (begun&&!closed(getDay(db,date))?hint('Если старт завтра, новые задачи появятся при открытии завтрашнего дня. Отдельно добавить испанский на сегодня можно в «Познании».'):'')+
   '<section class="rhythm weekBase">'+btn('basePreset',I('repeat')+'Ежедневная основа','','secondary fill')+
   hint('Зарядка, испанский 7 дней в неделю, пост в Threads, 300 слов и чередование тренировок. Кнопка заполнит форму. Сохраните её внизу.')+
   '<small id="baseStatus" role="status"></small></section>'+
@@ -889,6 +891,22 @@ actions.copyCheck=async()=>{
  const data=$('checkData'),message=$('copyStatus')
  try{await navigator.clipboard.writeText(data.value);message.textContent='Скопировано. Вставьте в чат.'}
  catch{if(data.isConnected){$('preview').open=true;data.focus();data.select();message.textContent='Выделите текст и нажмите «Скопировать».'}}
+}
+actions.planSpanish=()=>{
+ const date=today(),offer=spanishOffer(db,date)
+ if(!offer)return toast('Проверьте план и записи сегодняшнего дня.')
+ const h=offer.habit
+ modal('Испанский на сегодня',sub(dateLabel(date)+' · Познание · '+tiers[h?.tier??0])+
+  hint('В план добавится только занятие испанским. Записать результат можно после занятия.')+
+  check('daily','Каждый день · цель 7 дней в неделю',offer.daily||!h)+
+  hint('Без галочки расписание останется прежним. Даты остальных задач сохранятся.'),
+  f=>{
+   if(today()!==date)throw Error('Дата изменилась. Откройте план заново.')
+   save(v=>{if(!planSpanish(v,date,!!f.daily))throw Error('Проверьте план и записи сегодняшнего дня.')})
+   if(selected!==date){selected=date;refresh()}
+   nav('home')
+   toast('Испанский добавлен в план на сегодня')
+  },'Добавить в план')
 }
 actions.spanish=()=>{
  const task=day.tasks.find(t=>t.type==='spanish'&&!t.state&&!model.complete.has(t.id))

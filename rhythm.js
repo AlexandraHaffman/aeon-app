@@ -1,10 +1,10 @@
 import {aspects, key, derive} from './core.js'
 import {id, shortcuts} from './archive.js'
-import {getDay, interval, paused, openDay, projected, shift, dow, dueHabits, addScheduled, cycleHabit, nextWorkout, bounds, tally, inside, closed} from './engine.js'
+import {getDay, interval, paused, available, projected, shift, dow, dueHabits, addScheduled, cycleHabit, nextWorkout, bounds, tally, inside, closed} from './engine.js'
 import {contexts, rules} from './rules.js'
 
 export const templates=[
- ['spanish','learn','Испанский язык',[0,1,2,3,4],0],
+ ['spanish','learn','Испанский язык',[0,1,2,3,4,5,6],0],
  ['run','sport','Бег',[0,2,4],1],
  ['strength','sport','Силовая тренировка',[1,3,5],1],
  ['post','media','Пост в Threads',[0,1,2,3,4,5,6],1],
@@ -14,6 +14,30 @@ const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase()
 export function templateHabit(db,type){
  const [,a,title]=templates.find(t=>t[0]===type)
  return db.habits.find(h=>!h.end&&h.a===a&&(h.template===type||(!h.template&&norm(h.title)===norm(title))))
+}
+// Add just this lesson to an open day. Never reopen the day or trigger the other routines.
+export function spanishOffer(db,date){
+ if(getDay(db,date)?.status!=='open'||!available(db,date,'learn'))return null
+ const h=templateHabit(db,'spanish')
+ const exists=db.tasks.some(t=>t.date===date&&t.a==='learn'&&
+  (t.type==='spanish'||(h&&t.habit===h.id)||['испанский','испанский язык',norm(h?.title||'Испанский язык')].includes(norm(t.title))))
+ if(exists||db.events.some(e=>e.date===date&&e.type==='spanish'))return null
+ return {habit:h,daily:!!h&&new Set(h.week).size===7&&db.settings.languageGoal===7,
+  suggested:!!h&&h.date<=shift(date,1)&&h.week.includes(dow(date))}
+}
+export function planSpanish(db,date,daily=false){
+ const offer=spanishOffer(db,date)
+ if(!offer)return false
+ const h=offer.habit||{id:id(),date,a:'learn',title:'Испанский язык',tier:0,weight:2}
+ if(daily){
+  if(h.date>date)h.date=date
+  Object.assign(h,{week:[0,1,2,3,4,5,6],template:'spanish',type:'spanish'})
+  if(!offer.habit)db.habits.push(h)
+  db.settings.languageGoal=7
+ }
+ addScheduled(db,date,[{...h,type:'spanish'}])
+ if(!daily&&!offer.habit)delete db.tasks.at(-1).habit
+ return true
 }
 export const isThreads=t=>t.a==='media'&&t.type==='post'&&/\bthreads\b/i.test(t.title)
 export function dailyPair(db){
