@@ -125,3 +125,13 @@ dialog.aidBox::backdrop{background:#020618ac;backdrop-filter:blur(5px)}
 .rhythm .week input:focus-visible+span{outline:2px solid white}
 #release:not(:empty){margin-bottom:12px}
 #checkData{font:13px/1.5 monospace;white-space:pre-wrap}
+
+/* Weekly planning and the training slot in the day plan */
+#fixedPlan,#floatingPlan{min-width:0;margin:0;padding:0;border:0}
+#floatingPlan{padding:0 12px 12px;border:1px solid #ec809832;background:linear-gradient(120deg,#db597111,#8194ff05);margin-top:12px}
+.weekBase{background:linear-gradient(110deg,#956dff17,#57ceec09)}
+.weekBase .hint{margin:8px 2px 2px}
+#baseStatus:not(:empty){margin:6px 2px;color:var(--accent)}
+.cycleControls{display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;padding:2px 0 10px;border-bottom:1px solid var(--border)}
+.cycleControls .hint{width:100%;margin:2px 0 8px;color:#ffd69e}
+.cycleControls .quiet,.cycleControls .link{min-height:42px}

@@ -53,8 +53,60 @@ export function hpLabel(hp){
  return hp==null?'Нет данных':hp>=95?'Полный ресурс':hp>=80?'Бодрость':hp>=60?'Равновесие':hp>=40?'Усталость':hp>=20?'Истощение':'Критическое состояние'
 }
 export const preset={id:'morning',a:'sport',title:'Утренняя зарядка',tier:0,weight:0,week:[0,1,2,3,4,5,6],date:'2000-01-01',type:'morning'}
+export const workoutName=type=>type==='run'?'Бег':'Силовая тренировка'
+export const otherWorkout=type=>type==='run'?'strength':'run'
+export const isWorkout=e=>e.aspects?.[0]==='sport'&&['strength','run'].includes(e.type)&&['activity','record'].includes(e.kind)
+export const cycleHabit=db=>db.habits.find(h=>h.template==='cycle'&&!h.end)
+// Only recorded workouts advance the cycle. No mutable cursor to drift after edits or deletions.
+export function nextWorkout(db,h,date){
+ let last
+ for(const e of db.events)if(isWorkout(e)&&e.date>=h.date&&e.date<date&&(!last||chron(last,e)<=0))last=e
+ return last?otherWorkout(last.type):h.type
+}
+export function trainingDays(db,through){
+ const days=new Set(db.events.filter(isWorkout).map(e=>e.date))
+ let n=0
+ while(days.has(shift(through,-n)))n++
+ return n
+}
+function plannedType(t){
+ if(t.a!=='sport')return
+ if(['run','strength'].includes(t.type))return t.type
+ if(!t.type&&!t.habit){
+  const name=t.title.trim().toLowerCase()
+  if(['бег','пробежка'].includes(name))return 'run'
+  if(['силовая','силовая тренировка','домашняя силовая','домашняя силовая тренировка'].includes(name))return 'strength'
+ }
+}
 export function dueHabits(db,date,morning=db.settings.morning!==false){
- return [...(morning?[preset]:[]),...db.habits].filter(h=>h.date<=date&&(!h.end||h.end>date)&&h.week.includes(dow(date))&&available(db,date,h.a))
+ const charge={...preset,tier:db.settings.morningTier??0}
+ const due=[...(morning?[charge]:[]),...db.habits].filter(h=>h.date<=date&&(!h.end||h.end>date)&&h.week.includes(dow(date))&&available(db,date,h.a))
+ const cycle=due.find(h=>h.template==='cycle')
+ if(!cycle)return db.tasks.some(t=>t.date===date&&t.cycle)?due.filter(h=>!plannedType(h)):due
+ const result=due.filter(h=>!plannedType(h))
+ const existing=db.tasks.find(t=>t.date===date&&plannedType(t)&&t.state!=='cancelled')
+ if(!existing&&db.events.some(e=>e.date===date&&isWorkout(e)))return result
+ const type=existing?plannedType(existing):nextWorkout(db,cycle,date)
+ result.push({...cycle,type,title:workoutName(type),covered:!!existing})
+ return result
+}
+export function changeWorkout(db,k,action){
+ const t=db.tasks.find(t=>t.id===k),day=t&&getDay(db,t.date)
+ if(!t?.cycle||day?.status!=='open'||db.events.some(e=>e.task===k))throw Error('Изменить можно только незавершённую тренировку открытого дня.')
+ if(action==='undo'&&t.recovery){
+  delete t.state;delete t.recovery
+  if(t.wasQuest&&!day.quest)day.quest=t.id
+  delete t.wasQuest
+  return
+ }
+ if(t.state)throw Error('Решение по тренировке уже сохранено.')
+ if(action==='rest'){
+  if(db.events.some(e=>e.date===t.date&&isWorkout(e)))throw Error('На этот день уже записана тренировка.')
+  t.state='excused';t.recovery=true
+  if(day.quest===t.id){t.wasQuest=true;delete day.quest}
+ }else if(action==='swap'){
+  t.type=otherWorkout(t.type);t.title=workoutName(t.type)
+ }else throw Error('Выберите действие.')
 }
 export function openDay(db,day,morning){
  const old=getDay(db,day.date)
@@ -65,8 +117,18 @@ export function openDay(db,day,morning){
 }
 export function addScheduled(db,date,habits){
  for(const h of habits){
+  if(h.template==='cycle'){
+   const existing=db.tasks.find(t=>t.date===date&&plannedType(t)&&t.state!=='cancelled')
+   if(existing){
+    if(!existing.state&&!db.events.some(e=>e.task===existing.id)){
+     existing.type=plannedType(existing);existing.cycle=true
+     if(!existing.habit||db.habits.some(x=>x.id===existing.habit&&x.template))existing.habit=h.id
+    }
+    continue
+   }
+  }
   if(!db.tasks.some(t=>t.date===date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
+   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
@@ -75,6 +137,7 @@ function completedTasks(tasks,events){
  return new Set(events.filter(e=>e.task&&(!goals.has(e.task)||e.words>=goals.get(e.task))).map(e=>e.task))
 }
 export function moveTask(db,t,to,reason=''){
+ if(t.cycle)throw Error('Выберите день отдыха. Очередь тренировки сохранится.')
  if(to<=t.date)throw Error('Новая дата должна быть позже исходной.')
  if(t.state||completedTasks([t],db.events).has(t.id))throw Error('Эта задача уже разобрана.')
  const next={...t,date:to,id:id(),from:t.id}
@@ -270,7 +333,7 @@ export function build(db,now=today()){
   const penalty=finished&&day.breach&&day.severity===0&&hp>=60&&day.tension<4?5:0
   if(finished){
    for(const a of keyAreas){
-    if(!available(db,date,a))continue
+    if(!available(db,date,a)||a==='sport'&&ts.some(t=>t.recovery)&&!es.some(isWorkout))continue
     if(es.some(e=>e.aspects[0]===a&&(paid.get(e.id)>=10||a==='money'&&e.type==='saving')))gap[a]=0
     else if((a!=='work'||ts.some(t=>t.a==='work'&&!t.state))&&(a!=='money'||es.some(e=>e.amount)))gap[a]=(gap[a]||0)+1
    }

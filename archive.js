@@ -19,6 +19,7 @@ export function verify(db){
  const index=(v,n)=>v==null||Number.isInteger(v)&&v>=0&&v<=n
  if(!db||Object.hasOwn(db,'__proto__')||db.app!=='aeon'||db.version!==2||!okDate(db.since)||!Number.isSafeInteger(db.revision)||!db.settings)bad()
  for(const k of Object.keys(defaults))if(k==='theme'?!['iris','ice','rose'].includes(db.settings[k]):!number(db.settings[k])||db.settings[k]<0)bad()
+ if(!index(db.settings.morningTier,2))bad()
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
  }
@@ -41,7 +42,15 @@ export function verify(db){
   if(x.wordGoal!=null&&(!Number.isInteger(x.wordGoal)||x.wordGoal<1||x.wordGoal>999999)||x.parent!=null&&!text(x.parent,240))bad()
   if(x.week&&(!Array.isArray(x.week)||x.week.some(n=>!Number.isInteger(n)||n<0||n>6)))bad()
  }
- for(const h of db.habits)if(!h.week?.length)bad()
+ for(const h of db.habits){
+  if(!h.week?.length)bad()
+  if(h.template==='cycle'&&(h.a!=='sport'||!['run','strength'].includes(h.type)||new Set(h.week).size!==7))bad()
+ }
+ if(db.habits.filter(h=>h.template==='cycle'&&!h.end).length>1)throw Error('В расписании два активных цикла. Проверьте копию.')
+ for(const t of db.tasks){
+  if(t.cycle&&(t.a!=='sport'||!['run','strength'].includes(t.type)))bad()
+  if(t.recovery&&(!t.cycle||t.state!=='excused'))bad()
+ }
  for(const d of db.days){
   if(!index(d.mood,9)||!index(d.context,6)||!index(d.tension,5)||!index(d.health,3)||!index(d.severity,3)||!index(d.nap,720)||!index(d.sweet,5))bad()
   for(const t of [d.bed,d.wake])if(t&&(!text(t,5)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))bad()

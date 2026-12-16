@@ -1,6 +1,6 @@
 import {aspects, key, derive} from './core.js'
 import {id, shortcuts} from './archive.js'
-import {getDay, interval, paused, openDay, projected, shift, dow, dueHabits, addScheduled, bounds, tally, inside, closed} from './engine.js'
+import {getDay, interval, paused, openDay, projected, shift, dow, dueHabits, addScheduled, cycleHabit, nextWorkout, bounds, tally, inside, closed} from './engine.js'
 import {contexts, rules} from './rules.js'
 
 export const templates=[
@@ -107,11 +107,35 @@ export function setPeriod(db,start,end,context){
   current.end=end
  }else db.intervals.push({id:id(),date:start,end,context,title:contexts[context],note:''})
 }
+const selectedTier=(value,fallback)=>{
+ const tier=Number(value??fallback)
+ if(![0,1,2].includes(tier))throw Error('Выберите уровень плана.')
+ return tier
+}
 export function applyWeek(db,f,date){
  const start=f.start
  if(start<date||!start)throw Error('Укажите дату начала расписания.')
+ const cycle=cycleHabit(db),floating=f.trainingMode==='cycle'
+ if(f.trainingMode&&cycle&&!floating)cycle.end=start
+ if(floating){
+  const first=f.cycleFirst||cycle?.type||'strength'
+  if(!['run','strength'].includes(first))throw Error('Выберите первую тренировку.')
+  const tier=selectedTier(f.cycleTier,cycle?.tier??0)
+  if(cycle){
+   cycle.tier=tier
+   if(cycle.date>date){cycle.date=start;cycle.type=first}
+  }else db.habits.push({id:id(),date:start,title:'Плавающий цикл',template:'cycle',week:[0,1,2,3,4,5,6],a:'sport',type:first,tier,weight:2})
+ }
+ if(f.weeklyOptions){
+  db.settings.morning=!!f.weeklyMorning
+  db.settings.morningTier=selectedTier(f.morningTier,db.settings.morningTier??0)
+ }
  for(const [type,a,name,,tier] of templates){
   const old=templateHabit(db,type)
+  if(floating&&a==='sport'){
+   if(old)old.end=start
+   continue
+  }
   if(!f[type]){
    if(old)old.end=date
    continue
@@ -121,7 +145,8 @@ export function applyWeek(db,f,date){
   const title=type==='write'?f.writing.trim()||name:old?.title||name
   if(db.habits.some(h=>h!==old&&!h.end&&h.a===a&&norm(h.title)===norm(title)))
    throw Error('В расписании уже есть «'+title+'». Проверьте список привычек.')
-  const rule={title,a,type,week,template:type}
+  const rule={title,a,type,week,template:type,tier:selectedTier(f[type+'Tier'],old?.tier??tier)}
+  if(type==='spanish'&&f.syncSpanish)db.settings.languageGoal=week.length
   if(type==='write'){
    rule.wordGoal=Number(f.wordGoal)
    if(!Number.isInteger(rule.wordGoal)||rule.wordGoal<1||rule.wordGoal>999999)throw Error('Укажите цель в словах.')
@@ -132,11 +157,20 @@ export function applyWeek(db,f,date){
    if(old.date>date&&start===date)old.date=start
    Object.assign(old,rule)
   }
-  else db.habits.push({...rule,id:id(),date:start,tier,weight:2})
+  else db.habits.push({...rule,id:id(),date:start,weight:2})
  }
  db.settings.weekConfigured=true
  const d=getDay(db,date)
- if(start===date&&d?.status==='open')openDay(db,d, false)
+ if(start===date&&d?.status==='open'){
+  // Keep the user's existing task, project and result when enabling a schedule mid-day.
+  const due=dueHabits(db,date,!!f.weeklyMorning)
+  for(const h of due.filter(h=>h.template&&h.template!=='cycle')){
+   const matches=db.tasks.filter(t=>t.date===date&&!t.habit&&!t.from&&t.a===h.a&&t.type===h.type&&
+    (norm(t.title)===norm(h.title)||h.type==='post'&&isThreads(t)))
+   if(matches.length===1&&!db.tasks.some(t=>t.date===date&&t.habit===h.id))matches[0].habit=h.id
+  }
+  addScheduled(db,date,due)
+ }
 }
 
 // Only explicitly selected fields leave the journal. Never include free text, IDs or money values.
@@ -144,17 +178,18 @@ export function diagnostic(db,model,date,build){
  const day=getDay(db,date),period=interval(db,date),state=day||period
  const week=shift(date,-dow(date))
  const habits=db.habits.filter(h=>!h.end)
- const schedule=habits.map(h=>({aspect:h.a,days:h.week.map(n=>n+1),from:h.date,
-  activity:templates.find(t=>t[0]===h.template)?.[0]||'custom',goal:h.wordGoal,linked:!!h.parent}))
- const row=model.byDate.get(date)
+ const schedule=habits.map(h=>({aspect:h.a,tier:h.tier,days:h.week.map(n=>n+1),from:h.date,
+  activity:h.template==='cycle'?'cycle':templates.find(t=>t[0]===h.template)?.[0]||'custom',goal:h.wordGoal,linked:!!h.parent}))
+ const cycle=cycleHabit(db),row=model.byDate.get(date)
  const {posts,words}=tally(row?.events||[])
  return {format:'aeon-check-1',build,rules:rules.version,date,day:day?.status||'new',
   context:contexts[state?.context??0],period:period?{context:contexts[period.context],through:period.end}:null,
   paused:paused(state),setup:db.settings.setupDone===true,shortcuts:shortcuts(db.settings),
+  cycle:cycle?{first:cycle.type,next:nextWorkout(db,cycle,shift(date,1)),rest:!!row?.tasks.some(t=>t.recovery)}:null,
   morning:db.settings.morning!==false,schedule,weekGoals:{spanish:db.settings.languageGoal,art:db.settings.artGoal},
   weekSpanishDays:new Set(db.events.filter(e=>e.date>=week&&e.date<=date&&e.type==='spanish').map(e=>e.date)).size,
   today:{posts,words,tasks:row?.planned??0,done:row?.completed??0,quest:!!day?.quest,
-   missingScheduled:day?.status==='open'?dueHabits(db,date,false).filter(h=>!row.tasks.some(t=>t.habit===h.id)).map(h=>h.a):[]},
+   missingScheduled:day?.status==='open'?dueHabits(db,date,false).filter(h=>!h.covered&&!row.tasks.some(t=>t.habit===h.id)).map(h=>h.a):[]},
   trackedDays:db.days.length,openSince:db.days.find(d=>d.status==='open')?.date,
   entries:Object.fromEntries(aspects.map(a=>[a.id,db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).length])),
   projects:model.projects.size,stars:derive(projected(db.events)).nodes.size,level:model.level,xp:model.xp,
