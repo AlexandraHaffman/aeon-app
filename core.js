@@ -33,7 +33,7 @@ export function unpack(data){
  return data.events
 }
 export const pack=events=>JSON.stringify({app:'aeon-nexus',version:1,events},null,2)
-export const key=e=>['record','project','topic'].includes(e.kind)?e.kind+':'+[...e.aspects].sort().join('+')+':'+e.title.trim().toLowerCase().replace(/\s+/g,' '):'event:'+e.id
+export const key=e=>e.kind==='topic'&&e.scoped?'topic:id:'+e.id:['record','project','topic'].includes(e.kind)?e.kind+':'+[...e.aspects].sort().join('+')+':'+e.title.trim().toLowerCase().replace(/\s+/g,' '):'event:'+e.id
 export const monthKey=(a,d)=>a+':'+d.slice(0,7)
 // An opening balance is part of the project history, even on a day without any work.
 export function checkBaselines(events){

@@ -4,9 +4,9 @@ import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
-import {read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
+import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
-import {taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
+import {currentRules,planStatus,mass,taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
 const cap=v=>v[0].toUpperCase()+v.slice(1)
@@ -108,6 +108,30 @@ function areaButtons(){
  return '<div class="tiles">'+aspects.map(a=>areaControl('area',a.id,a.name,'tile')).join('')+'</div>'
 }
 const quickLabels={sport:'Тренировка',learn:'Обучение',art:'Творчество',money:'Финансы',work:'Работа',media:'Присутствие',home:'Быт',rest:'Отдых'}
+const weightNames=['Рутина','Небольшая','Обычная','Сложная','Крупная']
+function progressView(r){
+ if(!r.day||!currentRules(r.day))return ''
+ const p=planStatus(db,r.day,r.tasks,r.events)
+ if(!p.total)return hint('Добавьте задачи и выберите главный квест.')
+ const percent=Math.floor(p.ratio*100+1e-8)
+ const title=p.level?tiers[p.level-1]:'Выполнение плана'
+ return '<div class="planMeter"><div><b>'+title+'</b><strong>'+percent+'%</strong></div>'+
+ '<div class="track"><i style="width:'+percent+'%"></i></div><div class="marks">'+tiers.map((t,i)=>'<span class="'+(p.level>i?'lit':'')+'">'+t+' '+[50,70,90][i]+'%</span>').join('')+'</div>'+
+ (p.ok?'':hint(p.missed?'Для уровня нужен главный квест'+(closed(r.day)?' · −10 баллов':''):'Для уровня выберите главный квест'))+
+ '<details><summary>Как считается план</summary>'+hint('Вес по сложности · 1, 2, 3, 5 или 8. Учитывается доля выполнения каждой задачи, максимум 100%. Дополнительный объём влияет на XP и рейтинг. Без выполненного главного квеста уровень не открывается.')+
+ p.active.map(t=>'<div class="planPart"><span>'+E(t.title)+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
+ hint('За перевыполнение · +'+p.bonus+' к рейтингу. Итог ограничен 100 баллами.')+'</details></div>'
+}
+function dueText(t){
+ if(!t.due||t.due===t.date)return ''
+ return (t.due<today()?'Просрочено · ':t.due===today()?'Срок сегодня · ':'До ')+dateLabel(t.due)
+}
+function containers(){
+ return [...new Map(db.events.filter(e=>['topic','project'].includes(e.kind)).map(e=>[key(e),e])).values()]
+}
+function linkField(parent){
+ return select('Проект или направление','parent',[['','Без связи'],...containers().map(x=>[key(x),x.title+' · '+A[x.aspects[0]].name])],parent||'')
+}
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
  const date=cap(weekday(selected))+', '+todayLabel(selected)
@@ -121,15 +145,11 @@ function horizon(){
  const reminders=db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a))
  const later=upcoming()
  const suggestions=d||selected<today()?[]:dueHabits(db,selected).filter(h=>!tasks.some(t=>t.habit===h.id)&&!h.covered)
- const group=tiers.map((n,k)=>{
-  const relevant=tasks.filter(t=>t.tier===k&&!['moved','excused'].includes(t.state)),count=relevant.filter(t=>model.complete.has(t.id)).length,total=relevant.length+suggestions.filter(t=>t.tier===k).length
-  return act('tier','<span class="levelMark">'+[1,2,3].map(i=>'<i class="'+(i<=k+1?'on':'')+'"></i>').join('')+'</span><span>'+n+'</span><small>'+count+'/'+total+'</small>','tier',String(k),'Добавить задачу · '+n)
- }).join('')
- const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+'<div class="tiers">'+group+'</div>'+
+ const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+progressView(day)+
  (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
  (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
  tasks.slice().sort(taskOrder).map(taskLine).join('')+
- suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'7 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
+ suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
@@ -143,11 +163,11 @@ function horizon(){
  return (selected<today()&&!running?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
  hero+state+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+fast+'</div><div class="stack">'+side+'</div></div>'
 }
-const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||a.tier-b.tier
+const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||(a.due||'9999').localeCompare(b.due||'9999')
 function upcoming(){
  return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||taskOrder(a,b))
 }
-actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+' · '+tiers[t.tier],t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
+actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+ ' · '+A[t.a].name,t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
 actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 const restLabel='Сегодня день отдыха'
 function workoutControls(t){
@@ -168,12 +188,12 @@ function taskLine(t){
  const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
  const result=taskMode(t)==='quantity'&&db.events.find(e=>e.task===t.id)
  const written=result?.words||0
- const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'7 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':(t.progress?t.progress+'% · ':'')+(t.due?'До '+dateLabel(t.due):tiers[t.tier])
- return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(t.title)+'<small>'+E(desc)+'</small></span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
+ const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'11 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':[t.staged||t.progress?(t.progress||0)+'%':'',dueText(t),containers().find(x=>key(x)===t.parent)?.title].filter(Boolean).join(' · ')
+ return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(t.title)+(desc?'<small>'+E(desc)+'</small>':'')+'</span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
- const details=[e.kind==='record'&&!e.auto?e.result:e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count&&!e.words&&e.type!=='post'?fmt(e.count)+' '+(taskBy(e.task)?.countUnit||'ед.'):null,e.category,e.quality==='test'?'Проверка':null]
+ const details=[e.fresh?'Новых · '+e.fresh:null,e.reviews?'Повторов · '+e.reviews:null,e.drills?'Заданий · '+e.drills:null,e.learned?'Освоено · '+e.learned:null,e.ongoing?'В развитии':e.kind==='record'&&!e.auto?e.result:e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':null,e.amount?rub(e.amount):null,e.distance&&!e.auto?fmt(e.distance)+' км':null,e.seconds?duration(e.seconds):e.minutes?mins(e.minutes):null,e.volume?e.volume+' повт.':null,e.words?fmt(e.words)+' слов':null,e.type==='post'?'Постов · '+fmt(e.posts??1):null,e.count&&!e.words&&e.type!=='post'?fmt(e.count)+' '+(taskBy(e.task)?.countUnit||'ед.'):null,e.category,e.quality==='test'?'Проверка':null]
  return details.filter(Boolean).join(' · ')
 }
 function eventLine(e){
@@ -191,23 +211,80 @@ actions.tier=t=>taskForm(null,{tier:Number(t)})
 actions.quick=()=>modal('Быстрая запись','<div class="choices">'+aspects.map(a=>areaControl('log',a.id,quickLabels[a.id],'choice')).join('')+'</div>'+cardLink('task',I('task'),'Новая задача')+cardLink('note',I('book'),'Событие хроники')+cardLink('project',I('flag'),'Проект или достижение')+cardLink('health',I('moon'),'Сон и состояние'))
 
 const warmup=[
- ['Шаг на месте',180,'Начните медленно. Расслабьте кисти, согните локти. Двигайте руками в такт шагам. Понемногу ускоряйтесь, пока легко разговаривать.'],
- ['Пятки вперёд',60,'По очереди ставьте пятку перед собой, носок вверх. Оставляйте опорное колено чуть согнутым. Возвращайте стопу под таз.'],
- ['Подъёмы коленей',30,'Выпрямитесь. Поочерёдно поднимайте колено к противоположной ладони на удобную высоту. Не тянитесь корпусом вниз.'],
- ['Круги плечами',30,'Продолжайте шагать, руки свободно опущены. Сделайте по 5 плавных кругов плечами вперёд и назад. Если удобно, повторите.'],
- ['Полуприседания',60,'Стопы на ширине плеч. Вытяните руки вперёд, слегка отведите таз назад и неглубоко согните ноги. Колени направлены по носкам, пятки на полу. До 10 раз, затем легонько шагайте.'],
- ['Спокойный шаг',60,'Уменьшайте темп и длину шага. Дышите свободно. Если дыхание ещё не выровнялось, продолжайте медленно ходить.']
+ ['Лёгкий шаг',90,'Начните медленно, двигайте руками в такт. Сохраняйте свободное дыхание.'],
+ ['Повороты головы',45,'По 3 раза в каждую сторону. Смотрите прямо, мягко поверните голову и вернитесь в центр. Без запрокидывания.'],
+ ['Кисти',45,'Согните руки. Сделайте по 6 небольших кругов кистями в обе стороны. Пальцы расслаблены.'],
+ ['Локти',45,'Плавно сгибайте и разгибайте руки по 8 раз. Не выпрямляйте локти рывком.'],
+ ['Плечи и руки',45,'По 5 кругов плечами вперёд и назад. Затем 5 раз разведите руки в стороны до комфортной высоты и опустите.'],
+ ['Лопатки',45,'Вытяните руки вперёд, затем мягко отведите локти назад, сближая лопатки. Повторите 6–8 раз.'],
+ ['Повороты корпуса',45,'Руки перед грудью. По 4 плавных поворота в каждую сторону. Таз смотрит вперёд, стопы на полу.'],
+ ['Боковые наклоны',45,'По 4 раза в каждую сторону. Скользите ладонью вдоль бедра, возвращайтесь в центр.'],
+ ['Стопы',45,'Держитесь за устойчивую опору. Приподнимите стопу, сделайте по 4 круга в обе стороны. Смените ногу.'],
+ ['Раскрытие бедра',60,'С опорой поднимите согнутое колено невысоко, отведите в сторону и верните. По 4 раза каждой ногой.'],
+ ['Полуприседания',60,'8–10 раз. Отведите таз немного назад, пятки оставьте на полу, колени по направлению носков. Опора по необходимости.'],
+ ['Подъёмы на носки',45,'10–12 раз. Придерживаясь за опору, плавно приподнимите пятки и медленно опускайте их.'],
+ ['Шаг назад и вытяжение',45,'Небольшой шаг назад, потянитесь руками вверх без прогиба в пояснице. По 3 раза с каждой ноги, затем спокойно постойте.']
 ]
+// Project a joint rig onto the canvas. Segment lengths stay fixed as limbs rotate.
+function demo(i,phase){
+ const canvas=$('motion')
+ if(!canvas)return
+ const c=canvas.getContext('2d'),pi=Math.PI
+ const s=Math.sin(phase*2*pi),u=(1-Math.cos(phase*2*pi))/2
+ const yaw=[3,5,9,10,11,12].includes(i)?.79:.17
+ const add=([x,y,z],a,b,d)=>[x+a,y+b,z+d]
+ const roll=i===7?s*.23:0,turn=i===6?s*.51:0
+ const base=[0,0,0]
+ function pt([x,y,z]){return [150+Math.cos(yaw)*x+Math.sin(yaw)*z,110+y-.09*(z*Math.cos(yaw)-x*Math.sin(yaw))]}
+ function line(a,b,w=5,color='#b5baff'){
+  c.beginPath();c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.moveTo(...pt(a));c.lineTo(...pt(b));c.stroke()
+ }
+ function dot(p,r,color){c.beginPath();c.arc(...pt(p),r,0,2*pi);c.fillStyle=color;c.fill()}
+ c.clearRect(0,0,300,220)
+ c.beginPath();c.ellipse(150,205,64,6,0,0,2*pi);c.strokeStyle='#9eaeff50';c.lineWidth=1;c.stroke()
+ const squat=i===10?u*.58:0,heel=i===11?u*8:0
+ const hip=add(base,0,9+84*(1-Math.cos(squat))-heel,-28*Math.sin(squat))
+ const bend=squat*.53
+ const neck=add(hip,54*Math.sin(roll),-54*Math.cos(roll)*Math.cos(bend),54*Math.sin(bend))
+ const head=add(neck,15*Math.sin(roll),-15*Math.cos(roll),0)
+ const arm=(side)=>{
+  const a=add(neck,18*side*Math.cos(turn),5+18*side*Math.sin(roll),18*side*Math.sin(turn))
+  const lift=i===4?u*1.56:i===12?u*2.85:0
+  const forward=i===0?-.5*s*side:i===10?1.45*u:i===5?1.56-2.1*u:i===6?.6:0
+  const b=add(a,side*27*Math.sin(lift),27*Math.cos(lift)*Math.cos(forward),27*Math.sin(forward))
+  const flex=i===3?u*2.35:i===2?1.45:i===5?1.56:i===6?2.45:forward
+  const wrist=add(b,i===6?-side*15:side*25*Math.sin(lift),25*Math.cos(lift)*Math.cos(flex),i===6?13:25*Math.sin(flex))
+  const hand=i===2?add(wrist,6*Math.cos(phase*4*pi),6*Math.sin(phase*4*pi),4):add(wrist,...wrist.map((x,j)=>(x-b[j])*.24))
+  line(neck,a,8);line(a,b,7);line(b,wrist,5);line(wrist,hand,4,'#e1eaff');dot(b,3.3,'#e7eaff')
+ }
+ for(const side of [-1,1]){
+  const a=add(hip,side*11,0,0)
+  const v=Math.max(0,side*s)
+  const kneeAngle=i===0?v*.58:i===9?1.03*v:i===8&&side===1?.65:i===12?-.53*v:squat
+  const out=i===9?Math.sin(phase*4*pi)*.47+.5:0
+  const b=add(a,side*42*Math.sin(out)*Math.sin(kneeAngle),42*Math.cos(kneeAngle),42*Math.cos(out)*Math.sin(kneeAngle))
+  const lower=i===10?-Math.asin(Math.sin(squat)/3):i===8&&side===1?-.7:i===12?-.53*v:0
+  const foot=add(b,0,42*Math.cos(lower),42*Math.sin(lower))
+  const circle=i===8&&side===1
+  const toes=add(foot,circle?9*Math.cos(phase*4*pi):side*4,circle?8*Math.sin(phase*4*pi):heel,13)
+  line(hip,a,9);line(a,b,10,'#969eea');line(b,foot,7);line(foot,toes,6);dot(b,4,'#e1e9ff')
+ }
+ arm(-1);line(hip,neck,17,'#858bdd');line(hip,neck,2,'#bac9ff')
+ line(neck,head,7);dot(head,10,'#dfe5ff')
+ const gaze=i===1?s*1.08:turn
+ dot(add(head,10*Math.sin(gaze),0,10*Math.cos(gaze)),2.5,'#564592')
+ arm(1)
+}
 const stamp=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 const caution='Двигайтесь без усилия и в удобной амплитуде. При боли, головокружении или плохом самочувствии остановитесь.'
 const warmList=()=>warmup.map(([name,time,tip])=>'<details><summary>'+stamp(time)+' · '+name+'</summary>'+hint(tip)+'</details>').join('')
-const warmPreview=()=>'<details><summary>План зарядки · 7 минут</summary>'+hint('Стоя, без прыжков. Таймер доступен в плане после начала дня.')+warmList()+hint(caution)+'</details>'
+const warmPreview=()=>'<details><summary>План зарядки · 11 минут</summary>'+hint('Стоя, без прыжков. Таймер доступен в плане после начала дня.')+warmList()+hint(caution)+'</details>'
 actions.warmup=k=>{
  const t=taskBy(k)
  if(!t||t.type!=='morning'||t.state||model.complete.has(k)||day.day?.status!=='open'||!available(db,t.date,t.a))return
  const button=(key,title,cls='secondary fill')=>'<button type="button" class="'+cls+'" id="warm'+key+'">'+title+'</button>'
  function overview(){
-  modal('Утренняя зарядка','<div class="orbitIntro"><h2>7 минут · 6 движений</h2><p>Стоя, без инвентаря. Между движениями таймер ждёт вашего нажатия.</p></div>'+hint(caution)+button('Go','Начать по шагам','primary fill')+warmList()+btn('taskEdit','Изменить задачу',k,'link'))
+  modal('Утренняя зарядка','<div class="orbitIntro"><h2>11 минут · 13 движений</h2><p>Стоя, без инвентаря. Схема показывает движение. Ориентируйтесь на повторы, таймер примерный. Переходите дальше вручную.</p></div>'+hint(caution)+button('Go','Начать по шагам','primary fill')+warmList()+btn('taskEdit','Изменить задачу',k,'link'))
   $('warmGo').onclick=()=>step(0)
  }
  function step(i){
@@ -216,9 +293,9 @@ actions.warmup=k=>{
    return
   }
   const [name,seconds,tip]=warmup[i]
-  modal('Зарядка · '+(i+1)+' из 6','<div class="orbitIntro"><div class="orbitSteps">'+warmup.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div><h2>'+name+'</h2><p>'+tip+'</p></div>'+
-   '<div id="warmClock" role="timer" style="width:136px;aspect-ratio:1;margin:14px auto;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 24px #996cff36;font:600 32px system-ui;font-variant-numeric:tabular-nums"></div>'+
-   hint(i<5?'Далее · '+warmup[i+1][0]:'Последнее движение')+button('Pause','Пауза','primary fill')+pair(button('Back',i?'Назад':'К плану'),button('Next',i<5?'Дальше':'Завершить'))+hint(caution))
+  modal('Зарядка · '+(i+1)+' из '+warmup.length,'<div class="orbitIntro"><div class="orbitSteps">'+warmup.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div><h2>'+name+'</h2><p>'+tip+'</p></div>'+
+   '<div class="warmStage"><canvas id="motion" width="300" height="220" aria-label="Схема движения"></canvas><div id="warmClock" role="timer" style="width:104px;aspect-ratio:1;margin:14px auto;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 24px #996cff36;font:600 25px system-ui;font-variant-numeric:tabular-nums"></div></div>'+
+   hint(i<warmup.length-1?'Далее · '+warmup[i+1][0]:'Последнее движение')+button('Pause','Пауза','primary fill')+pair(button('Back',i?'Назад':'К плану'),button('Next',i<warmup.length-1?'Дальше':'Завершить'))+hint(caution))
   const clock=$('warmClock'),pause=$('warmPause')
   let left=seconds*1000,until=performance.now()+left,running=true
   function paint(){
@@ -242,6 +319,14 @@ actions.warmup=k=>{
   $('warmBack').onclick=()=>i?step(i-1):overview()
   paint()
   const timer=setInterval(tick,200)
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const speed=[1.6,10,6,5,7,6,10,10,6,7,6,4,7][i]
+  const animate=()=>{
+   if(!clock.isConnected||!S.open)return
+   if(running)demo(i,reduced?.22:(seconds*1000-left+(running?Math.max(0,performance.now()-until+left):0))/(speed*1000))
+   if(!reduced)requestAnimationFrame(animate)
+  }
+  animate()
  }
  overview()
 }
@@ -312,20 +397,23 @@ function taskForm(t=null,override={}){
  const options=[['once','Разовая'],['staged','Поэтапная'],['quantity','Количественная']]
  modal(t?'Задача · '+dateLabel(q.date):override.quest?'Новый главный квест':'Новая задача',
  field('Название','title',q.title||'','text','required maxlength="90" placeholder="Что предстоит сделать?"')+
- pair(select('Аспект','a',areas,q.a),select('План','tier',tiers,q.tier))+
- pair(select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Сложная'],[4,'Крупная']],q.weight),field('Срок','due',q.due||'','date'))+
- pair(!t?field('В план на','date',q.date,'date','required'):field('В плане на','plannedDate',q.date,'date','disabled'),field('Время, если нужно','atTime',q.atTime||'','time'))+
+ select('Аспект','a',areas,q.a)+
+ pair(field('В план на','date',q.date,'date',t?'readonly':'required'),field('Время','atTime',q.atTime||'','time'))+
  (preset?hint(q.wordGoal?'Количественная · '+fmt(q.wordGoal)+' слов':'Количественная · 1 пост'):
   (fixed||hasCount?hint(options.find(([id])=>id===mode)[1]):select('Тип задачи','taskMode',options,mode))+
   '<div id="stages"><label>Прогресс · <output id="percent">'+(q.progress||0)+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label></div>'+
   '<div id="counter">'+pair(num('Цель','countGoal',q.countGoal||'',999999,1,true),field('Единица','countUnit',q.countUnit||'','text','required maxlength="24" placeholder="Например, стр." '+(hasCount?'readonly':'')))+'</div>')+
  '<p class="hint" id="taskHelp"></p>'+
+ '<details id="taskExtra" '+(q.due&&q.due!==q.date||mode==='staged'?'open':'')+'><summary>Дополнительно · срок, сложность и связи</summary>'+
+ pair(select('Сложность','weight',weightNames,q.weight),field('Крайний срок','due',q.due||'','date'))+
+ '<p class="hint" id="xpPreview"></p>'+linkField(q.parent)+(q.habit?hint('Изменение связи применяется и к будущим повторам.'):'')+'</details>'+
  (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||day.day.quest===q.id):'')+
  (t?.cycle?workoutControls(t):'')+
  (t?btn('resolve',t.cycle?'Другие решения':'Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link')),f=>{
   if(!f.title.trim())throw Error('Введите название задачи.')
-  const item={...q,title:f.title.trim(),id:q.id||id(),a:f.a,date:f.date||q.date,weight:+f.weight,tier:+f.tier,due:f.due,progress:+f.progress||0}
+  const item={...q,title:f.title.trim(),id:q.id||id(),a:f.a,date:f.date||q.date,weight:+f.weight,tier:q.tier,parent:f.parent||undefined,due:f.due,progress:+f.progress||0}
   const chosen=f.taskMode||mode
+  if(t?.due!==item.due&&t)item.deadlineHistory=[...(t.deadlineHistory||[]),{from:t.due||'',to:item.due||'',at:new Date().toISOString()}]
   if(f.atTime)item.atTime=f.atTime
   else delete item.atTime
   if(!preset){
@@ -342,7 +430,7 @@ function taskForm(t=null,override={}){
   if(f.main&&item.date!==selected)throw Error('Главный квест должен относиться к выбранному дню.')
   save(v=>{
    if(q.a!==item.a&&t?.type)throw Error('Аспект шаблонной задачи задаётся в расписании.')
-   if(t){const old=v.tasks.find(o=>o.id===t.id);if(t.progress!==item.progress)item.history=[...(t.history||[]),{at:new Date().toISOString(),progress:item.progress}];v.tasks[v.tasks.indexOf(old)]=item}
+   if(t){const old=v.tasks.find(o=>o.id===t.id);if(t.habit&&item.parent!==t.parent){const rule=v.habits.find(h=>h.id===t.habit);if(rule)rule.parent=item.parent}if(t.progress!==item.progress)item.history=[...(t.history||[]),{at:new Date().toISOString(),progress:item.progress}];v.tasks[v.tasks.indexOf(old)]=item}
    else v.tasks.push(item)
    const d=getDay(v,selected)
    if(d&&item.date===selected&&!closed(d)){if(f.main)d.quest=item.id;else if(d.quest===item.id)delete d.quest}
@@ -357,7 +445,16 @@ function taskForm(t=null,override={}){
   }
   $('taskHelp').textContent=m==='quantity'?'Нажмите квадрат в плане, чтобы записать результат. При повторном вводе укажите новый итог.':m==='staged'?'Ползунок сохраняет частичный прогресс. Для завершения нажмите квадрат в плане.':'После выполнения нажмите квадрат в плане.'
  }
- if(controls.taskMode)controls.taskMode.onchange=showMode
+ const estimate=()=>{
+  const area=controls.a.value
+  const w=['rest','money'].includes(area)||q.type==='morning'?0:Math.min(area==='home'?3:4,+controls.weight.value)
+  $('xpPreview').textContent='Базовая награда · '+rules.xp[w]+' XP до бонусов и лимитов. Вес в плане · '+mass({weight:+controls.weight.value})
+ }
+ controls.weight.onchange=estimate
+ controls.a.onchange=()=>{if(!t)controls.weight.value=controls.a.value==='home'?1:2;estimate()}
+ estimate()
+ if(t?.deadlineHistory?.length)$('taskExtra').insertAdjacentHTML('beforeend',hint(t.deadlineHistory.map(x=>E(x.from||'—')+' → '+E(x.to||'—')).join('<br>')))
+ if(controls.taskMode)controls.taskMode.onchange=()=>{showMode();if(controls.taskMode.value==='staged')$('taskExtra').open=true}
  if(controls.progress)controls.progress.oninput=e=>$('percent').textContent=e.target.value+'%'
  showMode()
 }
@@ -365,11 +462,11 @@ actions.task=()=>taskForm();actions.taskEdit=k=>taskForm(taskBy(k))
 actions.quest=()=>{
  if(!day.day)return dayForm()
  const tasks=day.tasks.filter(t=>!t.state&&t.type!=='morning')
- modal('Главный квест',tasks.map(t=>cardLink('pickQuest',glyph(t.a),E(t.title),tiers[t.tier],t.id)).join('')+btn('createQuest',I('plus')+'Создать квест','','primary fill'))
+ modal('Главный квест',tasks.map(t=>cardLink('pickQuest',glyph(t.a),E(t.title),A[t.a].name,t.id)).join('')+btn('createQuest',I('plus')+'Создать квест','','primary fill'))
 }
 actions.createQuest=()=>taskForm(null,{quest:true,tier:0})
 actions.pickQuest=k=>save(v=>getDay(v,selected).quest=k,'Квест выбран')
-actions.backlog=()=>modal('С прошлых дней',db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a)).map(t=>cardLink('resolve',glyph(t.a),E(t.title),dateLabel(t.date),t.id)).join(''))
+actions.backlog=()=>modal('С прошлых дней',db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a)).map(t=>cardLink('resolve',glyph(t.a),E(t.title),dateLabel(t.date)+(t.due?' · До '+dateLabel(t.due):''),t.id)).join(''))
 actions.undoTask=k=>save(v=>{
  const t=v.tasks.find(t=>t.id===k);delete t.state;delete t.reason;delete t.recovery;delete t.wasQuest
  const o=v.orders.find(o=>o.used===k);if(o)delete o.used
@@ -383,7 +480,7 @@ actions.resolve=(k,then=null)=>{
    if(f.choice==='rest')changeWorkout(v,k,'rest')
    else if(f.choice==='moved')moveTask(v,task,f.to,f.reason)
    else{task.state=f.choice;task.reason=f.reason;if(f.choice==='protected')v.orders.find(o=>o.item==='shield'&&!o.used).used=k}
-   if(getDay(v,t.date)?.quest===k)delete getDay(v,t.date).quest
+   if(f.choice!=='missed'&&getDay(v,t.date)?.quest===k)delete getDay(v,t.date).quest
   },'Сохранено')
   if(then)then()
  })
@@ -399,12 +496,12 @@ actions.done=k=>{
  if(!day.day&&t.date===selected)return dayForm()
  if(t.countGoal)return countEditor(t)
  if(isThreads(t)&&day.day?.status==='open'&&t.date===selected&&available(db,t.date,t.a)){
-  const fact={id:id(),task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:['media'],weight:t.weight,type:'post',category:'Threads',posts:1}
+  const fact={id:id(),parent:t.parent,task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:['media'],weight:t.weight,type:'post',category:'Threads',posts:1}
   save(v=>v.events.push(fact),'1 пост в Threads · Нажмите галочку, чтобы изменить число')
   return
  }
  if(['sport','learn','money','art','media','rest'].includes(t.a)&&t.type!=='morning')return eventEditor(null,t.a,t)
- const fact={id:id(),task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,type:t.type||(t.a==='home'?'routine':'job'),skill:t.a==='work'?'Рабочие задачи':''}
+ const fact={id:id(),parent:t.parent,task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,type:t.type||(t.a==='home'?'routine':'job'),skill:t.a==='work'?'Рабочие задачи':''}
  save(v=>v.events.push(fact),'Выполнено')
 }
 actions.finish=()=>{
@@ -413,7 +510,7 @@ actions.finish=()=>{
  const left=day.tasks.filter(t=>!model.complete.has(t.id)&&!t.state&&available(db,selected,t.a))
  modal('Завершение дня',sub('Шаг 1 из 3 · Результаты')+
  (day.tasks.some(t=>t.recovery)?hint('Атлетика · день отдыха. Очередь сохранена.'):'')+
- metrics(stat('Выполнено',day.completed+' / '+day.planned)+stat('Записей',day.events.length))+
+ progressView(day)+(planStatus(db,day.day,day.tasks,day.events).missed?hint('Главный квест пока не выполнен. При закрытии дня оценка снизится на 10 баллов. Если есть объективная причина, отметьте её ниже.'):'')+metrics(stat('Выполнено',day.completed+' / '+day.planned)+stat('Записей',day.events.length))+
  (left.length?hint('Задачи без результата. Можно решить судьбу каждой сейчас или оставить их в истории дня.')+left.map(t=>cardLink('closingTask',glyph(t.a),E(t.title),t.cycle?'День отдыха или пропуск':'Перенести или отметить причину',t.id)).join(''):hint('Все известные результаты уже учтены.'))+
  btn('quick','Добавить забытый результат','','secondary fill')+btn('closeState','К состоянию','','primary fill'))
 }
@@ -422,7 +519,7 @@ actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+date
  metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleep(day.day)==null?'—':mins(sleep(day.day))))+
  btn('health','Уточнить сон или нагрузку','','link')+select('Напряжение','tension',tension,0)+
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
- check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('Обычный перенос и отдых сюда не входят. За одно нарушение начисляется не более одного штрафа.'),
+ check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
  f=>{Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
 const hues=[44,26,279,164,210,226,235,53,351,197]
 function closeMood(){
@@ -454,10 +551,11 @@ actions.dayInfo=(date,play=false)=>{
  modal(dateLabel(date),(r.tasks.some(t=>t.recovery)?hint('Атлетика · день отдыха'):'')+sub(status(d)+' · '+E(contexts[d?.context]||'Без контекста'))+
  (closed(d)?rankScene(r.score,play):'')+
  metrics(stat('Опыт','+'+fmt(r.xp)+' XP')+stat('Энергия',r.hp==null?'—':r.hp+' HP')+stat('План',r.completed+' / '+r.planned))+
+ (closed(d)?progressView(r):'')+
  (q?hint('Главный квест · '+E(q.title)):'')+
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
  (closed(d)?(d.mood==null?hint('Атмосфера · Без отметки'):'<div class="vibe" style="--hue:'+hues[d.mood]+'"><small>Атмосфера</small><b>'+moods[d.mood]+'</b></div>')+hint('Напряжение · '+(tension[d.tension]||'Без отметки')+(d.sweet?'<br>Сладкое · '+(d.sweet-1)+' из 4':''))+hint(E(d.note||''))+
- '<details><summary>Как рассчитаны итоги</summary>'+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+'<br>Снижение за отставание · '+r.penaltyScore+
+ '<details><summary>Как рассчитаны итоги</summary>'+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
  '<br>Награда за день · '+r.reward.q+' квантов<br>Штраф · '+r.penalty+'<br>Лишние минуты · '+r.extra.over)+Object.entries(r.scores).map(([a,x])=>hint(A[a].name+' · '+x)).join('')+hint('В расчёт входят доступные задачи и значимые результаты. Напряжение и атмосфера сами по себе не влияют на оценку.')+'</details>':'')+
  r.events.map(eventLine).join('')+r.notes.map(noteLine).join('')+btn('date','К плану дня',date,'secondary fill')+(date!==today()?btn('date','К сегодняшнему дню',today(),'primary fill'):''))
 }
@@ -478,7 +576,7 @@ function countEditor(t,event){
   label('Заметка',textarea('note',event?.note||''))+
   (event?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
    const count=Number(f.count)
-   const result={id:event?.id||id(),task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,time:f.time,note:f.note.trim(),count}
+   const result={id:event?.id||id(),parent:event?.parent||t.parent,task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,time:f.time,note:f.note.trim(),count}
    if(words)Object.assign(result,{type:'write',words:count})
    if(posts)Object.assign(result,{type:'post',posts:count})
    if(t.a==='home')result.type='routine'
@@ -489,11 +587,11 @@ function countEditor(t,event){
    },fmt(count)+' / '+fmt(t.countGoal)+' '+t.countUnit)
   },event?'Сохранить изменения':'Записать')
 }
-function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity'){
+function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity',container=null){
  if(event?.task)t=taskBy(event.task)
  if(t?.countGoal)return countEditor(t,event)
- const e=event||{},primary=!!t&&t.type==='morning',type=e.type||t?.type||Object.keys(types[a])[0],kind=e.kind||initial
- const current=e.date||t?.date||selected
+ const e=event||{},primary=!!t&&t.type==='morning',type=e.type||t?.type||(a==='sport'&&t&&/силов/i.test(t.title)?'strength':container&&a==='learn'&&!/испан/i.test(container.title)&&!containers().some(p=>p.language&&/испан/i.test(p.title)&&family(p).has(key(container)))?'course':container&&a==='art'?'other':Object.keys(types[a])[0]),kind=e.kind||initial
+ const current=e.date||t?.date||(container?today():selected)
  const detailed=!!e.type||!event||e.source==='aeon'
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
@@ -507,8 +605,8 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  (!t&&(a!=='money'||kind!=='activity')?select('Вид записи','kind',freeKinds,kind):'')+
  field('Название','title',e.title||t?.title||'','text','maxlength="90" placeholder="По виду занятия"')+
  '<div id="specific"></div>'+
- (!primary&&(a!=='money'||kind!=='activity')?'<details '+(event&&e.aspects?.length>1?'open':'')+'><summary>Связи и подробности</summary>'+
- select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||'')+
+ (!primary&&(a!=='money'||kind!=='activity')?'<details '+(container||kind==='topic'||event&&e.aspects?.length>1?'open':'')+'><summary>Связи и подробности</summary>'+
+ select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||container?.aspects[1]||'')+
  parentField+
  (!['rest','home','media'].includes(a)?field('Навык','skill',e.skill||'','text','maxlength="70" placeholder="По виду занятия"'):'')+
  (a!=='rest'?select('Масштаб результата','weight',[[0,'Рутина'],[1,'Небольшой'],[2,'Обычный'],[3,'Значимый'],[4,'Крупный']],e.weight??t?.weight??({sport:3,home:1}[a]||2)):'')+'</details>':'')+
@@ -532,8 +630,19 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(detailed&&k==='activity')v.type=ty
   if(f.parent&&f.parent!==key(v))v.parent=f.parent
   if(e.parent&&f.parent==null)v.parent=e.parent
+  if(k==='topic'&&f.language){
+   Object.assign(v,{language:true,stock:e.stock||0,stockDate:e.stockDate||shift(today(),-1),mastered:e.mastered||0})
+  }
+  if(k==='activity'&&a==='learn'){
+   for(const name of ['fresh','reviews','drills','learned'])if(f[name])v[name]=+f[name]
+   const all=containers()
+   const explicit=all.find(x=>key(x)===v.parent)
+   const profile=explicit?.language?explicit:ty==='spanish'&&!explicit?all.find(x=>x.language&&/испан/i.test(x.title)):null
+   if(profile)v.parent=key(all.find(x=>x.parent===key(profile)&&x.kind==='topic'&&x.title===f.category)||profile)
+  }
   if(k==='project'){
-   v.progress=+f.progress
+   v.progress=+f.progress||0
+   if(f.ongoing){v.ongoing=true;v.progress=0}
    if(f.baseline&&!at)v.baseline=true
   }
   if(k==='record'){v.result=f.result.trim();if(!v.result)throw Error('Укажите результат.')}
@@ -554,7 +663,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   }
   if(f.quality==='test'&&v.correct>(v.count||0))throw Error('Правильных ответов больше, чем заданий.')
   if(f.skill!=null&&ty!=='morning'&&k!=='topic')v.skill=f.skill.trim()||v.exercise||(k==='activity'?types[a][ty]:null)||v.title
-  if(k==='topic'){v.weight=0;delete v.skill}
+  if(k==='topic'){if(!event||e.structure)v.structure=true;if(e.scoped||(!event&&v.parent))v.scoped=true;v.weight=0;delete v.skill}
   if(f.task&&!t)v.weight=taskBy(f.task).weight
   if(!detailed){
    if(event?.weight==null)delete v.weight
@@ -583,6 +692,12 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
      planned.type=v.type;planned.title=workoutName(v.type)
     }
    }
+   if(k==='topic'&&data.events.some(n=>n.id!==v.id&&n.kind==='topic'&&n.parent===v.parent&&n.title.toLowerCase()===v.title.toLowerCase()&&n.aspects[0]===a))throw Error('Это направление уже есть. Откройте его в Аспекте.')
+   if(v.language)for(const name of languageSections){
+    const child={id:id(),structure:true,scoped:true,date:v.date,kind:'topic',title:name,aspects:[a],parent:key(v),weight:0,source:'aeon'}
+    if(!data.events.some(z=>z.kind==='topic'&&z.parent===child.parent&&z.title===name))data.events.push(child)
+   }
+   checkTree(data.events)
    if(k==='project'&&f.linkWriting)linkWriting(data,v,today())
   })
   const xp=model.paid.get(v.id)
@@ -591,7 +706,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
- bindParent(db.events,event||(t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
+ bindParent(db.events,event||(container?{parent:key(container),kind:'activity'}:t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
  function fields(){
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   let html=''
@@ -605,8 +720,9 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   }
   if(form.elements.title)form.elements.title.placeholder=k==='activity'?(a==='money'?'По операции и категории':'По виду занятия'):kinds[k]
   const minutes=num('Минуты','minutes',e.minutes,1440,0)
+  if(k==='topic'&&a==='learn')html+=check('language','Языковой профиль · словарь и практика',!!e.language)
   if(k==='project'){
-   html+=num('Готовность, %','progress',e.progress??0,100,0,true)
+   html+=check('ongoing','Постоянное развитие без процента',!!e.ongoing)+num('Готовность, %','progress',e.progress??0,100,0,true)
    if(!t)html+=check('baseline','Начальное состояние · без XP',event?!!event.baseline:true)+
     hint('Уже сделано до начала учёта. Проект останется в Аспекте и Нексусе. В результаты дня эта запись не войдёт.')+
     (allowLink?check('linkWriting','Связать с задачей «'+writing.title+'» · '+fmt(writing.wordGoal)+' слов')+
@@ -622,7 +738,14 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
     else html+=minutes+field('Упражнение или норматив','exercise',e.exercise||'','text','maxlength="70"')+num('Итоговые баллы или повторы','count',e.count)
     html+=select('Нагрузка','load',['Без нагрузки','Очень лёгкая','Лёгкая','Обычная','Тяжёлая','Предельная'],e.load??3)
    }
-   if(a==='learn')html+=select('Тема','category',(ty==='spanish'?['Словарь','Грамматика','Говорение','Аудирование','Чтение','Письмо']:['Теория','Инструменты','Практика']).map(x=>[x,x]),e.category)+pair(minutes,num('Слов или заданий','count',e.count))+select('Способ работы','quality',[['practice','Практика'],['read','Знакомство'],['test','Проверка знаний']],e.quality)+num('Правильных ответов','correct',e.correct)
+   if(a==='learn'){
+    const lang=ty==='spanish'||!!container?.language||container&&languageSections.includes(container.title)||e.fresh!=null||!!form.elements.parent?.value&&containers().some(p=>p.language&&family(p).has(form.elements.parent.value))
+    const categories=lang?languageSections:['Теория','Инструменты','Практика']
+    const topic=e.category||container?.title
+    html+=select('Тема','category',categories.map(x=>[x,x]),topic)
+    if(lang)html+=pair(num('Новые слова','fresh',e.fresh),num('Повторения','reviews',e.reviews))+pair(num('Задания','drills',e.drills),num('Освоено новых','learned',e.learned))+hint('Повторения не увеличивают словарь. Освоенные отметьте отдельно после проверки.')+(t?.type==='spanish'?hint('Ориентир для словаря · '+(t.vocabGoal||5)+' новых слов. Другие темы тоже засчитываются.'):'')
+    html+=(lang?'<details><summary>Время и проверка знаний</summary>':'')+pair(minutes,num(lang?'Единиц в проверке':'Слов или заданий','count',e.count))+select('Способ работы','quality',[['practice','Практика'],['read','Знакомство'],['test','Проверка знаний']],e.quality)+num('Правильных ответов','correct',e.correct)+(lang?'</details>':'')
+   }
    if(a==='art')html+=ty==='write'?num('Написано слов','words',e.words,999999,1,true)+'<div id="wordPreview" aria-live="polite"></div>':pair(minutes,num('Результатов','count',e.count))
    if(a==='work')html+=pair(minutes,num('Единиц работы','count',e.count))+select('Физическая нагрузка','load',['Без нагрузки','Очень лёгкая','Лёгкая','Обычная','Тяжёлая','Предельная'],e.load||0)
    if(a==='media')html+=(ty==='post'?num('Постов','posts',e.posts??1,999999,1,true)+(t?hint('Введите итог для этой задачи. Если уже учтён один пост из пяти, укажите 5.'):''):'')+field('Площадка','category',e.category??'Threads','text','maxlength="45"')+pair(num('Просмотры','views',e.views),num('Подписчики','followers',e.followers))
@@ -636,6 +759,10 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    }
   }
   $('specific').innerHTML=html
+  if(k==='project'){
+   const toggle=()=>{form.elements.progress.parentElement.hidden=form.elements.progress.disabled=form.elements.ongoing.checked}
+   form.elements.ongoing.onchange=toggle;toggle()
+  }
   if(k==='project'&&!event&&!t&&form.elements.baseline){
    const box=form.elements.baseline
    let chosen=false
@@ -694,13 +821,13 @@ actions.habits=()=>{
 actions.habit=k=>{
  const h=db.habits.find(r=>r.id===k)
  if(h?.template)return actions.weekPlan()
- modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+pair(select('Аспект','a',areas,h?.a||'learn'),select('План','tier',tiers,h?.tier??0))+
+ modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+linkField(h?.parent)+
  sub('Дни недели')+'<div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>check('wk'+i,day,h?h.week.includes(i):i<5)).join('')+'</div>'+
  select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Значимая']],h?.weight??2)+(h?btn('stopHabit','Остановить повторение',k,'link danger'):''),f=>{
   const week=Array.from({length:7},(_,i)=>i).filter(i=>f['wk'+i])
   if(!week.length||!f.title.trim())throw Error('Укажите название и дни повторения.')
   save(v=>{
-   const rule={title:f.title.trim(),a:f.a,tier:+f.tier,weight:+f.weight,week}
+   const rule={title:f.title.trim(),a:f.a,tier:h?.tier??1,parent:f.parent||undefined,weight:+f.weight,week}
    if(h)Object.assign(v.habits.find(r=>r.id===k),rule)
    else v.habits.push({...rule,id:id(),date:today()})
    const d=getDay(v,today());if(d?.status==='open')openDay(v,d)
@@ -769,6 +896,85 @@ P.addEventListener('change',e=>{
  e.target.closest('.volumePanel').outerHTML=volumePanel(area)
  P.querySelector('[name="volumeScope"]').focus({preventScroll:true})
 })
+function family(root){
+ const ids=new Set([key(root)]),nodes=containers()
+ for(const k of ids)for(const e of nodes)if(e.parent===k&&e.kind==='topic')ids.add(key(e))
+ return ids
+}
+function branchRow(x){
+ const kids=containers().filter(e=>e.parent===key(x))
+ const count=db.events.filter(e=>e.kind==='activity'&&e.parent===key(x)).length
+ const desc=x.kind==='project'?(x.ongoing?'В развитии':x.progress+'%'):x.language?'Языковой профиль':kids.length?'Вложено · '+kids.length:'Направление'
+ return cardLink('branch',glyph(x.aspects[0]),E(x.title),desc+(count?' · Записей '+count:''),x.id)
+}
+function treePanel(a){
+ const all=containers(),topics=all.filter(x=>x.kind==='topic'&&x.aspects.includes(a))
+ const roots=topics.filter(x=>!topics.some(y=>key(y)===x.parent))
+ return panel(head('Направления',btn('newTopic',I('plus')+'Добавить',a,'quiet'))+
+  (roots.map(branchRow).join('')||hint('Создайте направление, затем добавляйте в него темы и результаты.')))+
+ panel(head('Проекты',btn('projectArea',I('plus'),a,'quiet'))+(all.filter(x=>x.kind==='project'&&x.aspects.includes(a)).map(x=>branchRow(x)+(x.ongoing?'':bar(x.progress,100,A[a].color))).join('')||hint('Для постоянной работы выберите проект без конечного процента.')))
+}
+const languageSections=['Словарь','Грамматика','Говорение','Аудирование','Чтение','Письмо']
+function vocabulary(x){
+ const ids=family(x),lessons=db.events.filter(e=>e.kind==='activity'&&ids.has(e.parent)&&e.aspects[0]==='learn')
+ const total=(field,from,to)=>sum(lessons.filter(e=>e.date>=from&&e.date<=to),e=>e[field])
+ const now=today(),week=bounds(now,'week')[0],month=bounds(now,'month')[0]
+ const stock=(x.stock||0)+total('fresh',shift(x.stockDate,1),now)
+ const learned=(x.mastered||0)+total('learned',shift(x.stockDate,1),now)
+ return '<div class="lex"><small>'+E(x.title)+' · Словарная база</small><strong>'+fmt(stock)+'</strong><span>Освоено по отметкам · '+fmt(learned)+'</span></div>'+
+ '<div class="langStats"><small>Занятия</small><small>День</small><small>Неделя</small><small>Месяц</small>'+
+ [['Новые','fresh'],['Повторы','reviews'],['Задания','drills'],['Освоено','learned']].map(([label,k])=>'<span>'+label+'</span>'+[now,week,month].map(d=>'<b>'+fmt(total(k,d,now))+'</b>').join('')).join('')+'</div>'+
+ hint('Срез на '+dateLabel(x.stockDate)+' · '+fmt(x.stock)+' единиц. В общий объём прибавляются только новые слова после этой даты. Повторы и задания считаются отдельно.')+
+ btn('stock','Уточнить базу или импортировать CSV',x.id,'link')
+}
+actions.stock=k=>{
+ const x=db.events.find(e=>e.id===k)
+ modal('Словарная база',sub(E(x.title))+num('Единиц в базе','stock',x.stock,99999999,0,true)+num('Из них освоено по отметкам','mastered',x.mastered||0,99999999)+
+ field('Срез на конец дня','stockDate',x.stockDate,'date','required max="'+today()+'"')+
+ hint('Для учёта сегодняшних слов поверх исходного количества выберите вчерашнюю дату. Срез не начисляет опыт.')+
+ '<details><summary>Импорт из таблицы</summary>'+hint('Выберите CSV листа «База» с колонками ID, Тип и По-испански. Уникальные ID без грамматики. Проверьте число и дату перед сохранением.')+
+ '<input type="file" id="wordCsv" accept=".csv,text/csv"><p id="csvNote" role="status"></p></details>',f=>{
+  if(+f.mastered>+f.stock)throw Error('Освоенных единиц больше, чем в базе.')
+  save(v=>Object.assign(v.events.find(e=>e.id===k),{stock:+f.stock,stockDate:f.stockDate,mastered:+f.mastered||0}),'Срез сохранён')
+ })
+ const form=$('form'),note=$('csvNote')
+ $('wordCsv').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  try{
+   const data=await file.text()
+   const lines=data.replace(/"(?:[^"]|"")*"/g,m=>m.replace(/[;,\n\r]/g,' ')).split(/\r?\n/).map(x=>x.split(/[;,]/).map(y=>y.replaceAll('"','').trim()))
+   const i=lines.findIndex(row=>row[0]?.replace(/^\uFEFF/,'')==='ID'&&row[1]==='Тип'&&row[2]==='По-испански')
+   if(i<0)throw Error()
+   const size=new Set(lines.slice(i+1).filter(r=>r[0]&&r[2]&&r[1]&&r[1].toLowerCase()!=='грамматика').map(r=>r[0])).size
+   if(!size)throw Error()
+   form.elements.stock.value=size;form.elements.stockDate.value=today()
+   note.textContent='Найдено · '+size+'. Файл остаётся на устройстве.'
+  }catch{note.textContent='Проверьте заголовки и формат CSV.'}
+ }
+}
+actions.newTopic=a=>eventEditor(null,a,null,'topic')
+actions.child=k=>{const x=db.events.find(e=>e.id===k);eventEditor(null,x.aspects[0],null,'topic',x)}
+actions.childProject=k=>{const x=db.events.find(e=>e.id===k);eventEditor(null,x.aspects[0],null,'project',x)}
+actions.childLog=k=>{
+ const x=db.events.find(e=>e.id===k)
+ eventEditor(null,x.aspects[0],null,'activity',x)
+}
+actions.branch=k=>{
+ const x=db.events.find(e=>e.id===k),all=containers(),parent=all.find(p=>key(p)===x.parent)
+ const kids=all.filter(y=>y.parent===key(x)),ids=family(x)
+ const entries=db.events.filter(e=>e.kind==='activity'&&ids.has(e.parent)).sort((a,b)=>b.date.localeCompare(a.date))
+ const linked=[...db.habits.filter(h=>!h.end),...db.tasks.filter(t=>!t.habit&&!t.state&&!model.complete.has(t.id))].filter(t=>ids.has(t.parent))
+ modal(x.title,(parent?btn('branch','‹ '+E(parent.title),parent.id,'link'):'')+
+ sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+
+ (x.kind==='project'?hint(x.ongoing?'В развитии · без конечного процента':'Готовность · '+x.progress+'%'):'')+
+ btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
+ (kids.length?sub('Поднаправления и проекты')+kids.map(branchRow).join(''):'')+
+ btn('child','Добавить поднаправление',k,'link')+btn('childProject','Добавить проект',k,'link')+
+ (linked.length?sub('В плане и расписании')+linked.map(t=>hint(E(t.title))).join(''):'')+
+ sub('Результаты · '+entries.length)+entries.slice(0,30).map(eventLine).join('')+
+ btn('event','Изменить карточку',x.id,'secondary fill'))
+}
+
 function aspectPage(){
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
  const [start,end]=bounds(today(),'week'),week=events.filter(e=>inside(e.date,start,end)),all=tally(events)
@@ -784,8 +990,9 @@ function aspectPage(){
  }
  if(area==='sport')more=head('Тренировки')+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
+  const profile=containers().find(x=>x.language&&x.aspects.includes(area)&&/испан/i.test(x.title))
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
-  more=head('Испанский язык')+(spanishOffer(db,today())?btn('planSpanish',I('calendar')+'Испанский на сегодня','','secondary fill'):'')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.count)))
+  more=head('Испанский язык')+(profile?vocabulary(profile):'')+(spanishOffer(db,today())?btn('planSpanish',I('calendar')+'Испанский на сегодня','','secondary fill'):'')+btn('spanish',I('plus')+'Записать занятие','','secondary fill')+sub('Испанский за неделю')+hint(count+' из '+db.settings.languageGoal+' дней')+bar(count,db.settings.languageGoal,a.color)+metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.drills??e.count)))
  }
  if(area==='art'){
   const recent=tally(week)
@@ -800,10 +1007,10 @@ function aspectPage(){
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
  return backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
- '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
+ '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+treePanel(area)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
  panel(head('Записей в журнале')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
  (skills.length?panel(head('Мастерство')+skills.map(skillLine).join('')):'')+
- panel(head('Проекты')+([...model.projects.values()].filter(p=>p.aspects.includes(area)).map(e=>eventLine(e)+bar(e.progress,100,a.color)).join('')||hint('Этапы с одним названием объединяются в историю проекта.')))+'</div></div>'
+ '</div></div>'
 }
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
 function profilePage(){
@@ -920,7 +1127,7 @@ actions.weekPlan=()=>{
  const date=today(),begun=!!getDay(db,date),first=!db.settings.weekConfigured&&!db.habits.some(h=>!h.end&&h.template)
  const projects=[...model.projects].filter(([,p])=>p.aspects.includes('art')).map(([id,p])=>[id,p.title])
  const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],cycle=cycleHabit(db)
- const level=(type,tier)=>select('Уровень плана',type+'Tier',tiers,tier)
+ const level=(type,tier)=>inp(type+'Tier',tier,'hidden')
  const block=([type,a,name,week,tier])=>{
   const h=templateHabit(db,type)
   const enabled=!!h||first&&!db.habits.some(x=>!x.end&&x.a===a)
@@ -1002,7 +1209,7 @@ actions.planSpanish=()=>{
  const date=today(),offer=spanishOffer(db,date)
  if(!offer)return toast('Проверьте план и записи сегодняшнего дня.')
  const h=offer.habit
- modal('Испанский на сегодня',sub(dateLabel(date)+' · Познание · '+tiers[h?.tier??0])+
+ modal('Испанский на сегодня',sub(dateLabel(date)+' · Познание')+
   hint('В план добавится только занятие испанским. Записать результат можно после занятия.')+
   check('daily','Каждый день · цель 7 дней в неделю',offer.daily||!h)+
   hint('Без галочки расписание останется прежним. Даты остальных задач сохранятся.'),
@@ -1115,6 +1322,15 @@ actions.import=()=>{
   try{
    const input=file.files[0];if(!input)return
    const raw=JSON.parse(await input.text())
+   if(raw.app==='aeon-structure'){
+    const result=arrange(db,raw)
+    const revision=db.revision
+    return modal('Настроить структуру',sub('Новых разделов · '+result.added.length+' · Связей · '+result.linked)+
+     hint(result.added.map(E).join(' · '))+hint('Задачи, выполненные дела и текущие связи сохранятся. Перед применением скачается резервная копия.'),()=>{
+      if(db.revision!==revision)throw Error('Откройте файл заново.')
+      download(db);restore(result.db)
+     },'Применить структуру')
+   }
    restoreData=decode(raw)
    modal('Загрузить копию',sub(raw.app==='aeon'?'AEON · 2':'NEXUS · 1')+metrics(stat('Дни',restoreData.days.length)+stat('Записи',restoreData.events.length)+stat('Задачи',restoreData.tasks.length))+
    hint('При объединении сохраняются текущие настройки и записи с совпадающими идентификаторами. Добавятся только недостающие записи.')+
@@ -1178,6 +1394,8 @@ try{
  else if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
  const edit=db.events.find(e=>e.id===url.searchParams.get('edit'))
  if(edit)eventEditor(edit)
+ const branch=db.events.find(e=>e.id===url.searchParams.get('branch')&&['topic','project'].includes(e.kind))
+ if(branch)actions.childLog(branch.id)
 }catch(e){
  errLoad=true
  P.innerHTML=panel(head('Не удалось открыть журнал')+hint(E(e.message))+hint('Проверьте доступ к хранилищу браузера. Записи не перезаписаны.')+'<a class="secondary" href="./">Повторить</a>')

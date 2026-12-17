@@ -1,4 +1,4 @@
-import {valid,checkBaselines,unpack,A,aspects} from './core.js'
+import {key as nodeKey,valid,checkBaselines,unpack,A,aspects} from './core.js'
 import {trade,types} from './rules.js'
 
 export const dbKey='aeon.archive.2',oldKey='aeon.nexus.events.1'
@@ -34,6 +34,8 @@ export function verify(db){
   if(ids.length!==new Set(ids).size)throw Error('Найдены разные записи для одной задачи или лицензии. Журнал оставлен без изменений.')
  }
  for(const e of db.events){
+  if(e.language&&(!okDate(e.stockDate)||!index(e.stock,99999999)||!index(e.mastered,99999999)))bad()
+  for(const k of ['fresh','reviews','drills','learned'])if(e[k]!=null&&!index(e[k],999999))bad()
   if(!index(e.weight,4)||!index(e.load,5)||e.type&&!Object.hasOwn(types[e.aspects?.[0]]||{},e.type)&&e.type!=='morning')bad()
   if(e.posts!=null&&(e.type!=='post'||!Number.isInteger(e.posts)||e.posts<1||e.posts>999999))bad()
   if(!valid(e)||e.task&&!token(e.task)||e.license&&!token(e.license))bad()
@@ -126,4 +128,54 @@ export function applySetup(db,settings,period){
   db.intervals.push(period)
  }
  Object.assign(db.settings,settings,{shortcuts:shortcuts(settings),setupDone:true})
+}
+
+// A structure package only adds empty containers and missing links.
+// Never import activity, completion, points, money or schedule changes through it.
+export function arrange(original,pack){
+ const db=structuredClone(original)
+ if(pack.app!=='aeon-structure'||pack.version!==1||!Array.isArray(pack.nodes)||pack.nodes.length>200||!Array.isArray(pack.links)||!pack.links.every(l=>['tasks','events','habits'].includes(l.table)))throw Error('Проверьте файл структуры.')
+ if(!pack.anchor||!db.events.some(e=>e.id===pack.anchor))throw Error('Эта структура подготовлена для другого журнала.')
+ const added=[],targets=new Map()
+ for(const n of pack.nodes){
+  if(!['topic','project'].includes(n.kind)||!n.id||targets.has(n.id))throw Error('Ошибка направления.')
+  const node={id:n.id,structure:true,title:n.title,aspects:n.aspects,date:n.date,kind:n.kind,weight:0,source:'aeon'}
+  if(n.kind==='project')Object.assign(node,{progress:0,baseline:true,ongoing:true})
+  if(n.language)Object.assign(node,{language:true,stock:n.stock,stockDate:n.stockDate,mastered:n.mastered||0})
+  if(n.parent){
+   if(!targets.has(n.parent))throw Error('Не найдено родительское направление.')
+   node.parent=targets.get(n.parent)
+   if(n.kind==='topic')node.scoped=true
+  }
+  if(!valid(node))throw Error('Некорректная запись.')
+  const exists=db.events.find(e=>e.kind===n.kind&&(!n.parent||node.parent===e.parent)&&e.aspects[0]===n.aspects[0]&&e.title.trim().toLowerCase()===n.title.trim().toLowerCase())
+  if(!exists){db.events.push(node);added.push(node.title)}
+  else if(node.language&&!exists.language)Object.assign(exists,{language:true,stock:node.stock,stockDate:node.stockDate,mastered:0})
+  targets.set(n.id,nodeKey(exists||node))
+ }
+ let linked=0
+ for(const l of pack.links){
+  const x=db[l.table].find(o=>o.id===l.id),parent=targets.get(l.parent)||db.events.find(o=>o.id===l.parent&&['topic','project'].includes(o.kind))&&nodeKey(db.events.find(o=>o.id===l.parent))
+  if(!x||!parent||x.parent||x.title!==l.title||nodeKey(x)===parent)continue
+  x.parent=parent;linked++
+ }
+ for(const t of db.tasks){
+  const rule=db.habits.find(h=>h.id===t.habit&&h.a===t.a&&h.title===t.title)
+  if(!t.parent&&rule?.parent){t.parent=rule.parent;linked++}
+  for(const e of db.events.filter(x=>x.task===t.id&&!x.parent&&x.kind==='activity')){
+   if(t.parent){e.parent=t.parent;linked++}
+  }
+ }
+ checkTree(db.events)
+ return {db:verify(db),added,linked}
+}
+export function checkTree(events){
+ const edges=new Map(events.filter(e=>['topic','project'].includes(e.kind)).map(e=>[nodeKey(e),e.parent]))
+ for(const k of edges.keys()){
+  const seen=new Set()
+  for(let id=k;id;id=edges.get(id)){
+   if(seen.has(id))throw Error('Нельзя вложить направление в само себя. Проверьте связи.')
+   seen.add(id)
+  }
+ }
 }

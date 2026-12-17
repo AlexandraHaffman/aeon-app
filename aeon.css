@@ -226,3 +226,23 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 @keyframes rankLight {0%{opacity:0}45%{opacity:1;transform:scale(1.45)}100%{opacity:1;transform:none}}
 .planTime {display:inline-block;padding:1px 6px;margin-right:3px;border-radius:6px;color:#d4c6ff;background:#aa90ff24;font-size:.92em;font-variant-numeric:tabular-nums}
 #stages input[type=range]{accent-color:var(--accent);min-height:36px}
+.planMeter,.lex{padding:15px 14px;border:1px solid #9faeff32;border-radius:17px;margin:12px 0;background:linear-gradient(112deg,#9a8bff14,#5086dd04)}
+.planMeter>div,.planPart{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.planMeter strong{color:#d7c6ff;font-size:21px}
+.planMeter .track{height:6px;border-radius:8px;margin:12px 0;background:#7781ac40}
+.track i{height:100%;border-radius:8px;background:linear-gradient(90deg,#61dcd5,#af94ff,#ffbf82)}
+.marks,.planPart{font-size:12px;color:#b1bbd9}
+.marks .lit{color:#92efdc;font-weight:700}
+.planMeter details{font-size:13px;margin:10px 0 0}
+.planPart{padding:5px 0}
+.planPart b{white-space:nowrap;color:#c5caff}
+.lex{background:radial-gradient(circle at 90% 15%,#4bb58d26,transparent 65%),#0c252c66;border-color:#76dfba42;display:grid;gap:5px}
+.lex strong{font-size:30px;color:#9af7ce}
+.lex span,.lex small{font-size:13px;color:#c2dedd}
+.langStats{display:grid;grid-template-columns:1.55fr 1fr 1fr 1fr;gap:9px 5px;text-align:right;font-size:13px}
+.langStats small{color:#bac1db}
+.langStats :nth-child(4n+1){text-align:left}
+.warmStage{display:flex;align-items:center;justify-content:center;gap:6px;background:radial-gradient(ellipse at 32% 50%,#7464ff22,transparent 68%)}
+.warmStage canvas{max-width:65%;width:255px;min-width:0;filter:drop-shadow(0 0 7px #8977f145)}
+.warmStage #warmClock{flex:none}
+@media(max-width:365px){.marks{font-size:11px}.planMeter{padding:12px 9px}.warmStage canvas{max-width:58%}}

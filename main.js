@@ -140,13 +140,13 @@ function openStar(id,back=null){
  const related=[...n.near].map(k=>graph.nodes.get(k)).sort((a,b)=>(a.kind==='month')-(b.kind==='month')||b.date.localeCompare(a.date))
  const html='<div class="kind">'+n.aspects.map(a=>'<button data-g="'+a+'" style="color:color-mix(in srgb,'+A[a].color+',white 37%)">'+glyph(a)+A[a].name+'</button>').join(' · ')+'</div>'+
  '<h3 class="starTitle">'+esc(n.title)+'</h3>'+
- (n.kind==='project'?'<div>'+(n.progress===100?'Завершено':'Готово на '+n.progress+'%')+'</div><meter min="0" max="100" value="'+n.progress+'"></meter>':'')+
+ (history[0].ongoing?'<div>В развитии</div>':n.kind==='project'?'<div>'+(n.progress===100?'Завершено':'Готово на '+n.progress+'%')+'</div><meter min="0" max="100" value="'+n.progress+'"></meter>':'')+
  (n.kind==='month'?'<p class="small">'+history.length+' '+plural(history.length,'запись','записи','записей')+' за месяц</p>':'')+
  (n.kind==='record'?'<p>Результат · <b>'+esc(n.result)+'</b></p>':'')+
  (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
  (history.length>1?'<h3>История</h3>':'')+
  history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+'<button data-edit="'+e.id+'">Изменить</button></div>'+
- (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
+ (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.ongoing?'В развитии':e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
  (related.length?'<h3>Связанные звёзды · '+related.length+'</h3>'+related.map(entryRow).join(''):'')
  show(kinds[n.kind],html,{back,detail:true})
  content.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>goTo(el.dataset.g))
@@ -229,6 +229,7 @@ function settings(){
  }
 }
 function form(edit=null,update=null,back=null,aspect=null){
+ if(update?.history.at(-1)?.ongoing||update?.kind==='topic'){location.href='./?branch='+encodeURIComponent(update.history.at(-1).id);return}
  if(edit?.source==='aeon'||edit?.task||edit?.type){location.href='./?edit='+encodeURIComponent(edit.id);return}
  const base=edit||update?.history.at(-1)
  const cur=base?.aspects[0]||aspect||space.group||'art',secondary=base?.aspects[1]||''

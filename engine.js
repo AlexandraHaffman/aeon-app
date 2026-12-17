@@ -128,7 +128,7 @@ export function addScheduled(db,date,habits){
    }
   }
   if(!db.tasks.some(t=>t.date===date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal,parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
+   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal}:{}),...(h.parent?{parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
@@ -215,6 +215,45 @@ function summaryScore(values,bonus=0){
  const score=clamp(Math.round(performance*.90+balance*.10-penalty+bonus),0,cap)
  return {score,performance,balance,penalty}
 }
+export const currentRules=d=>!closed(d)||d.rules==='12.0'
+export const mass=t=>[1,2,3,5,8][t.weight??2]
+export function surplus(t,e){
+ if(!t||!e)return 0
+ const ratio=t.wordGoal?e.words/t.wordGoal:t.countGoal?e.count/t.countGoal:t.type==='post'?e.posts:t.type==='spanish'&&e.category==='Словарь'?e.fresh/(t.vocabGoal||5):0
+ return clamp((ratio||0)-1,0,2)
+}
+export function planStatus(db,day,tasks,events){
+ const byTask=new Map(events.filter(e=>e.task).map(e=>[e.task,e]))
+ const active=tasks.filter(t=>!['cancelled','excused','protected','moved'].includes(t.state)&&(available(db,t.date,t.a)||byTask.has(t.id)))
+ const total=sum(active,mass)
+ const part=t=>clamp(fraction(t,byTask.get(t.id)),0,1)
+ const ratio=total?sum(active,t=>mass(t)*part(t))/total:0
+ const main=active.find(t=>t.id===day?.quest)
+ const ok=!!main&&part(main)===1
+ const missed=!!main&&!ok
+ const level=ok?[.5,.7,.9].filter(n=>ratio>=n-1e-10).length:0
+ const bonus=Math.min(10,Math.round(sum(active,t=>surplus(t,byTask.get(t.id)))*3))
+ return {active,ratio,ok,missed,level,bonus,part,total}
+}
+function revisedGrade(db,day,tasks,events,paid){
+ const plan=planStatus(db,day,tasks,events)
+ const scores={}
+ for(const a of aspects.map(x=>x.id)){
+  const ts=plan.active.filter(t=>t.a===a)
+  const effort=sum(events.filter(e=>e.aspects[0]===a),e=>paid.get(e.id))
+  if(ts.length)scores[a]=Math.round(85*sum(ts,t=>mass(t)*plan.part(t))/sum(ts,mass)+Math.min(15,effort/8))
+  else if(effort)scores[a]=Math.min(92,Math.round(45+Math.sqrt(effort)*4))
+ }
+ const expected=plan.active.length,done=plan.active.filter(t=>plan.part(t)===1).length
+ const earned=sum(events,e=>paid.get(e.id))
+ if(!expected)return {...summaryScore(Object.values(scores)),expected,done,scores}
+ const performance=Math.round(plan.ratio*100)
+ const balance=Math.round(avg([...new Set(plan.active.map(t=>t.a))].map(a=>scores[a])))
+ const penalty=plan.missed?10:0
+ const base=Math.round(70*plan.ratio+.1*balance+Math.min(12,earned/15)+plan.bonus)
+ const score=clamp(base-penalty,0,100)
+ return {score,performance,balance,penalty,expected,done,scores}
+}
 function grade(db,day,tasks,events,paid){
  const done=completedTasks(tasks,events)
  const expected=tasks.filter(t=>available(db,t.date,t.a)&&!['excused','moved','protected','cancelled'].includes(t.state)&&t.type!=='morning'&&t.a!=='rest')
@@ -282,7 +321,7 @@ export function reportsDue(db,rows,now){
 export function build(db,now=today()){
  const rows=[],byDate=new Map(),ledger=[],paid=new Map(),skills=new Map(),gap={},growth=new Map(),achievements=[],achieved=new Set(),projects=new Map()
  // A baseline sets the initial high-water mark without consuming any daily credit.
- const active=db.events.filter(e=>!e.baseline)
+ const active=db.events.filter(e=>!e.baseline&&!(e.kind==='topic'&&e.structure))
  for(const e of db.events)if(e.baseline){
   projects.set(key(e),{...e,peak:e.progress,bonus:e.progress===100})
   paid.set(e.id,0)
@@ -301,6 +340,7 @@ export function build(db,now=today()){
  const ranksBlocked=()=>keyAreas.filter(a=>(gap[a]||0)>=maxGap[a])
  for(const date of [...dates].sort()){
   const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
+  const modern=currentRules(day),taskIndex=new Map(ts.map(t=>[t.id,t]))
   const hp=energy(day,es),seen=new Map(),routines=new Map()
   let gained=0,small=0,recordReward=0
   for(const e of es){
@@ -309,13 +349,14 @@ export function build(db,now=today()){
    seen.set(group,times+1)
    let w=e.weight??({activity:2,topic:0,achievement:3,record:3,project:2}[e.kind]||0)
    if(['rest','money'].includes(a)||['morning','stats','contact'].includes(e.type))w=0
-   if(e.type==='routine')w=Math.min(w,1)
+   if(e.type==='routine')w=Math.min(w,modern?3:1)
    if(e.kind==='topic')w=0
    let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
+   if(modern&&credit)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
    if(w===1){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
    if(e.kind==='project'){
     const before=projects.get(key(e))
-    if(e.progress===0||before&&before.peak>=e.progress)credit=0
+    if(e.ongoing||e.progress===0||before&&before.peak>=e.progress)credit=0
     if(credit&&e.progress===100&&w===4&&!before?.bonus)credit+=R.milestone
     projects.set(key(e),{...e,peak:Math.max(before?.peak||0,e.progress),bonus:before?.bonus||e.progress===100})
     if(e.progress===100)badge(date,'Завершённый проект',e.title)
@@ -337,7 +378,7 @@ export function build(db,now=today()){
    }
   }
   const finished=closed(day),isPast=date<=now
-  const gradeResult=finished?grade(db,day,ts,es,paid):{score:null,scores:{}}
+  const gradeResult=finished?(modern?revisedGrade:grade)(db,day,ts,es,paid):{score:null,scores:{}}
   const reward=payout(gradeResult.score,'day')
   const over=extra(db,date,es)
   const penalty=finished&&day.breach&&day.severity===0&&hp>=60&&day.tension<4?5:0
@@ -367,7 +408,7 @@ export function build(db,now=today()){
     if(level%10===0)badge(date,'Уровень '+level,'Рубеж развития')
    }
   }
-  const plan=ts.filter(t=>!['cancelled','excused','moved'].includes(t.state)&&(available(db,t.date,t.a)||complete.has(t.id)))
+  const plan=modern?planStatus(db,day,ts,es).active:ts.filter(t=>!['cancelled','excused','moved'].includes(t.state)&&(available(db,t.date,t.a)||complete.has(t.id)))
   const row={date,day,events:es,notes,tasks:ts,hp,xp:gained,extra:over,reward,...gradeResult,penaltyScore:gradeResult.penalty??0,penalty,planned:plan.length,completed:plan.filter(t=>complete.has(t.id)).length}
   rows.push(row);byDate.set(date,row)
  }
