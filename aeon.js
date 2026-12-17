@@ -120,7 +120,7 @@ function progressView(r){
  (p.ok?'':hint(p.missed?'Для уровня нужен главный квест'+(closed(r.day)?' · −10 баллов':''):'Для уровня выберите главный квест'))+
  '<details><summary>Как считается план</summary>'+hint('Вес по сложности · 1, 2, 3, 5 или 8. Учитывается доля выполнения каждой задачи, максимум 100%. Дополнительный объём влияет на XP и рейтинг. Без выполненного главного квеста уровень не открывается.')+
  p.active.map(t=>'<div class="planPart"><span>'+E(t.title)+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
- hint('За перевыполнение · +'+p.bonus+' к рейтингу. Итог ограничен 100 баллами.')+'</details></div>'
+ hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны Пик и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</details></div>'
 }
 function dueText(t){
  if(!t.due||t.due===t.date)return ''
@@ -555,7 +555,7 @@ actions.dayInfo=(date,play=false)=>{
  (q?hint('Главный квест · '+E(q.title)):'')+
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
  (closed(d)?(d.mood==null?hint('Атмосфера · Без отметки'):'<div class="vibe" style="--hue:'+hues[d.mood]+'"><small>Атмосфера</small><b>'+moods[d.mood]+'</b></div>')+hint('Напряжение · '+(tension[d.tension]||'Без отметки')+(d.sweet?'<br>Сладкое · '+(d.sweet-1)+' из 4':''))+hint(E(d.note||''))+
- '<details><summary>Как рассчитаны итоги</summary>'+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
+ '<details><summary>Как рассчитаны итоги</summary>'+(r.parts?hint('План · '+r.parts.plan+'/60<br>Баланс · '+r.parts.balance+'/10<br>Объём работы · '+r.parts.effort+'/19<br>Перевыполнение · '+r.parts.extra+'/4<br>Результат · '+r.parts.result+'/10'+(r.reason?' · '+E(r.reason):'')+'<br>Предел дня · '+r.limit)+hint('Объём учитывает до 250 XP без надбавок. Засчитывается один лучший результат — рекорд, достижение или завершение проекта со сложностью «Сложная» (+5) или «Крупная» (+10). Для DIVINE нужны +10 и весь план с главным квестом.'):d.rules==='12.1'?hint('Без задач в плане оценка ограничена 84 баллами.'):'')+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
  '<br>Награда за день · '+r.reward.q+' квантов<br>Штраф · '+r.penalty+'<br>Лишние минуты · '+r.extra.over)+Object.entries(r.scores).map(([a,x])=>hint(A[a].name+' · '+x)).join('')+hint('В расчёт входят доступные задачи и значимые результаты. Напряжение и атмосфера сами по себе не влияют на оценку.')+'</details>':'')+
  r.events.map(eventLine).join('')+r.notes.map(noteLine).join('')+btn('date','К плану дня',date,'secondary fill')+(date!==today()?btn('date','К сегодняшнему дню',today(),'primary fill'):''))
 }

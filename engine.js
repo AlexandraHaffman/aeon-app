@@ -215,7 +215,7 @@ function summaryScore(values,bonus=0){
  const score=clamp(Math.round(performance*.90+balance*.10-penalty+bonus),0,cap)
  return {score,performance,balance,penalty}
 }
-export const currentRules=d=>!closed(d)||d.rules==='12.0'
+export const currentRules=d=>!closed(d)||d.rules==='12.0'||d.rules==='12.1'
 export const mass=t=>[1,2,3,5,8][t.weight??2]
 export function surplus(t,e){
  if(!t||!e)return 0
@@ -232,10 +232,11 @@ export function planStatus(db,day,tasks,events){
  const ok=!!main&&part(main)===1
  const missed=!!main&&!ok
  const level=ok?[.5,.7,.9].filter(n=>ratio>=n-1e-10).length:0
- const bonus=Math.min(10,Math.round(sum(active,t=>surplus(t,byTask.get(t.id)))*3))
+ const legacy=closed(day)&&day.rules==='12.0'
+ const bonus=Math.min(legacy?10:4,Math.round(sum(active,t=>surplus(t,byTask.get(t.id)))*(legacy?3:1.5)))
  return {active,ratio,ok,missed,level,bonus,part,total}
 }
-function revisedGrade(db,day,tasks,events,paid){
+function revisedGrade(db,day,tasks,events,paid,impact){
  const plan=planStatus(db,day,tasks,events)
  const scores={}
  for(const a of aspects.map(x=>x.id)){
@@ -246,10 +247,21 @@ function revisedGrade(db,day,tasks,events,paid){
  }
  const expected=plan.active.length,done=plan.active.filter(t=>plan.part(t)===1).length
  const earned=sum(events,e=>paid.get(e.id))
- if(!expected)return {...summaryScore(Object.values(scores)),expected,done,scores}
+ if(!expected){
+  const summary=summaryScore(Object.values(scores))
+  if(impact&&summary.score!=null)summary.score=Math.min(84,summary.score)
+  return {...summary,expected,done,scores}
+ }
  const performance=Math.round(plan.ratio*100)
  const balance=Math.round(avg([...new Set(plan.active.map(t=>t.a))].map(a=>scores[a])))
  const penalty=plan.missed?10:0
+ if(impact){
+  const parts={plan:Math.round(60*plan.ratio),balance:Math.round(balance/10),
+   effort:Math.min(19,Math.round(earned*19/250)),extra:plan.bonus,result:impact.points}
+  const limit=!plan.ok||plan.level<3?94:impact.points===10&&done===expected?100:impact.points?98:94
+  const score=clamp(sum(Object.values(parts))-penalty,0,limit)
+  return {score,performance,balance,penalty,expected,done,scores,parts,limit,reason:impact.reason}
+ }
  const base=Math.round(70*plan.ratio+.1*balance+Math.min(12,earned/15)+plan.bonus)
  const score=clamp(base-penalty,0,100)
  return {score,performance,balance,penalty,expected,done,scores}
@@ -342,6 +354,7 @@ export function build(db,now=today()){
   const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
   const modern=currentRules(day),taskIndex=new Map(ts.map(t=>[t.id,t]))
   const hp=energy(day,es),seen=new Map(),routines=new Map()
+  const impact={points:0,reason:'',base:new Map()}
   let gained=0,small=0,recordReward=0
   for(const e of es){
    const a=e.aspects[0],metric=e.skill||e.title,group=a+'|'+(e.type==='strength'?'strength':metric.trim().toLowerCase())
@@ -352,6 +365,7 @@ export function build(db,now=today()){
    if(e.type==='routine')w=Math.min(w,modern?3:1)
    if(e.kind==='topic')w=0
    let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
+   const basic=credit
    if(modern&&credit)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
    if(w===1){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
    if(e.kind==='project'){
@@ -367,6 +381,13 @@ export function build(db,now=today()){
    }
    if(e.kind==='achievement')badge(date,e.title,e.note||'Достижение')
    if(e.type==='run'&&e.distance>=5)badge(date,'Пять километров','Завершена дистанция от 5 км')
+   impact.base.set(e.id,Math.min(credit,basic))
+   if(credit){
+    const major=e.kind==='project'&&e.progress===100&&credit>=R.milestone
+    const notable=e.kind==='record'||e.kind==='achievement'
+    const points=major||notable&&w===4?10:(notable||e.kind==='project'&&e.progress===100)&&w>=3?5:0
+    if(points>impact.points){impact.points=points;impact.reason=e.title}
+   }
    paid.set(e.id,credit);gained+=credit
    if(credit||e.type==='morning'&&times===0)small++
    if(credit&&e.skill&&a!=='home'&&a!=='media'&&e.quality!=='read'){
@@ -378,7 +399,7 @@ export function build(db,now=today()){
    }
   }
   const finished=closed(day),isPast=date<=now
-  const gradeResult=finished?(modern?revisedGrade:grade)(db,day,ts,es,paid):{score:null,scores:{}}
+  const gradeResult=finished?(day.rules==='12.1'?revisedGrade(db,day,ts,es,impact.base,impact):(modern?revisedGrade:grade)(db,day,ts,es,paid)):{score:null,scores:{}}
   const reward=payout(gradeResult.score,'day')
   const over=extra(db,date,es)
   const penalty=finished&&day.breach&&day.severity===0&&hp>=60&&day.tension<4?5:0
