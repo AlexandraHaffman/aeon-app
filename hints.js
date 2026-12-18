@@ -31,11 +31,19 @@ export function bindParent(events,base,areas){
   if(!index.has(id)||index.get(id).date<=e.date)index.set(id,e)
  }
  if(!index.size&&!base?.parent){button.parentElement.hidden=true;return}
+ function ancestors(id){
+  const chain=[],seen=new Set([id])
+  for(let k=index.get(id)?.parent;k&&!seen.has(k);k=index.get(k)?.parent){
+   seen.add(k);chain.unshift(k)
+  }
+  return chain
+ }
+ const path=id=>ancestors(id).map(k=>index.get(k)?.title).filter(Boolean)
  function choose(id){
   value.value=id
   value.dispatchEvent(new Event('input',{bubbles:true}))
   const selected=index.get(id)
-  const title=selected?.title||(id?'Сохранённая связь':'Нет')
+  const title=selected?[...path(id),selected.title].join(' › '):(id?'Сохранённая связь':'Нет')
   button.innerHTML='<span>'+esc(title)+'</span>'+icon('down')
   button.setAttribute('aria-label','Проект или направление · '+title)
  }
@@ -49,7 +57,8 @@ export function bindParent(events,base,areas){
    '<div class="aidModes"><button type="button">По Аспектам</button><button type="button">Все</button></div>'+
    '<p></p><button class="detach" type="button">Без связи</button></div><div class="aidList"></div>')
   const query=d.querySelector('input'),[local,all]=d.querySelectorAll('.aidModes button'),list=d.querySelector('.aidList')
-  let global=false
+  const open=new Set([...ancestors(value.value),value.value])
+  let global=!!index.get(value.value)&&!related(index.get(value.value))
   const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е')
   function render(){
    const term=normalize(query.value)
@@ -58,9 +67,27 @@ export function bindParent(events,base,areas){
    local.setAttribute('aria-pressed',String(!showAll))
    all.setAttribute('aria-pressed',String(showAll))
    d.querySelector('p').textContent=showAll?'Все Аспекты':active.map(a=>A[a].name).join(' · ')
-   const visible=rows.filter(([,e])=>(showAll||related(e))&&normalize(e.title).includes(term))
-   list.innerHTML=visible.map(([id,e])=>'<button type="button" data-choice="'+esc(id)+'" aria-pressed="'+(value.value===id)+'"><span>'+esc(e.title)+'</span><small>'+
-    (e.kind==='topic'?'Направление':e.progress===100?'Завершён':'Проект · '+e.progress+'%')+' · '+e.aspects.map(a=>A[a].name).join(' + ')+'</small></button>').join('')||
+   const visible=rows.filter(([id,e])=>(showAll||related(e))&&normalize(e.title).includes(term)&&(!self||!ancestors(id).includes(self)))
+   const ids=new Set(visible.map(([id])=>id)),children=new Map(),seen=new Set()
+   for(const [id,e] of visible){
+    const parent=!term&&ids.has(e.parent)?e.parent:''
+    if(!children.has(parent))children.set(parent,[])
+    children.get(parent).push(id)
+   }
+   const output=[],stack=(children.get('')||[]).map(id=>[id,0]).reverse()
+   while(stack.length){
+    const [id,level]=stack.pop()
+    if(seen.has(id))continue
+    seen.add(id)
+    const e=index.get(id),kids=children.get(id)||[],expanded=open.has(id)
+    const desc=e.kind==='topic'?'Направление':e.ongoing?'В развитии':e.progress===100?'Завершён':'Проект · '+e.progress+'%'
+    const toggle=kids.length?'<button type="button" class="twig" data-fold="'+esc(id)+'" aria-label="'+esc((expanded?'Свернуть ':'Раскрыть ')+e.title)+'" aria-expanded="'+expanded+'">'+icon('down')+'</button>':'<i></i>'
+    const info=[desc,...(term?path(id):[]),...(showAll||e.aspects.length>1?[e.aspects.map(a=>A[a].name).join(' + ')]:[])].join(' · ')
+    output.push('<div class="treeLine" style="--indent:'+Math.min(5,level)*13+'px">'+toggle+
+     '<button type="button" data-choice="'+esc(id)+'" aria-pressed="'+(value.value===id)+'"><span>'+esc(e.title)+'</span><small>'+esc(info)+'</small></button></div>')
+    if(expanded)for(let i=kids.length-1;i>=0;i--)stack.push([kids[i],level+1])
+   }
+   list.innerHTML=output.join('')||
     '<p>'+(showAll?'Совпадений нет. Попробуйте другое название.':'Здесь пока нет проектов и направлений. Посмотрите «Все» или оставьте запись без связи.')+'</p>'
    list.scrollTop=0
   }
@@ -68,7 +95,13 @@ export function bindParent(events,base,areas){
   all.onclick=()=>{global=true;render()}
   query.oninput=render
   d.querySelector('.detach').onclick=()=>{choose('');d.close()}
-  list.onclick=e=>{const b=e.target.closest('button');if(b){choose(b.dataset.choice);d.close()}}
+  list.onclick=e=>{const b=e.target.closest('button');if(!b)return
+   if(b.hasAttribute('data-fold')){
+    const k=b.dataset.fold,top=list.scrollTop
+    if(open.has(k))open.delete(k);else open.add(k)
+    render();list.scrollTop=top
+    Array.from(list.querySelectorAll('[data-fold]')).find(el=>el.dataset.fold===k)?.focus({preventScroll:true})
+   }else{choose(b.dataset.choice);d.close()}}
   render()
  }
 }

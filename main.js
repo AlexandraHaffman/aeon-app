@@ -1,5 +1,5 @@
 import {parentField,bindParent} from './hints.js'
-import {read,write,download} from './archive.js'
+import {read,write,download,checkTree} from './archive.js'
 import {projected} from './engine.js'
 import {A,aspects,kinds,key,monthKey,monthName,stars,plural,valid,derive,pack,unpack} from './core.js'
 import {Space} from './space.js'
@@ -20,6 +20,7 @@ function savePrefs(){try{localStorage.setItem(stateKey,JSON.stringify(space.opts
 function journal(){return projected(personal)}
 function commit(data){
  if(loadFailed)throw Error('Не удалось прочитать прошлые данные. Запись заблокирована для их сохранности.')
+ checkTree(data)
  db=write(db,d=>d.events=data)
  personal=db.events
 }
@@ -141,6 +142,7 @@ function openStar(id,back=null){
  const html='<div class="kind">'+n.aspects.map(a=>'<button data-g="'+a+'" style="color:color-mix(in srgb,'+A[a].color+',white 37%)">'+glyph(a)+A[a].name+'</button>').join(' · ')+'</div>'+
  '<h3 class="starTitle">'+esc(n.title)+'</h3>'+
  (history[0].ongoing?'<div>В развитии</div>':n.kind==='project'?'<div>'+(n.progress===100?'Завершено':'Готово на '+n.progress+'%')+'</div><meter min="0" max="100" value="'+n.progress+'"></meter>':'')+
+ (['topic','project'].includes(n.kind)?'<p class="small">Вложенных звёзд · '+n.branches+' · Результатов · '+n.results+(n.last?'<br>Последняя активность · '+dateLabel(n.last):'')+'</p>':'')+
  (n.kind==='month'?'<p class="small">'+history.length+' '+plural(history.length,'запись','записи','записей')+' за месяц</p>':'')+
  (n.kind==='record'?'<p>Результат · <b>'+esc(n.result)+'</b></p>':'')+
  (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
@@ -239,13 +241,13 @@ function form(edit=null,update=null,back=null,aspect=null){
  '<p class="small" id="desc"></p>'+
  '<label>Название<input id="ename" required maxlength="90" placeholder="Например, первый забег" value="'+esc(base?.title)+'" '+(update?'readonly':'')+'></label>'+
  '<label>Аспект<select id="eA" '+(update?'disabled':'')+'>'+opts(aspectOptions,cur)+'</select></label>'+
- '<label>Второй Аспект<select id="eB" '+(update?'disabled':'')+'>'+opts([['','Без второго Аспекта'],...aspectOptions],secondary)+'</select></label>'+
  '<label id="projectL">Прогресс, %<input id="progress" type="number" inputmode="numeric" min="0" max="100" step="1" value="'+(base?.kind==='project'?base.progress:0)+'"></label>'+
  '<label id="baseL">Учёт проекта<select id="baseMode">'+opts([['initial','Начальное состояние · без XP'],['result','Результат за день']],edit?!edit.baseline?'result':'initial':update?'result':'initial')+'</select></label>'+
  '<label id="recordL">Результат<input id="result" maxlength="64" placeholder="Например, 24:51" value="'+esc(edit?.result)+'"></label>'+
+ '<details><summary>Дополнительно · дата и связи</summary><label>Второй Аспект<select id="eB" '+(update?'disabled':'')+'>'+opts([['','Без второго Аспекта'],...aspectOptions],secondary)+'</select></label>'+
  '<label>Дата<input type="date" id="edate" required max="'+localDate()+'" value="'+(edit?.date||localDate())+'"></label>'+
  parentField+
- '<label>Заметка<textarea rows="2" id="note" maxlength="1000" placeholder="Что запомнилось?">'+esc(edit?.note)+'</textarea></label>'+
+ '<label>Заметка<textarea rows="2" id="note" maxlength="1000" placeholder="Что запомнилось?">'+esc(edit?.note)+'</textarea></label></details>'+
  '<p class="small">Запись останется в этом браузере на личной карте.</p><p class="danger" role="alert" id="err"></p><button type="submit" class="primary">Сохранить</button>'+
  (edit?'<button type="button" class="secondary danger" id="remove">Удалить эту запись</button>':'')+'</form>',{back})
  function adjust(){
@@ -301,6 +303,19 @@ function form(edit=null,update=null,back=null,aspect=null){
  }
 }
 reload()
+// A completion recorded on the Horizon can be celebrated once on the next map visit.
+if(!loadFailed)try{
+ const pending=sessionStorage.getItem('aeon.nova')
+ if(pending){
+  sessionStorage.removeItem('aeon.nova')
+  const e=personal.find(x=>x.id===pending&&x.kind==='project'&&!x.baseline&&x.progress===100)
+  if(e&&graph.nodes.get(key(e))?.progress===100){
+   space.focus(key(e));buttons()
+   space.flash={id:key(e),start:performance.now(),nova:true};space.wake()
+   toast('Проект завершён · '+e.title)
+  }
+ }
+}catch{}
 
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 if(loadFailed)toast('Личный журнал не удалось загрузить. Запись заблокирована.')

@@ -129,8 +129,10 @@ function dueText(t){
 function containers(){
  return [...new Map(db.events.filter(e=>['topic','project'].includes(e.kind)).map(e=>[key(e),e])).values()]
 }
-function linkField(parent){
- return select('Проект или направление','parent',[['','Без связи'],...containers().map(x=>[key(x),x.title+' · '+A[x.aspects[0]].name])],parent||'')
+function bindTaskParent(parent){
+ const form=$('form')
+ form.elements.date.onchange=()=>{$('entryDate').textContent=form.elements.date.value?dateLabel(form.elements.date.value):'Дата'}
+ bindParent(db.events,{kind:'activity',parent},()=>[form.elements.a.value])
 }
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
@@ -406,7 +408,7 @@ function taskForm(t=null,override={}){
  '<p class="hint" id="taskHelp"></p>'+
  '<details id="taskExtra" '+(q.due&&q.due!==q.date||mode==='staged'?'open':'')+'><summary>Дополнительно · срок, сложность и связи</summary>'+
  pair(select('Сложность','weight',weightNames,q.weight),field('Крайний срок','due',q.due||'','date'))+
- '<p class="hint" id="xpPreview"></p>'+linkField(q.parent)+(q.habit?hint('Изменение связи применяется и к будущим повторам.'):'')+'</details>'+
+ '<p class="hint" id="xpPreview"></p>'+parentField+(q.habit?hint('Изменение связи применяется и к будущим повторам.'):'')+'</details>'+
  (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||day.day.quest===q.id):'')+
  (t?.cycle?workoutControls(t):'')+
  (t?btn('resolve',t.cycle?'Другие решения':'Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link')),f=>{
@@ -436,6 +438,7 @@ function taskForm(t=null,override={}){
    if(d&&item.date===selected&&!closed(d)){if(f.main)d.quest=item.id;else if(d.quest===item.id)delete d.quest}
   },'План обновлён')
  })
+ bindTaskParent(q.parent)
  const controls=$('form').elements
  function showMode(){
   const m=controls.taskMode?.value||mode
@@ -601,17 +604,19 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  const writing=a==='art'&&!t&&templateHabit(db,'write')
  const allowLink=writing?.wordGoal&&(!writing.parent||event&&writing.parent===key(e))
  modal((event?'Изменить · ':t?'Результат · ':'')+A[a].name,
- mainType+choices+(t?.wordGoal?hint('Цель · '+fmt(t.wordGoal)+' слов. Укажите общий объём за день. Нажмите квадрат в плане ещё раз, чтобы дополнить результат.'):'')+
+ mainType+(t?.wordGoal?hint('Цель · '+fmt(t.wordGoal)+' слов. Укажите общий объём за день. Нажмите квадрат в плане ещё раз, чтобы дополнить результат.'):'')+
  (!t&&(a!=='money'||kind!=='activity')?select('Вид записи','kind',freeKinds,kind):'')+
  field('Название','title',e.title||t?.title||'','text','maxlength="90" placeholder="По виду занятия"')+
  '<div id="specific"></div>'+
- (!primary&&(a!=='money'||kind!=='activity')?'<details '+(container||kind==='topic'||event&&e.aspects?.length>1?'open':'')+'><summary>Связи и подробности</summary>'+
+ (!primary&&(a!=='money'||kind!=='activity')?parentField+
+ (a!=='rest'?select('Масштаб результата','weight',[[0,'Рутина'],[1,'Небольшой'],[2,'Обычный'],[3,'Значимый'],[4,'Крупный']],e.weight??t?.weight??({sport:3,home:1}[a]||2)):''):'')+
+ '<details id="entryOptions"><summary>Дополнительно · <span id="entryDate">'+E(dateLabel(current))+'</span></summary>'+choices+
+ '<div id="optionalMetrics"></div>'+
+ (!primary&&(a!=='money'||kind!=='activity')?
  select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||container?.aspects[1]||'')+
- parentField+
- (!['rest','home','media'].includes(a)?field('Навык','skill',e.skill||'','text','maxlength="70" placeholder="По виду занятия"'):'')+
- (a!=='rest'?select('Масштаб результата','weight',[[0,'Рутина'],[1,'Небольшой'],[2,'Обычный'],[3,'Значимый'],[4,'Крупный']],e.weight??t?.weight??({sport:3,home:1}[a]||2)):'')+'</details>':'')+
+ (!['rest','home','media'].includes(a)?field('Навык','skill',e.skill||'','text','maxlength="70" placeholder="По виду занятия"'):''):'')+
  pair(field('Дата','date',current,'date','max="'+today()+'" required '+(t?'readonly':'')),field('Время','time',e.time||(!event?nowTime():''),'time'))+
- label('Заметка',textarea('note',e.note,'Необязательно'))+
+ label('Заметка',textarea('note',e.note,'Необязательно'))+'</details>'+
  (event?btn('deleteEvent','Удалить запись',e.id,'link danger'):''),
  f=>{
   const k=f.kind||kind,ty=f.type||type,at=f.task||t?.id||''
@@ -675,6 +680,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(v.type==='strength'&&!f.title.trim()&&!at)v.title=v.exercise
   if(v.type==='run'&&!f.title.trim()&&!at)v.title='Бег · '+fmt(v.distance)+' км'
   if(v.category&&a==='money'&&!f.title.trim())v.title=types[a][ty]+' · '+v.category
+  const nova=k==='project'&&!v.baseline&&v.progress===100&&!db.events.some(x=>key(x)===key(v)&&x.progress===100)
   save(data=>{
    if(event){
     const before=key(event),after=key(v)
@@ -700,12 +706,14 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    checkTree(data.events)
    if(k==='project'&&f.linkWriting)linkWriting(data,v,today())
   })
+  if(nova)try{sessionStorage.setItem('aeon.nova',v.id)}catch{}
   const xp=model.paid.get(v.id)
   if(v.baseline)return toast('Начальное состояние сохранено · 0 XP')
   toast((event?'Итог обновлён':'Записано')+(!event&&xp?' · +'+xp+' XP':'')+(sportMarkText(v)?' · '+sportMarkText(v):''))
  },event?'Сохранить изменения':'Записать')
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
+ form.elements.date.onchange=()=>{$('entryDate').textContent=form.elements.date.value?dateLabel(form.elements.date.value):'Дата'}
  bindParent(db.events,event||(container?{parent:key(container),kind:'activity'}:t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
  function fields(){
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
@@ -714,9 +722,10 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(choices){
    const el=form.elements.task,previous=el.value
    const compatible=tasks.filter(x=>k!=='project'&&(!x.cycle||k==='activity'&&['run','strength'].includes(ty))&&(!x.wordGoal||k==='activity'&&ty==='write')&&(x.type!=='post'||k==='activity'&&ty==='post'))
-   const suggested=compatible.find(x=>x.cycle&&x.type===ty)
+   const suggested=!container&&compatible.find(x=>x.cycle&&x.type===ty)
    el.innerHTML=opts([['','Вне плана'],...compatible.map(x=>[x.id,x.title])],previous||suggested?.id||'')
    el.parentElement.hidden=el.disabled=!compatible.length
+   if(el.value)$('entryOptions').open=true
   }
   if(form.elements.title)form.elements.title.placeholder=k==='activity'?(a==='money'?'По операции и категории':'По виду занятия'):kinds[k]
   const minutes=num('Минуты','minutes',e.minutes,1440,0)
@@ -759,6 +768,18 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    }
   }
   $('specific').innerHTML=html
+  $('optionalMetrics').replaceChildren()
+  if(form.elements.weight){
+   const scale=form.elements.weight.parentElement
+   scale.hidden=k==='topic'
+   if(k==='activity'&&t||k==='project'&&form.elements.baseline?.checked)$('entryOptions').append(scale)
+   else $('entryOptions').before(scale)
+  }
+  if(k==='activity'&&form.elements.minutes&&!form.elements.minutes.required&&['art','home','work','sport'].includes(a)){
+   const field=form.elements.minutes.closest('label')
+   const group=field.closest('.pair')||field
+   if(!group.querySelector('[required]'))$('optionalMetrics').append(group)
+  }
   if(k==='project'){
    const toggle=()=>{form.elements.progress.parentElement.hidden=form.elements.progress.disabled=form.elements.ongoing.checked}
    form.elements.ongoing.onchange=toggle;toggle()
@@ -821,7 +842,7 @@ actions.habits=()=>{
 actions.habit=k=>{
  const h=db.habits.find(r=>r.id===k)
  if(h?.template)return actions.weekPlan()
- modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+linkField(h?.parent)+
+ modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+parentField+
  sub('Дни недели')+'<div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>check('wk'+i,day,h?h.week.includes(i):i<5)).join('')+'</div>'+
  select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Значимая']],h?.weight??2)+(h?btn('stopHabit','Остановить повторение',k,'link danger'):''),f=>{
   const week=Array.from({length:7},(_,i)=>i).filter(i=>f['wk'+i])
@@ -833,6 +854,7 @@ actions.habit=k=>{
    const d=getDay(v,today());if(d?.status==='open')openDay(v,d)
   },'Расписание сохранено')
  })
+ bindTaskParent(h?.parent)
 }
 actions.stopHabit=k=>save(v=>v.habits.find(h=>h.id===k).end=today(),'Повторение остановлено')
 actions.intervals=()=>modal('Интервалы',hint('Один контекст на несколько дней. Пропущенные дни не требуют отдельного закрытия.')+db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)).join('')+btn('interval','Новый интервал','','primary fill'))
@@ -896,14 +918,14 @@ P.addEventListener('change',e=>{
  e.target.closest('.volumePanel').outerHTML=volumePanel(area)
  P.querySelector('[name="volumeScope"]').focus({preventScroll:true})
 })
-function family(root){
+function family(root,projects=false){
  const ids=new Set([key(root)]),nodes=containers()
- for(const k of ids)for(const e of nodes)if(e.parent===k&&e.kind==='topic')ids.add(key(e))
+ for(const k of ids)for(const e of nodes)if(e.parent===k&&(projects||e.kind==='topic'))ids.add(key(e))
  return ids
 }
 function branchRow(x){
  const kids=containers().filter(e=>e.parent===key(x))
- const count=db.events.filter(e=>e.kind==='activity'&&e.parent===key(x)).length
+ const count=db.events.filter(e=>['activity','record','achievement'].includes(e.kind)&&e.parent===key(x)).length
  const desc=x.kind==='project'?(x.ongoing?'В развитии':x.progress+'%'):x.language?'Языковой профиль':kids.length?'Вложено · '+kids.length:'Направление'
  return cardLink('branch',glyph(x.aspects[0]),E(x.title),desc+(count?' · Записей '+count:''),x.id)
 }
@@ -961,8 +983,8 @@ actions.childLog=k=>{
 }
 actions.branch=k=>{
  const x=db.events.find(e=>e.id===k),all=containers(),parent=all.find(p=>key(p)===x.parent)
- const kids=all.filter(y=>y.parent===key(x)),ids=family(x)
- const entries=db.events.filter(e=>e.kind==='activity'&&ids.has(e.parent)).sort((a,b)=>b.date.localeCompare(a.date))
+ const kids=all.filter(y=>y.parent===key(x)),ids=family(x,true)
+ const entries=db.events.filter(e=>['activity','record','achievement'].includes(e.kind)&&ids.has(e.parent)).sort((a,b)=>b.date.localeCompare(a.date))
  const linked=[...db.habits.filter(h=>!h.end),...db.tasks.filter(t=>!t.habit&&!t.state&&!model.complete.has(t.id))].filter(t=>ids.has(t.parent))
  modal(x.title,(parent?btn('branch','‹ '+E(parent.title),parent.id,'link'):'')+
  sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+

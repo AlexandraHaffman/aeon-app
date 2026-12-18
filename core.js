@@ -46,7 +46,10 @@ export function checkBaselines(events){
  for(const e of events)if(e.kind==='project'&&!e.baseline&&starts.get(key(e))>e.date)
   throw Error('Начальное состояние должно предшествовать результатам проекта. Проверьте дату.')
 }
-export function derive(events,year='',until=''){
+export function derive(events,year='',until='',now=new Date()){
+ const today=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+ const end=until||year&&year+'-12'
+ const clock=end&&end<today.slice(0,7)?Date.UTC(+end.slice(0,4),+end.slice(5,7),0):Date.parse(today)
  const nodes=new Map(), links=new Map(), groups=new Map(), pairs=[]
  const put=(id,kind,aspects,title,e)=>{
   if(!nodes.has(id))nodes.set(id,{id,kind,aspects,title,history:[],near:new Set()})
@@ -67,9 +70,9 @@ export function derive(events,year='',until=''){
   const id=key(e)
   if(e.kind!=='activity'){
    put(id,e.kind,e.aspects,e.title,e)
-   if(e.parent)pairs.push([e.parent,id,'topic'])
+
   }
-  if(e.baseline)continue
+  if(e.baseline||e.kind==='topic'&&e.structure)continue
   for(const a of e.aspects){
    const mid=monthKey(a,e.date)
    put(mid,'month',[a],monthName(e.date),e)
@@ -77,12 +80,49 @@ export function derive(events,year='',until=''){
    if(e.parent&&e.kind==='activity')pairs.push([mid,e.parent,'month'])
   }
  }
+ // Resolve the current hierarchy once, separately from month and time links.
+ for(const n of nodes.values()){
+  n.parent=n.kind==='month'?null:n.history.at(-1).parent
+  n.mass=n.kind==='project'?1.5+5*n.history.reduce((peak,e)=>Math.max(peak,e.progress),0)/100:n.kind==='topic'?.35:0
+  n.results=0;n.branches=0;n.glory=n.kind==='project'&&n.progress===100?1:0;n.last=''
+  if(n.parent)pairs.push([n.parent,n.id,'topic'])
+ }
+ function roll(id,fn){
+  const seen=new Set()
+  for(let n=nodes.get(id);n&&!seen.has(n.id);n=nodes.get(n.parent)){
+   seen.add(n.id);fn(n)
+  }
+ }
+ // Propagate only each object's own contribution. An indirect link never pays twice.
+ for(const n of nodes.values())n.own=n.mass
+ for(const n of nodes.values())if(n.parent){
+  roll(n.parent,p=>{if(p!==n){p.mass+=n.own;p.branches++}})
+ }
+ for(const e of sorted){
+  if(e.baseline||e.kind==='topic')continue
+  const mark=e.kind==='achievement'||e.kind==='record'||e.kind==='project'&&e.progress===100
+  const value=[.35,.7,1,1.6,2.4][e.weight??2]||1
+  roll(e.kind==='activity'?e.parent:key(e),n=>{
+   n.results++;n.mass+=value*(mark?2:1)
+   if(e.date>n.last)n.last=e.date
+   if(mark)n.glory=Math.max(n.glory,value)
+  })
+ }
+ for(const n of nodes.values()){
+  const days=n.last?Math.max(0,(clock-Date.parse(n.last))/86400000):Infinity
+  n.light=.63+.37*Math.exp(-days/21)
+  n.scale=n.kind==='month'?.42:.58+1.85*(1-Math.pow(1+n.mass/8,-.52))
+ }
+ for(const n of nodes.values()){
+  if(n.kind==='topic'||n.kind==='project')n.scale+=Math.min(.27,n.branches*.055)
+ }
  for(const n of nodes.values()){
   for(const a of n.aspects){
    if(!groups.has(a))groups.set(a,[])
    groups.get(a).push(n)
   }
  }
+ for(const group of groups.values())group.sort((a,b)=>a.kind==='month'||b.kind==='month'?Number(a.kind==='month')-Number(b.kind==='month'):b.scale-a.scale||b.mass-a.mass||a.id.localeCompare(b.id))
  for(const p of pairs)link(...p)
  for(const group of groups.values()){
   let prev

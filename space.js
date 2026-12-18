@@ -344,7 +344,7 @@ export class Space{
    p.lit=near?.has(n.id)||p.hot
    p.focus=n.aspects.includes(this.group)
    p.alpha=active&&!p.lit?.11:this.group&&!p.focus&&!p.hot?.17:1
-   p.size=p.hub?1.6:p.solo?1.26:n.kind==='month'?.37:n.kind==='topic'?.62:n.kind==='record'?1.04:n.kind==='project'?.52+.57*n.progress/100:.86
+   p.size=n.scale
    byId.set(n.id,p);if(visible(p,125))items.push(p)
   }
   ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
@@ -389,19 +389,20 @@ export class Space{
    const {x,y,n,hot,alpha,k}=p
    if(alpha>.25||opts.lines)this.hit.push(p)
    const double=n.aspects.length===2
-   const mag=rand(n.id)()
-   let size=basic*p.size*k*(.74+mag*.43)*(hot?1.4:1)
-   if(p.hub)size=basic*1.85*k*(hot?1.2:1)*(n.kind==='project'?.45+.55*n.progress/100:1)
-   if(n.aspects[0]==='home')size*=.85
-   const radius=(p.hub?43:n.kind==='record'||n.kind==='project'&&n.progress===100?30:21)*size
+   const size=basic*p.size*k*(hot?1.26:1)
+   const radius=(22+(p.hub?6:0)+n.glory*2)*size
    const effect=this.flash?.id===n.id&&opts.motion?(t-this.flash.start)/1450:2
    for(const [j,a] of n.aspects.entries()){
     const X=x+(double?(j-.5)*10*basic:0),Y=y+(double?(.5-j)*4*basic:0)
     const r=radius*(effect<1?1+(this.flash.nova?3.3:.73)*Math.sin(pi*Math.pow(effect,.37)):1)
-    ctx.globalAlpha=alpha*(n.kind==='month'&&!hot&&!p.solo?.7+.29*detail:1)
-    ctx.drawImage(this.textures[a][Number(p.hub||hot||double||n.kind==='record'||(n.kind==='project'&&n.progress===100))],X-r,Y-r,2*r,2*r)
+    ctx.globalAlpha=alpha*(hot||effect<1?1:n.kind==='month'?.72+.26*detail:n.light)
+    ctx.drawImage(this.textures[a][Number(p.hub||hot||double||n.glory>0||n.kind==='record'||(n.kind==='project'&&n.progress===100))],X-r,Y-r,2*r,2*r)
     ctx.fillStyle=A[a].color;dot(ctx,X,Y,Math.max(.89,2.35*size))
     ctx.fillStyle='#ffffff';dot(ctx,X,Y,Math.max(.58,1.55*size))
+    if(n.glory&&n.kind!=='month'){
+     ctx.globalAlpha=alpha*(.22+.1*n.glory);ctx.strokeStyle=A[a].color;ctx.lineWidth=.85
+     ctx.beginPath();ctx.ellipse(X,Y,Math.min(46,r*.32),Math.min(17,r*.115),-.49,0,tau);ctx.stroke()
+    }
     if(p.hub||hot){
      ctx.globalAlpha=.22*alpha;ctx.strokeStyle=A[a].color;ctx.lineWidth=.85;ctx.beginPath();ctx.arc(X,Y,r*.205,0,tau);ctx.stroke()
     }
