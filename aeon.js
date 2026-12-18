@@ -43,6 +43,61 @@ const pick=e=>e.target.closest('[data-do]')
 const url=new URL(location.href)
 let db,model,day,selected=today(),page='home',area='sport',month=selected.slice(0,7)+'-01',toastTimer,period='week',onSubmit,submitting=false,closing,restoreData
 let errLoad=false
+// A presentation flag, separate from the journal. Only the ledger awards currency.
+const seenLevelKey='aeon.level.seen.1'
+let shownLevel=1,levelTimer
+function levelSeen(){
+ try{return Math.max(shownLevel,Number(localStorage.getItem(seenLevelKey))||1)}catch{return shownLevel}
+}
+function levelReward(n){
+ return model.ledger.find(x=>x.label==='Уровень '+n)
+}
+function levelReplay(n){
+ return btn('showLevel','✧　Повторить повышение · '+n,String(n),'levelReplay')
+}
+function queueLevel(){
+ clearTimeout(levelTimer)
+ levelTimer=setTimeout(()=>{
+  if(!model||errLoad||document.hidden||model.level<=levelSeen()||document.querySelector('dialog[open]'))return
+  actions.showLevel(model.level)
+ },350)
+}
+document.addEventListener('close',queueLevel,true)
+document.addEventListener('visibilitychange',queueLevel)
+window.addEventListener('pageshow',queueLevel)
+actions.showLevel=value=>{
+ const n=Number(value),reward=levelReward(n)
+ if(!reward||n<2||n>model.level||document.querySelector('.levelFilm'))return
+ const d=document.createElement('dialog')
+ d.className='levelFilm'+(n%10===0?' landmark':'')
+ d.setAttribute('aria-label','Новый уровень '+n+' · '+title(n))
+ const ticks=Array.from({length:72},(_,i)=>'<path d="M180 31v'+(i%6?3:9)+'" transform="rotate('+i*5+' 180 155)"/>').join('')
+ const stars=Array.from({length:44},(_,i)=>{
+  const a=i*2.39996,r=56+(i*47)%110
+  const x=Math.cos(a)*r,y=Math.sin(a)*r*.82
+  return '<circle cx="180" cy="155" r="'+(i%5===0?1.65:.85)+'" style="--dx:'+x.toFixed(1)+'px;--dy:'+y.toFixed(1)+'px;--lag:'+(i%7)*50+'ms"/>'
+ }).join('')
+ const dial='<svg class="levelDial" viewBox="0 0 360 310" aria-hidden="true" fill="none" stroke="currentColor">'+
+  '<g class="dust" fill="currentColor" stroke="none">'+stars+'</g>'+
+  '<g class="dialOuter" opacity=".72"><circle cx="180" cy="155" r="127" opacity=".3"/>'+ticks+'</g>'+
+  '<g class="dialTrack"><ellipse cx="180" cy="155" rx="173" ry="48" transform="rotate(-21 180 155)" opacity=".68"/><circle cx="18.5" cy="217" r="3" fill="white"/><circle cx="341.5" cy="93" r="2" fill="white"/></g>'+
+  '<g class="dialInner"><circle cx="180" cy="155" r="103" stroke-dasharray="146 16"/><circle cx="180" cy="155" r="97" opacity=".32"/><path d="M180 34l5 18-5 18-5-18zM180 240l5 18-5 18-5-18z" fill="currentColor"/></g>'+
+  '<circle cx="180" cy="155" r="80" fill="#12112b" fill-opacity=".92" stroke-opacity=".5"/>'+
+  '<path d="M83 155h35m124 0h35M180 75v14m0 132v14" opacity=".7"/>'+
+  '<path class="levelBurst" fill="white" stroke="none" d="M180 18l5 130 160 7-160 7-5 130-5-130-160-7 160-7z"/></svg>'
+ d.innerHTML='<div class="levelStage"><div class="levelKicker">'+(n%10===0?'Новая ступень':'Новый уровень')+'</div>'+
+  '<div class="levelOrbit">'+dial+'<b class="levelOld" aria-hidden="true">'+(n-1)+'</b><b class="levelNew" style="--digits:'+String(n).length+'">'+n+'</b></div>'+
+  '<div class="levelCaption"><strong>'+E(title(n))+'</strong><span>Уровень '+(n-1)+' → '+n+'　·　'+dateLabel(reward.date)+'</span></div>'+
+  '<div class="levelGifts"><span>'+I('q')+'+'+fmt(reward.q)+' квантов</span><span>'+I('orb')+'+'+fmt(reward.s)+' '+plural(reward.s,'сфера','сферы','сфер')+'</span></div>'+
+  '<button type="button" class="primary fill" autofocus>Продолжить</button></div>'
+ document.body.append(d)
+ d.onclose=()=>d.remove()
+ d.querySelector('button').onclick=()=>d.close()
+ d.showModal()
+ shownLevel=Math.max(levelSeen(),n)
+ try{localStorage.setItem(seenLevelKey,String(shownLevel))}catch{}
+}
+
 function toast(message){
  $('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>$('toast').hidden=true,3500)
@@ -89,6 +144,7 @@ function draw(){
  P.innerHTML=({home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
  updateStatus()
+ queueLevel()
 }
 function status(day){
  return ({open:'Открыт',closed:'Завершён',recovered:'Восстановлен'})[day?.status]||'Не начат'
@@ -553,6 +609,7 @@ actions.dayInfo=(date,play=false)=>{
  const q=taskBy(d?.quest)
  modal(dateLabel(date),(r.tasks.some(t=>t.recovery)?hint('Атлетика · день отдыха'):'')+sub(status(d)+' · '+E(contexts[d?.context]||'Без контекста'))+
  (closed(d)?rankScene(r.score,play):'')+
+ model.ledger.filter(x=>x.date===date&&/^Уровень [0-9]+$/.test(x.label)).map(x=>levelReplay(Number(x.label.split(' ')[1]))).join('')+
  metrics(stat('Опыт','+'+fmt(r.xp)+' XP')+stat('Энергия',r.hp==null?'—':r.hp+' HP')+stat('План',r.completed+' / '+r.planned))+
  (closed(d)?progressView(r):'')+
  (q?hint('Главный квест · '+E(q.title)):'')+
@@ -1037,7 +1094,7 @@ function aspectPage(){
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
 function profilePage(){
  const needed=Math.max(0,step(model.level)+model.earned-model.xp)
- return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+head('Условия следующего уровня')+
+ return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
  hint('Опыт · '+fmt(model.xp)+' XP. Осталось '+fmt(needed)+' XP.')+
  hint('Мастерство · рост в '+model.growth.size+' из минимум 2 навыков.')+hint(model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+hint(model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
  '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. Повторы одного навыка за день дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
