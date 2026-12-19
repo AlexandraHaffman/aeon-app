@@ -1,6 +1,6 @@
 import {aspects, key, derive} from './core.js'
 import {id, shortcuts} from './archive.js'
-import {getDay, interval, paused, available, projected, shift, dow, dueHabits, addScheduled, cycleHabit, nextWorkout, bounds, tally, inside, closed} from './engine.js'
+import {syncCycle,getDay, interval, paused, available, projected, shift, dow, dueHabits, addScheduled, cycleHabit, nextWorkout, bounds, tally, inside, closed} from './engine.js'
 import {contexts, rules} from './rules.js'
 
 export const templates=[
@@ -217,6 +217,7 @@ export function applyWeek(db,f,date){
    if(matches.length===1&&!db.tasks.some(t=>t.date===date&&t.habit===h.id))matches[0].habit=h.id
   }
   addScheduled(db,date,due)
+  syncCycle(db,date)
  }
 }
 
@@ -241,4 +242,16 @@ export function diagnostic(db,model,date,build){
   entries:Object.fromEntries(aspects.map(a=>[a.id,db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).length])),
   projects:model.projects.size,stars:derive(projected(db.events)).nodes.size,level:model.level,xp:model.xp,
   achievements:model.achievements.length,reports:db.reports.length}
+}
+
+// Quick start edits only running and strength training. Other templates stay intact.
+export function startRotation(db,date,first){
+ if(!['run','strength'].includes(first))throw Error('Выберите первую тренировку.')
+ const start=closed(getDay(db,date))?shift(date,1):date
+ const h=cycleHabit(db)
+ if(!h){
+  for(const item of db.habits)if(!item.end&&item.a==='sport'&&(['run','strength'].includes(item.template)||(!item.template&&['бег','силовая тренировка'].includes(norm(item.title)))))item.end=start
+  db.habits.push({id:id(),date:start,title:'Плавающий цикл',template:'cycle',week:[0,1,2,3,4,5,6],a:'sport',type:first,tier:0,weight:2})
+ }else if(h.date>start){h.date=start;h.type=first}
+ syncCycle(db,start)
 }

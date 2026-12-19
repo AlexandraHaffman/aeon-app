@@ -1,4 +1,4 @@
-import {moveStart,manuscriptId,templates,templateHabit,spanishOffer,planSpanish,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
+import {startRotation,moveStart,manuscriptId,templates,templateHabit,spanishOffer,planSpanish,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
@@ -6,7 +6,7 @@ import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
-import {currentRules,planStatus,mass,taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
+import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
 const cap=v=>v[0].toUpperCase()+v.slice(1)
@@ -117,6 +117,11 @@ function modal(name,html,submit=null,confirm='Сохранить'){
  $('dismiss').focus({preventScroll:true})
 }
 function refresh(){
+ const date=today()
+ if(cycleHabit(db)&&getDay(db,date)?.status==='open'){
+  const draft=structuredClone(db)
+  if(syncCycle(draft,date))db=write(db,v=>{v.tasks=draft.tasks;v.events=draft.events})
+ }
  model=build(db,today())
  const list=reportsDue(db,model.rows,today())
  if(list.length){db=write(db,v=>v.reports.push(...list));model=build(db,today())}
@@ -205,9 +210,10 @@ function horizon(){
  const suggestions=d||selected<today()?[]:dueHabits(db,selected).filter(h=>!tasks.some(t=>t.habit===h.id)&&!h.covered)
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+progressView(day)+
  (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
+ (selected===today()&&!over&&available(db,selected,'sport')?rotationButton():'')+
  (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
  tasks.slice().sort(taskOrder).map(taskLine).join('')+
- suggestions.map(h=>cardLink('start',glyph(h.a),E(h.title),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
+ suggestions.map(h=>cardLink('start',glyph(h.a),h.recovery?'День отдыха':E(h.title),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
@@ -227,6 +233,32 @@ function upcoming(){
 }
 actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+ ' · '+A[t.a].name,t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
 actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
+function rotationButton(){
+ const h=cycleHabit(db),date=today()
+ if(!h||h.date>date)return btn('rotation',I('repeat')+(h?'Начать цикл сегодня':'Включить чередование тренировок'),'','link')
+ return btn('rotation',I('repeat')+'Тренировки · ближайшие 7 дней','','link')
+}
+actions.rotation=()=>{
+ const date=today(),h=cycleHabit(db),start=closed(getDay(db,date))?shift(date,1):date
+ if(h&&h.date<=start){
+  const rows=workoutForecast(db,date)
+  return modal('Тренировки',sub('Плавающий цикл')+
+   rows.map(r=>'<div class="line compactLine"><small>'+E(cap(weekday(r.date)))+' · '+todayLabel(r.date)+'</small><b>'+(r.done?'✓ ':'')+(r.type?r.type==='run'?'Бег':'Силовая':r.paused?'Пауза':'Отдых')+'</b></div>').join('')+
+   hint('Прогноз предполагает выполнение тренировок. Если занятие пропущено, очередь сохраняется. После шести дней тренировок подряд в план попадёт отдых. Зарядка идёт отдельно.')+
+   btn('weekPlan','План недели','','secondary fill'))
+ }
+ const fact=db.events.filter(e=>isWorkout(e)&&e.date===start).at(-1)
+ const prior=db.events.filter(e=>isWorkout(e)&&e.date<start).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||'')).at(-1)
+ const existing=db.tasks.find(t=>t.date===start&&t.a==='sport'&&!t.state&&(['run','strength'].includes(t.type)||/^(бег|пробежка|силовая( тренировка)?)$/i.test(t.title)))
+ const first=fact?.type||existing?.type||(existing?/силов/i.test(existing.title)?'strength':'run':prior?otherWorkout(prior.type):'run')
+ modal('Чередование тренировок',sub('Старт · '+dateLabel(start))+
+  (fact?hint('Уже записано · '+workoutName(first)+'. Повторно вводить результат не нужно.'):existing?hint('В плане уже есть «'+E(existing.title)+'». Задача сохранится.'):select('Первое занятие','first',[['run','Бег'],['strength','Силовая тренировка']],first))+
+  hint('Бег и силовая чередуются после выполнения. После шести тренировочных дней подряд — отдых. Выходной можно взять раньше, очередь сохранится.')+
+  hint('Цикл заменит расписание бега и силовой по дням недели. Зарядка и остальные задачи сохранятся.')+
+  (!available(db,start,'sport')?hint('Атлетика на паузе. Цикл продолжится в первый доступный день.'):!getDay(db,start)?hint('Задача появится при открытии дня.'):''),
+  f=>save(v=>startRotation(v,date,f.first||first),'Чередование включено'),'Включить цикл')
+}
+
 const restLabel='Сегодня день отдыха'
 function workoutControls(t){
  if(!t?.cycle||day.day?.status!=='open'||t.date!==selected)return ''
@@ -747,7 +779,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    }else data.events.push(v)
    if(a==='sport'&&['strength','run'].includes(v.type)&&getDay(data,v.date)?.status==='open'){
     const planned=data.tasks.find(x=>x.date===v.date&&x.cycle&&(!x.state||x.recovery))
-    if(planned?.recovery){
+    if(planned?.recovery&&!v.task){
      changeWorkout(data,planned.id,'undo')
      if(!v.task)v.task=planned.id
     }
@@ -779,7 +811,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   if(choices){
    const el=form.elements.task,previous=el.value
    const compatible=tasks.filter(x=>k!=='project'&&(!x.cycle||k==='activity'&&['run','strength'].includes(ty))&&(!x.wordGoal||k==='activity'&&ty==='write')&&(x.type!=='post'||k==='activity'&&ty==='post'))
-   const suggested=!container&&compatible.find(x=>x.cycle&&x.type===ty)
+   const suggested=compatible.find(x=>x.cycle&&x.type===ty)
    el.innerHTML=opts([['','Вне плана'],...compatible.map(x=>[x.id,x.title])],previous||suggested?.id||'')
    el.parentElement.hidden=el.disabled=!compatible.length
    if(el.value)$('entryOptions').open=true
@@ -1067,7 +1099,7 @@ function aspectPage(){
   more=head('Финансы за месяц')+moneyGrid(m)+sub('Резерв · '+rub(m.reserve)+' из '+rub(db.settings.reserve))+bar(m.reserve,db.settings.reserve)+sub('Буфер · '+rub(m.buffer)+' из '+rub(db.settings.buffer))+bar(m.buffer,db.settings.buffer)+hint('Свободный остаток по журналу · '+rub(cash))+
   [...new Set(monthEvents.filter(e=>e.type==='expense').map(e=>e.category))].map(cat=>'<div class="line compactLine">'+E(cat)+'<b>'+rub(sum(monthEvents.filter(e=>e.category===cat&&e.type==='expense'),e=>e.amount))+'</b></div>').join('')
  }
- if(area==='sport')more=head('Тренировки')+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
+ if(area==='sport')more=head('Тренировки')+rotationButton()+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
   const profile=containers().find(x=>x.language&&x.aspects.includes(area)&&/испан/i.test(x.title))
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
@@ -1226,11 +1258,11 @@ actions.weekPlan=()=>{
   hint('Зарядка, испанский 7 дней в неделю, пост в Threads, 300 слов и чередование тренировок. Кнопка заполнит форму. Сохраните её внизу.')+
   '<small id="baseStatus" role="status"></small></section>'+
   inp('weeklyOptions','1','hidden')+sub('Атлетика')+
-  select('Режим тренировок','trainingMode',[['fixed','По дням недели'],['cycle','Плавающий цикл']],cycle?'cycle':'fixed')+
+  select('Режим тренировок','trainingMode',[['fixed','По дням недели'],['cycle','Плавающий цикл']],cycle||first&&!db.habits.some(h=>h.a==='sport'&&!h.end)?'cycle':'fixed')+
   '<fieldset id="floatingPlan" class="rhythm">'+
   (canStart?select('Первая тренировка','cycleFirst',[['strength','Силовая тренировка'],['run','Бег']],cycle?.type||'strength'):
    hint('Далее · '+workoutName(nextWorkout(db,cycle,begun?shift(date,1):date))))+
-  level('cycle',cycle?.tier??0)+hint('Бег и силовая чередуются после выполнения. В плане дня можно поменять тренировку или выбрать отдых. После шести дней подряд появится напоминание об отдыхе.')+'</fieldset>'+
+  level('cycle',cycle?.tier??0)+hint('Бег и силовая чередуются после выполнения. В плане дня можно поменять тренировку или выбрать отдых. После шести тренировочных дней подряд автоматически запланируется отдых.')+'</fieldset>'+
   '<fieldset id="fixedPlan">'+templates.filter(t=>t[1]==='sport').map(block).join('')+'</fieldset>'+
   '<section class="rhythm" style="--tone:'+A.sport.color+'">'+check('weeklyMorning','Утренняя зарядка',db.settings.morning!==false)+
   '<fieldset id="chargeLevel">'+level('morning',db.settings.morningTier??0)+hint('Отдельно от тренировок, в том числе в дни отдыха.')+'</fieldset></section>'+

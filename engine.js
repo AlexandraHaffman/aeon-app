@@ -86,8 +86,9 @@ export function dueHabits(db,date,morning=db.settings.morning!==false){
  const result=due.filter(h=>!plannedType(h))
  const existing=db.tasks.find(t=>t.date===date&&plannedType(t)&&t.state!=='cancelled')
  if(!existing&&db.events.some(e=>e.date===date&&isWorkout(e)))return result
+ if(!existing&&db.tasks.some(t=>t.date===date&&plannedType(t)&&t.state))return result
  const type=existing?plannedType(existing):nextWorkout(db,cycle,date)
- result.push({...cycle,type,title:workoutName(type),covered:!!existing})
+ result.push({...cycle,type,title:workoutName(type),covered:!!existing,recovery:!existing&&trainingDays(db,shift(date,-1))>=6})
  return result
 }
 export function changeWorkout(db,k,action){
@@ -114,6 +115,7 @@ export function openDay(db,day,morning){
  if(old)Object.assign(old,day)
  else db.days.push({...day,status:'open'})
  addScheduled(db,day.date,dueHabits(db,day.date,morning))
+ syncCycle(db,day.date)
 }
 export function addScheduled(db,date,habits){
  for(const h of habits){
@@ -128,7 +130,7 @@ export function addScheduled(db,date,habits){
    }
   }
   if(!db.tasks.some(t=>t.date===date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal}:{}),...(h.parent?{parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
+   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.recovery?{state:'excused',recovery:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal}:{}),...(h.parent?{parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
@@ -435,4 +437,52 @@ export function build(db,now=today()){
  }
  const blocked=ranksBlocked()
  return {rows,byDate,ledger,paid,skills,gap,level,earned,xp,q,s,projects,complete,achievements,growth,blocked,critical:q<=-R.debt.q||s<=-R.debt.s}
+}
+// The forecast is a projection. Only an opened day gets a real task.
+export function workoutForecast(db,start,count=7){
+ const h=cycleHabit(db)
+ if(!h)return []
+ let type=nextWorkout(db,h,start),streak=trainingDays(db,shift(start,-1))
+ const rows=[]
+ for(let i=0;i<count;i++){
+  const date=shift(start,i),fact=db.events.filter(e=>isWorkout(e)&&e.date===date).sort(chron).at(-1)
+  const task=db.tasks.find(t=>t.date===date&&plannedType(t)&&!t.state)
+  const skip=db.tasks.some(t=>t.date===date&&t.cycle&&t.state)
+  const paused=date<h.date||!available(db,date,'sport')
+  const rest=skip||(!task&&streak>=6)
+  const planned=fact?.type||(paused||rest||closed(getDay(db,date))?null:(task&&plannedType(task))||type)
+  rows.push({date,type:planned,done:!!fact,paused})
+  if(planned){type=otherWorkout(planned);streak++}
+  else streak=0
+ }
+ return rows
+}
+
+
+// Reconcile one open date only. Keep the existing workout, its XP and its ID.
+export function syncCycle(db,date){
+ const h=cycleHabit(db)
+ if(!h||h.date>date||getDay(db,date)?.status!=='open'||!available(db,date,'sport'))return false
+ const tasks=db.tasks.filter(t=>t.date===date)
+ const existing=tasks.find(t=>t.cycle)||tasks.find(t=>plannedType(t)&&!t.state)
+ if(existing?.state||(!existing&&tasks.some(t=>plannedType(t)&&t.state)))return false
+ if(existing&&db.events.some(e=>e.task===existing.id))return false
+ const facts=db.events.filter(e=>isWorkout(e)&&e.date===date).sort(chron)
+ const fact=facts.find(e=>!e.task)
+ if(facts.length&&!fact)return false
+ let t=existing,changed=false
+ if(!t){
+  const type=fact?.type||nextWorkout(db,h,date)
+  t={id:id(),date,a:'sport',title:workoutName(type),habit:h.id,cycle:true,type,tier:h.tier,weight:h.weight,progress:0}
+  if(!fact&&trainingDays(db,shift(date,-1))>=6){t.recovery=true;t.state='excused'}
+  db.tasks.push(t);changed=true
+ }else if(!t.cycle){
+  t.type=plannedType(t);t.cycle=true;t.habit=t.habit||h.id;changed=true
+ }
+ if(fact){
+  fact.task=t.id
+  if(t.type!==fact.type){t.type=fact.type;t.title=workoutName(t.type)}
+  changed=true
+ }
+ return changed
 }
