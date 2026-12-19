@@ -180,7 +180,7 @@ function progressView(r){
  '<div class="track"><i style="width:'+percent+'%"></i></div><div class="marks">'+tiers.map((t,i)=>'<span class="'+(p.level>i?'lit':'')+'">'+t+' '+[50,70,90][i]+'%</span>').join('')+'</div>'+
  (p.ok?'':hint(p.missed?'Для уровня нужен главный квест'+(closed(r.day)?' · −10 баллов':''):'Для уровня выберите главный квест'))+
  '<details><summary>Как считается план</summary>'+hint('Вес по сложности · 1, 2, 3, 5 или 8. Учитывается доля выполнения каждой задачи, максимум 100%. Дополнительный объём влияет на XP и рейтинг. Без выполненного главного квеста уровень не открывается.')+
- p.active.map(t=>'<div class="planPart"><span>'+E(t.title)+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
+ p.active.map(t=>'<div class="planPart"><span>'+E(planLabel(t))+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
  hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны Пик и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</details></div>'
 }
 function dueText(t){
@@ -198,7 +198,7 @@ function bindTaskParent(parent){
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
  const date=cap(weekday(selected))+', '+todayLabel(selected)
- const main=over?'Итоги дня':open?(quest?E(quest.title):'План на день'):selected<today()?'Пропущенный день':'Новый день'
+ const main=over?'Итоги дня':open?(quest?E(planLabel(quest)):'План на день'):selected<today()?'Пропущенный день':'Новый день'
  const msg=over?(day.score==null?'Данных для оценки пока мало':rank(day.score)+' · '+day.score+' из 100')+'<span class="dayXP">+'+fmt(day.xp)+' XP</span>':open?(quest?(model.complete.has(quest.id)?'Главный квест выполнен':A[quest.a].name+' · Главный квест'):'Выберите одну главную задачу.'):selected<today()?'Сохраните то, что помните.':'Отметьте сон и выберите главный квест.'
  const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
  const hero='<section class="hero">'+cosmos(day.hp)+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1>'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
@@ -209,11 +209,10 @@ function horizon(){
  const later=upcoming()
  const suggestions=d||selected<today()?[]:dueHabits(db,selected).filter(h=>!tasks.some(t=>t.habit===h.id)&&!h.covered)
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+progressView(day)+
- (selected===today()&&!over?btn('weekPlan',I('repeat')+(db.settings.weekConfigured?'План недели':'Настроить план недели'),'','link'):'')+
- (selected===today()&&!over&&available(db,selected,'sport')?rotationButton():'')+
+ (selected===today()&&!over?planTools():'')+
  (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
  tasks.slice().sort(taskOrder).map(taskLine).join('')+
- suggestions.map(h=>cardLink('start',glyph(h.a),h.recovery?'День отдыха':E(h.title),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
+ suggestions.map(h=>cardLink('start',glyph(h.a),h.recovery?'День отдыха':E(planLabel(h)),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
@@ -231,8 +230,19 @@ const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||(a.
 function upcoming(){
  return db.tasks.filter(t=>t.date>selected&&!t.state&&!model.complete.has(t.id)).sort((a,b)=>a.date.localeCompare(b.date)||taskOrder(a,b))
 }
-actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(t.title),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+ ' · '+A[t.a].name,t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
+actions.agenda=()=>modal('В планах',upcoming().map(t=>cardLink('taskEdit',glyph(t.a),E(planLabel(t)),dateLabel(t.date)+(t.atTime?' · '+t.atTime:'')+ ' · '+A[t.a].name,t.id)).join('')+btn('futureTask',I('plus')+'Добавить задачу','','primary fill'))
 actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
+function planTools(){
+ const active=cycleHabit(db)?.date<=today()
+ return '<div class="planTools" role="group" aria-label="Расписание">'+
+  act('weekPlan',I('calendar')+'План недели','planShortcut','','План недели')+
+  (available(db,selected,'sport')?act('rotation',I('pulse')+'Тренировки','planShortcut','',active?'Тренировки на 7 дней':'Тренировки · включить чередование'):'')+'</div>'
+}
+// Compact the old worldbuilding prompt only in the UI. Keep the saved label and history intact.
+function planLabel(t){
+ if(t?.a==='art'&&!t.wordGoal&&/^мир\s*·\s*хронология,\s*.+\s+или\s+персонаж$/iu.test(t.title.trim()))return 'Миростроение'
+ return t?.title
+}
 function rotationButton(){
  const h=cycleHabit(db),date=today()
  if(!h||h.date>date)return btn('rotation',I('repeat')+(h?'Начать цикл сегодня':'Включить чередование тренировок'),'','link')
@@ -279,7 +289,7 @@ function taskLine(t){
  const result=taskMode(t)==='quantity'&&db.events.find(e=>e.task===t.id)
  const written=result?.words||0
  const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'11 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':[t.staged||t.progress?(t.progress||0)+'%':'',dueText(t),containers().find(x=>key(x)===t.parent)?.title].filter(Boolean).join(' · ')
- return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+t.title)+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(t.title)+(desc?'<small>'+E(desc)+'</small>':'')+'</span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
+ return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+planLabel(t))+act(guided?'warmup':'taskEdit',glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(planLabel(t))+(desc?'<small>'+E(desc)+'</small>':'')+'</span>'+(t.habit?I('repeat'):'')+(day.day?.quest===t.id?I('flag'):'')+I('more'),'taskBody',t.id)+'</div>'+(t.cycle?workoutControls(t):'')
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
 function factInfo(e){
@@ -423,7 +433,7 @@ actions.warmup=k=>{
 function dayForm(){
  const period=interval(db,selected),d=day.day||period||{},past=selected<today()
  if(!past&&!day.day&&db.days.some(t=>t.status==='open'))return modal('День ещё открыт',hint('Предыдущий день можно закончить сейчас без штрафа.')+cardLink('date',I('moon'),'Вернуться к открытому дню','',db.days.find(t=>t.status==='open').date))
- const choices=day.tasks.filter(t=>!t.state&&t.type!=='morning').map(t=>[t.id,t.title])
+ const choices=day.tasks.filter(t=>!t.state&&t.type!=='morning').map(t=>[t.id,planLabel(t)])
  modal(day.day?'Сон и состояние':past?'Восстановить день':'Начать день',
  sub(dateLabel(selected))+pair(field('Засыпание','bed',d.bed||'','time'),field('Пробуждение','wake',d.wake||'','time'))+
  check('noSleep','Без сна',d.noSleep)+'<div id="hpPreview"></div>'+
@@ -479,14 +489,14 @@ function taskForm(t=null,override={}){
  const q={date:closed(day.day)&&selected===today()?shift(today(),1):selected,a:page==='area'?area:'work',weight:2,tier:1,...override,...t}
  const done=t&&model.complete.has(t.id)
  if(done)return eventEditor(db.events.find(e=>e.task===t.id))
- if(t?.state)return modal(t.title,hint(t.state==='moved'?'Задача перенесена на '+dateLabel(t.to):'Решение сохранено.')+hint(E(t.reason||''))+(t.state==='moved'?btn('taskEdit','К перенесённой задаче',db.tasks.find(x=>x.from===t.id)?.id||''):btn('undoTask','Вернуть в план',t.id)))
+ if(t?.state)return modal(planLabel(t),hint(t.state==='moved'?'Задача перенесена на '+dateLabel(t.to):'Решение сохранено.')+hint(E(t.reason||''))+(t.state==='moved'?btn('taskEdit','К перенесённой задаче',db.tasks.find(x=>x.from===t.id)?.id||''):btn('undoTask','Вернуть в план',t.id)))
  const preset=!!(q.wordGoal||q.type==='post')
  const fixed=!!(q.habit||q.type||q.cycle)
  const hasCount=q.countGoal&&db.events.some(e=>e.task===q.id)
  const mode=taskMode(q)
  const options=[['once','Разовая'],['staged','Поэтапная'],['quantity','Количественная']]
  modal(t?'Задача · '+dateLabel(q.date):override.quest?'Новый главный квест':'Новая задача',
- field('Название','title',q.title||'','text','required maxlength="90" placeholder="Что предстоит сделать?"')+
+ field('Название','title',planLabel(q)||'','text','required maxlength="90" placeholder="Что предстоит сделать?"')+
  select('Аспект','a',areas,q.a)+
  pair(field('В план на','date',q.date,'date',t?'readonly':'required'),field('Время','atTime',q.atTime||'','time'))+
  (preset?hint(q.wordGoal?'Количественная · '+fmt(q.wordGoal)+' слов':'Количественная · 1 пост'):
@@ -553,18 +563,18 @@ actions.task=()=>taskForm();actions.taskEdit=k=>taskForm(taskBy(k))
 actions.quest=()=>{
  if(!day.day)return dayForm()
  const tasks=day.tasks.filter(t=>!t.state&&t.type!=='morning')
- modal('Главный квест',tasks.map(t=>cardLink('pickQuest',glyph(t.a),E(t.title),A[t.a].name,t.id)).join('')+btn('createQuest',I('plus')+'Создать квест','','primary fill'))
+ modal('Главный квест',tasks.map(t=>cardLink('pickQuest',glyph(t.a),E(planLabel(t)),A[t.a].name,t.id)).join('')+btn('createQuest',I('plus')+'Создать квест','','primary fill'))
 }
 actions.createQuest=()=>taskForm(null,{quest:true,tier:0})
 actions.pickQuest=k=>save(v=>getDay(v,selected).quest=k,'Квест выбран')
-actions.backlog=()=>modal('С прошлых дней',db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a)).map(t=>cardLink('resolve',glyph(t.a),E(t.title),dateLabel(t.date)+(t.due?' · До '+dateLabel(t.due):''),t.id)).join(''))
+actions.backlog=()=>modal('С прошлых дней',db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a)).map(t=>cardLink('resolve',glyph(t.a),E(planLabel(t)),dateLabel(t.date)+(t.due?' · До '+dateLabel(t.due):''),t.id)).join(''))
 actions.undoTask=k=>save(v=>{
  const t=v.tasks.find(t=>t.id===k);delete t.state;delete t.reason;delete t.recovery;delete t.wasQuest
  const o=v.orders.find(o=>o.used===k);if(o)delete o.used
 })
 actions.resolve=(k,then=null)=>{
  const t=taskBy(k),shield=t.habit&&db.orders.some(o=>o.item==='shield'&&!o.used)
- modal('Решение по задаче',hint(E(t.title))+select('Что сделать','choice',[...(t.cycle?[['rest',restLabel]]:[['moved','Перенести']]),['excused','Снять по объективной причине'],['missed','Оставить пропуск'],['cancelled','Отменить'],...(shield?[['protected','Применить защиту серии']]:[])],t.cycle?'rest':'moved')+
+ modal('Решение по задаче',hint(E(planLabel(t)))+select('Что сделать','choice',[...(t.cycle?[['rest',restLabel]]:[['moved','Перенести']]),['excused','Снять по объективной причине'],['missed','Оставить пропуск'],['cancelled','Отменить'],...(shield?[['protected','Применить защиту серии']]:[])],t.cycle?'rest':'moved')+
  field('На какую дату','to',t.date<today()?today():shift(t.date,1),'date','min="'+shift(t.date,1)+'"')+field('Причина, если нужна','reason','','text','maxlength="240"'),f=>{
   save(v=>{
    const task=v.tasks.find(x=>x.id===k)
@@ -602,7 +612,7 @@ actions.finish=()=>{
  modal('Завершение дня',sub('Шаг 1 из 3 · Результаты')+
  (day.tasks.some(t=>t.recovery)?hint('Атлетика · день отдыха. Очередь сохранена.'):'')+
  progressView(day)+(planStatus(db,day.day,day.tasks,day.events).missed?hint('Главный квест пока не выполнен. При закрытии дня оценка снизится на 10 баллов. Если есть объективная причина, отметьте её ниже.'):'')+metrics(stat('Выполнено',day.completed+' / '+day.planned)+stat('Записей',day.events.length))+
- (left.length?hint('Задачи без результата. Можно решить судьбу каждой сейчас или оставить их в истории дня.')+left.map(t=>cardLink('closingTask',glyph(t.a),E(t.title),t.cycle?'День отдыха или пропуск':'Перенести или отметить причину',t.id)).join(''):hint('Все известные результаты уже учтены.'))+
+ (left.length?hint('Задачи без результата. Можно решить судьбу каждой сейчас или оставить их в истории дня.')+left.map(t=>cardLink('closingTask',glyph(t.a),E(planLabel(t)),t.cycle?'День отдыха или пропуск':'Перенести или отметить причину',t.id)).join(''):hint('Все известные результаты уже учтены.'))+
  btn('quick','Добавить забытый результат','','secondary fill')+btn('closeState','К состоянию','','primary fill'))
 }
 actions.closingTask=k=>actions.resolve(k,actions.finish)
@@ -644,7 +654,7 @@ actions.dayInfo=(date,play=false)=>{
  model.ledger.filter(x=>x.date===date&&/^Уровень [0-9]+$/.test(x.label)).map(x=>levelReplay(Number(x.label.split(' ')[1]))).join('')+
  metrics(stat('Опыт','+'+fmt(r.xp)+' XP')+stat('Энергия',r.hp==null?'—':r.hp+' HP')+stat('План',r.completed+' / '+r.planned))+
  (closed(d)?progressView(r):'')+
- (q?hint('Главный квест · '+E(q.title)):'')+
+ (q?hint('Главный квест · '+E(planLabel(q))):'')+
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
  (closed(d)?(d.mood==null?hint('Атмосфера · Без отметки'):'<div class="vibe" style="--hue:'+hues[d.mood]+'"><small>Атмосфера</small><b>'+moods[d.mood]+'</b></div>')+hint('Напряжение · '+(tension[d.tension]||'Без отметки')+(d.sweet?'<br>Сладкое · '+(d.sweet-1)+' из 4':''))+hint(E(d.note||''))+
  '<details><summary>Как рассчитаны итоги</summary>'+(r.parts?hint('План · '+r.parts.plan+'/60<br>Баланс · '+r.parts.balance+'/10<br>Объём работы · '+r.parts.effort+'/19<br>Перевыполнение · '+r.parts.extra+'/4<br>Результат · '+r.parts.result+'/10'+(r.reason?' · '+E(r.reason):'')+'<br>Предел дня · '+r.limit)+hint('Объём учитывает до 250 XP без надбавок. Засчитывается один лучший результат — рекорд, достижение или завершение проекта со сложностью «Сложная» (+5) или «Крупная» (+10). Для DIVINE нужны +10 и весь план с главным квестом.'):d.rules==='12.1'?hint('Без задач в плане оценка ограничена 84 баллами.'):'')+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
@@ -661,7 +671,7 @@ function countEditor(t,event){
  const unit=t.countUnit.trim().toLowerCase()
  const words=t.a==='art'&&['слов','слова','слово'].includes(unit)
  const posts=t.a==='media'&&['пост','постов','поста'].includes(unit)
- modal(t.title,sub(dateLabel(t.date)+' · Цель '+fmt(t.countGoal)+' '+E(t.countUnit))+
+ modal(planLabel(t),sub(dateLabel(t.date)+' · Цель '+fmt(t.countGoal)+' '+E(t.countUnit))+
   num('Сделано за день, '+t.countUnit,'count',event?.count,999999,1,true)+
   hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.')+
   field('Время записи','time',event?.time??nowTime(),'time')+
@@ -682,7 +692,7 @@ function countEditor(t,event){
 function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity',container=null){
  if(event?.task)t=taskBy(event.task)
  if(t?.countGoal)return countEditor(t,event)
- const e=event||{},primary=!!t&&t.type==='morning',type=e.type||t?.type||(a==='sport'&&t&&/силов/i.test(t.title)?'strength':container&&a==='learn'&&!/испан/i.test(container.title)&&!containers().some(p=>p.language&&/испан/i.test(p.title)&&family(p).has(key(container)))?'course':container&&a==='art'?'other':Object.keys(types[a])[0]),kind=e.kind||initial
+ const e=event||{},primary=!!t&&t.type==='morning',type=e.type||(a==='art'&&planLabel(t)==='Миростроение'?'world':t?.type)||(a==='sport'&&t&&/силов/i.test(t.title)?'strength':container&&a==='learn'&&!/испан/i.test(container.title)&&!containers().some(p=>p.language&&/испан/i.test(p.title)&&family(p).has(key(container)))?'course':container&&a==='art'?'other':Object.keys(types[a])[0]),kind=e.kind||initial
  const current=e.date||t?.date||(container?today():selected)
  const detailed=!!e.type||!event||e.source==='aeon'
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
@@ -695,7 +705,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  modal((event?'Изменить · ':t?'Результат · ':'')+A[a].name,
  mainType+(t?.wordGoal?hint('Цель · '+fmt(t.wordGoal)+' слов. Укажите общий объём за день. Нажмите квадрат в плане ещё раз, чтобы дополнить результат.'):'')+
  (!t&&(a!=='money'||kind!=='activity')?select('Вид записи','kind',freeKinds,kind):'')+
- field('Название','title',e.title||t?.title||'','text','maxlength="90" placeholder="По виду занятия"')+
+ field('Название','title',e.title||planLabel(t)||'','text','maxlength="90" placeholder="По виду занятия"')+
  '<div id="specific"></div>'+
  (!primary&&(a!=='money'||kind!=='activity')?parentField+
  (a!=='rest'?select('Масштаб результата','weight',[[0,'Рутина'],[1,'Небольшой'],[2,'Обычный'],[3,'Значимый'],[4,'Крупный']],e.weight??t?.weight??({sport:3,home:1}[a]||2)):''):'')+
@@ -710,7 +720,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  f=>{
   const k=f.kind||kind,ty=f.type||type,at=f.task||t?.id||''
   if(at&&taskBy(at)?.date!==f.date)throw Error('Дата записи должна совпадать с датой выбранной задачи.')
-  const title=(f.title||'').trim()||taskBy(at)?.title||types[a][ty]||A[a].name
+  const title=(f.title||'').trim()||planLabel(taskBy(at))||types[a][ty]||A[a].name
   if((!f.title.trim()&&['project','record','achievement','topic'].includes(k)))throw Error('Для этой звезды укажите название.')
   const v={id:e.id||id(),date:f.date,created:e.created||new Date().toISOString(),time:f.time,source:'aeon',kind:k,title,aspects:[a,...(f.second?[f.second]:[])],note:f.note.trim(),weight:Number(f.weight??0)}
   if(at){
@@ -812,7 +822,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    const el=form.elements.task,previous=el.value
    const compatible=tasks.filter(x=>k!=='project'&&(!x.cycle||k==='activity'&&['run','strength'].includes(ty))&&(!x.wordGoal||k==='activity'&&ty==='write')&&(x.type!=='post'||k==='activity'&&ty==='post'))
    const suggested=compatible.find(x=>x.cycle&&x.type===ty)
-   el.innerHTML=opts([['','Вне плана'],...compatible.map(x=>[x.id,x.title])],previous||suggested?.id||'')
+   el.innerHTML=opts([['','Вне плана'],...compatible.map(x=>[x.id,planLabel(x)])],previous||suggested?.id||'')
    el.parentElement.hidden=el.disabled=!compatible.length
    if(el.value)$('entryOptions').open=true
   }
@@ -925,13 +935,13 @@ actions.habits=()=>{
  const list=db.habits.filter(h=>!h.end)
  modal('Привычки и расписание',btn('weekPlan','План недели','','secondary fill')+hint('Повторяющиеся задачи добавляются при запуске дня. Серия учитывает только дни по расписанию.')+list.map(h=>{
   const s=streak(db,h.id)
-  return cardLink('habit',glyph(h.a),E(h.title),'Серия · '+s.current+'　Лучшая · '+s.best,h.id)
+  return cardLink('habit',glyph(h.a),E(planLabel(h)),'Серия · '+s.current+'　Лучшая · '+s.best,h.id)
  }).join('')+btn('habit',I('plus')+'Добавить','','primary fill'))
 }
 actions.habit=k=>{
  const h=db.habits.find(r=>r.id===k)
  if(h?.template)return actions.weekPlan()
- modal('Регулярная задача',field('Название','title',h?.title||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+parentField+
+ modal('Регулярная задача',field('Название','title',planLabel(h)||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+parentField+
  sub('Дни недели')+'<div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>check('wk'+i,day,h?h.week.includes(i):i<5)).join('')+'</div>'+
  select('Сложность','weight',[[0,'Рутина'],[1,'Небольшая'],[2,'Обычная'],[3,'Значимая']],h?.weight??2)+(h?btn('stopHabit','Остановить повторение',k,'link danger'):''),f=>{
   const week=Array.from({length:7},(_,i)=>i).filter(i=>f['wk'+i])
@@ -1081,7 +1091,7 @@ actions.branch=k=>{
  btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
  (kids.length?sub('Поднаправления и проекты')+kids.map(branchRow).join(''):'')+
  btn('child','Добавить поднаправление',k,'link')+btn('childProject','Добавить проект',k,'link')+
- (linked.length?sub('В плане и расписании')+linked.map(t=>hint(E(t.title))).join(''):'')+
+ (linked.length?sub('В плане и расписании')+linked.map(t=>hint(E(planLabel(t)))).join(''):'')+
  sub('Результаты · '+entries.length)+entries.slice(0,30).map(eventLine).join('')+
  btn('event','Изменить карточку',x.id,'secondary fill'))
 }
@@ -1130,7 +1140,7 @@ function profilePage(){
  hint('Опыт · '+fmt(model.xp)+' XP. Осталось '+fmt(needed)+' XP.')+
  hint('Мастерство · рост в '+model.growth.size+' из минимум 2 навыков.')+hint(model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+hint(model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
  '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. Повторы одного навыка за день дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
- panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(h.title)+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения')+badgeList())+'</div></div>'
+ panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(planLabel(h))+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения')+badgeList())+'</div></div>'
 }
 function badgeList(){
  return model.achievements.map(a=>cardLink('dayInfo',I('cup'),E(a.name),dateLabel(a.date)+' · '+E(a.label),a.date)).join('')||hint('Здесь появятся рекорды и завершённые проекты.')

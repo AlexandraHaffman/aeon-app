@@ -246,3 +246,10 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 .warmStage canvas{max-width:65%;width:255px;min-width:0;filter:drop-shadow(0 0 7px #8977f145)}
 .warmStage #warmClock{flex:none}
 @media(max-width:365px){.marks{font-size:11px}.planMeter{padding:12px 9px}.warmStage canvas{max-width:58%}}
+.planTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0 10px}
+.planTools .planShortcut{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 3px;border:1px solid #beb1fc38;border-radius:14px;background:linear-gradient(115deg,#ab95ff18,#8077d30a);color:#e1dcff;font-size:14px;font-weight:700;line-height:1.28}
+.planTools .planShortcut:only-child{grid-column:1/-1}
+.planTools .planShortcut svg{flex:none;width:18px;height:18px;color:#bba2ff}
+.planTools .planShortcut[data-do=rotation] svg{color:#7fe3d3}
+.planTools .planShortcut:active{background:#a88cff33}
+@media(max-width:365px){.planTools{gap:6px}.planTools .planShortcut{gap:4px;font-size:12px}.planTools .planShortcut svg{width:16px;height:16px}}
