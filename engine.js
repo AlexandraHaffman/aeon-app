@@ -130,7 +130,7 @@ export function addScheduled(db,date,habits){
    }
   }
   if(!db.tasks.some(t=>t.date===date&&t.habit===h.id)){
-   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.recovery?{state:'excused',recovery:true}:{}),...(h.wordGoal?{wordGoal:h.wordGoal}:{}),...(h.parent?{parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
+   db.tasks.push({id:id(),date,title:h.title,a:h.a,habit:h.id,...(h.template==='cycle'?{cycle:true}:{}),...(h.recovery?{state:'excused',recovery:true}:{}),...(h.countGoal?{countGoal:h.countGoal,countUnit:h.countUnit,...(h.microCount?{microCount:true}:{})}:{}),...(h.wordGoal?{wordGoal:h.wordGoal}:{}),...(h.parent?{parent:h.parent}:{}),tier:h.tier,weight:h.weight,type:h.type,progress:0})
   }
  }
 }
@@ -356,6 +356,7 @@ export function build(db,now=today()){
   const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
   const modern=currentRules(day),taskIndex=new Map(ts.map(t=>[t.id,t]))
   const hp=energy(day,es),seen=new Map(),routines=new Map()
+  const counterXP=new Map()
   const impact={points:0,reason:'',base:new Map()}
   let gained=0,small=0,recordReward=0
   for(const e of es){
@@ -367,8 +368,16 @@ export function build(db,now=today()){
    if(e.type==='routine')w=Math.min(w,modern?3:1)
    if(e.kind==='topic')w=0
    let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
+   const counter=taskIndex.get(e.task)
+   const micro=counter?.microCount===true&&counter.countGoal&&counter.a==='art'&&a==='art'
+   if(micro){
+    const ref=counter.parent||counter.habit||counter.id
+    const used=counterXP.get(ref)||0
+    credit=Math.min(5-used,Math.floor(e.count||0))
+    counterXP.set(ref,used+credit)
+   }
    const basic=credit
-   if(modern&&credit)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
+   if(modern&&credit&&!micro)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
    if(w===1){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
    if(e.kind==='project'){
     const before=projects.get(key(e))

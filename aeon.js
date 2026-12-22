@@ -563,7 +563,7 @@ function taskForm(t=null,override={}){
  const done=t&&model.complete.has(t.id)
  if(done)return eventEditor(db.events.find(e=>e.task===t.id))
  if(t?.state)return modal(planLabel(t),hint(t.state==='moved'?'Задача перенесена на '+dateLabel(t.to):'Решение сохранено.')+hint(E(t.reason||''))+(t.state==='moved'?btn('taskEdit','К перенесённой задаче',db.tasks.find(x=>x.from===t.id)?.id||''):btn('undoTask','Вернуть в план',t.id)))
- const preset=!!(q.wordGoal||q.type==='post')
+ const preset=!!(q.microCount||q.wordGoal||q.type==='post')
  const fixed=!!(q.habit||q.type||q.cycle)
  const hasCount=q.countGoal&&db.events.some(e=>e.task===q.id)
  const mode=taskMode(q)
@@ -572,7 +572,7 @@ function taskForm(t=null,override={}){
  field('Название','title',planLabel(q)||'','text','required maxlength="90" placeholder="Что предстоит сделать?"')+
  select('Аспект','a',areas,q.a)+
  pair(field('В план на','date',q.date,'date',t?'readonly':'required'),field('Время','atTime',q.atTime||'','time'))+
- (preset?hint(q.wordGoal?'Количественная · '+fmt(q.wordGoal)+' слов':'Количественная · 1 пост'):
+ (preset?hint(q.microCount?'Цель · '+fmt(q.countGoal)+' '+E(q.countUnit):q.wordGoal?'Количественная · '+fmt(q.wordGoal)+' слов':'Количественная · 1 пост'):
   (fixed||hasCount?hint(options.find(([id])=>id===mode)[1]):select('Тип задачи','taskMode',options,mode))+
   '<div id="stages"><label>Прогресс · <output id="percent">'+(q.progress||0)+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label></div>'+
   '<div id="counter">'+pair(num('Цель','countGoal',q.countGoal||'',999999,1,true),field('Единица','countUnit',q.countUnit||'','text','required maxlength="24" placeholder="Например, стр." '+(hasCount?'readonly':'')))+'</div>')+
@@ -622,7 +622,7 @@ function taskForm(t=null,override={}){
  const estimate=()=>{
   const area=controls.a.value
   const w=['rest','money'].includes(area)||q.type==='morning'?0:Math.min(area==='home'?3:4,+controls.weight.value)
-  $('xpPreview').textContent='Базовая награда · '+rules.xp[w]+' XP до бонусов и лимитов. Вес в плане · '+mass({weight:+controls.weight.value})
+  $('xpPreview').textContent=q.microCount?'1 XP за единицу · до 5 XP за день':'Базовая награда · '+rules.xp[w]+' XP до бонусов и лимитов. Вес в плане · '+mass({weight:+controls.weight.value})
  }
  controls.weight.onchange=estimate
  controls.a.onchange=()=>{if(!t)controls.weight.value=controls.a.value==='home'?1:2;estimate()}
@@ -740,19 +740,21 @@ actions.project=()=>page==='area'?actions.projectArea(area):modal('Выбери�
 actions.projectArea=a=>eventEditor(null,a,null,'project')
 actions.event=k=>eventEditor(db.events.find(e=>e.id===k))
 const freeKinds=[['activity','Дело или занятие'],['project','Проект'],['achievement','Достижение'],['record','Рекорд'],['topic','Направление']]
+actions.countFive=k=>{$('form').elements.count.value=taskBy(k).countGoal}
 function countEditor(t,event){
  const unit=t.countUnit.trim().toLowerCase()
  const words=t.a==='art'&&['слов','слова','слово'].includes(unit)
  const posts=t.a==='media'&&['пост','постов','поста'].includes(unit)
  modal(planLabel(t),sub(dateLabel(t.date)+' · Цель '+fmt(t.countGoal)+' '+E(t.countUnit))+
   num('Сделано за день, '+t.countUnit,'count',event?.count,999999,1,true)+
-  hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.')+
+  (t.microCount?hint('Введите итог за день. Например, если было 3 и добавлено ещё 2, укажите 5. До 5 XP за день.')+btn('countFive','Внести '+fmt(t.countGoal),t.id,'secondary fill'):hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.'))+
   field('Время записи','time',event?.time??nowTime(),'time')+
   label('Заметка',textarea('note',event?.note||''))+
   (event?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
    const count=Number(f.count)
    const result={id:event?.id||id(),parent:event?.parent||t.parent,task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:event?.aspects||sharedAreas(t.a,t.parent),weight:t.weight,time:f.time,note:f.note.trim(),count}
-   if(words)Object.assign(result,{type:'write',words:count})
+   if(t.microCount)Object.assign(result,{type:'world',skill:'Миростроение'})
+   else if(words)Object.assign(result,{type:'write',words:count})
    if(posts)Object.assign(result,{type:'post',posts:count})
    if(t.a==='home')result.type='routine'
    if(t.a==='work')Object.assign(result,{type:'job',skill:'Рабочие задачи'})
@@ -1014,6 +1016,7 @@ actions.habits=()=>{
 }
 actions.habit=k=>{
  const h=db.habits.find(r=>r.id===k)
+ if(h?.microCount)return actions.counter(containers().find(x=>key(x)===h.parent)?.id)
  if(h?.template)return actions.weekPlan()
  modal('Регулярная задача',field('Название','title',planLabel(h)||'','text','required maxlength="90"')+select('Аспект','a',areas,h?.a||'learn')+parentField+
  sub('Дни недели')+'<div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>check('wk'+i,day,h?h.week.includes(i):i<5)).join('')+'</div>'+
@@ -1165,6 +1168,41 @@ actions.links=k=>{
   actions.branch(k)
  })
 }
+function counterTotal(parent){
+ const ids=new Set(db.tasks.filter(t=>t.microCount&&t.parent===parent).map(t=>t.id))
+ return sum(db.events.filter(e=>ids.has(e.task)),e=>e.count)
+}
+function counterPanel(x){
+ if(x.kind!=='topic'||x.aspects[0]!=='art')return ''
+ const h=db.habits.find(h=>h.microCount&&!h.end&&h.parent===key(x))
+ return (x.countBase!=null?metrics(stat('Всего',fmt(x.countBase+counterTotal(key(x))))+stat('Добавлено',fmt(counterTotal(key(x))))):'')+
+ btn('counter',h?'Ежедневно · '+fmt(h.countGoal)+' '+E(h.countUnit):'Добавить ежедневный счётчик',x.id,'link')
+}
+actions.counter=k=>{
+ const x=containers().find(e=>e.id===k)
+ if(!x)throw Error('Сначала откройте направление.')
+ const parent=key(x),h=db.habits.find(t=>t.microCount&&!t.end&&t.parent===parent)
+ modal(x.title+' · Счётчик',num('Было до начала учёта','base',x.countBase??0,999999999,0,true)+
+ pair(num('Цель на день','goal',h?.countGoal??5,999999,1,true),field('Единица','unit',h?.countUnit||'событий','text','required maxlength="24"'))+
+ hint('Каждый день с сегодняшнего числа. Вводите только новые результаты за день. За каждую единицу начисляется 1 XP, до 5 XP за день. Исходное количество не даёт опыта.')+
+ (h?btn('stopHabit','Остановить повторение',h.id,'link danger'):''),f=>{
+  if(!f.unit.trim())throw Error('Укажите единицу счёта.')
+  save(v=>{
+   v.events.find(e=>e.id===k).countBase=Number(f.base)
+   const rule={title:x.title,a:'art',type:'world',tier:1,weight:0,parent,week:[0,1,2,3,4,5,6],countGoal:Number(f.goal),countUnit:f.unit.trim(),microCount:true}
+   const habit=h?v.habits.find(t=>t.id===h.id):{id:id(),date:today()}
+   Object.assign(habit,rule)
+   if(!h)v.habits.push(habit)
+   const d=getDay(v,today())
+   if(d?.status==='open'){
+    const task=v.tasks.find(t=>t.habit===habit.id&&t.date===today())
+    if(task&&!task.state&&!v.events.some(e=>e.task===task.id))Object.assign(task,{countGoal:rule.countGoal,countUnit:rule.countUnit})
+    openDay(v,d)
+   }
+  },'Счётчик сохранён')
+  actions.branch(k)
+ })
+}
 actions.branch=k=>{
  const x=db.events.find(e=>e.id===k),all=containers(),parent=all.find(p=>key(p)===x.parent)
  const kids=all.filter(y=>linkedTo(y,key(x))),ids=family(x,true)
@@ -1172,7 +1210,7 @@ actions.branch=k=>{
  const linked=[...db.habits.filter(h=>!h.end),...db.tasks.filter(t=>!t.habit&&!t.state&&!model.complete.has(t.id))].filter(t=>ids.has(t.parent))
  modal(x.title,(parent?btn('branch','‹ '+E(parent.title),parent.id,'link'):'')+
  all.filter(p=>p!==parent&&linkedTo(x,key(p))).map(p=>btn('branch','↗ '+E(p.title),p.id,'link')).join('')+
- sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+
+ sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+counterPanel(x)+
  (x.kind==='project'?hint(x.ongoing?'В развитии · без конечного процента':'Готовность · '+x.progress+'%'):'')+
  btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
  btn('quickChild','＋ Направление или проект',k,'secondary fill')+
