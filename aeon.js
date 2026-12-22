@@ -6,7 +6,7 @@ import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,cosmos,sigil} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
-import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
+import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
 const cap=v=>v[0].toUpperCase()+v.slice(1)
@@ -1203,6 +1203,125 @@ actions.counter=k=>{
   actions.branch(k)
  })
 }
+function projectHistory(k){
+ const all=containers(),root=all.find(x=>x.id===k)
+ if(!root)return
+ const byKey=new Map(all.map(x=>[key(x),x])),tree=family(root,true)
+ const branches=all.filter(x=>tree.has(key(x))&&x.id!==k)
+ const route=e=>{
+  const names=[],seen=new Set()
+  for(let p=e.parent;p&&p!==key(root)&&!seen.has(p);){
+   seen.add(p)
+   const x=byKey.get(p)
+   if(!x)break
+   names.unshift(x.title);p=x.parent
+  }
+  return names.join(' › ')||root.title
+ }
+ const list=branches.map(x=>[x.id,x.title]).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+ const results=db.events.filter(e=>!e.baseline&&e.kind!=='topic'&&(tree.has(e.parent)||e.kind==='project'&&tree.has(key(e))))
+ const filter=(id,options,label)=>sel(id,options,'','aria-label="'+label+'"')
+ modal('История проекта', '<section class="story">'+btn('branch','‹ '+E(root.title),k,'link')+
+ '<div class="storyTools">'+filter('sectionId',[['','Все разделы'],...list],'Раздел')+
+ filter('storyKind',[['','Все результаты'],['activity','Работа'],['achievement','Достижения'],['project','Проекты'],['record','Рекорды']],'Вид результата')+
+ filter('storyOrder',[['','Сначала новые'],['asc','С начала']],'Порядок')+
+ '<input type="search" name="storyFind" aria-label="Поиск по названию и заметке" placeholder="Поиск по записям"></div>'+
+ '<div id="storyBody"></div></section>')
+ const f=$('form').elements
+ function render(){
+  const section=branches.find(x=>x.id===f.sectionId.value),ids=section?family(section,true):tree
+  const norm=s=>s.toLowerCase().replaceAll('ё','е')
+  const search=norm(f.storyFind.value.trim())
+  const rows=results.filter(e=>(ids.has(e.parent)||e.kind==='project'&&ids.has(key(e)))&&(!f.storyKind.value||e.kind===f.storyKind.value)&&
+   norm([e.title,e.note,route(e)].join(' ')).includes(search))
+  rows.sort((a,b)=>(f.storyOrder.value?1:-1)*((a.date.localeCompare(b.date))||(a.time||'').localeCompare(b.time||'')))
+  if(!rows.length){
+   $('storyBody').innerHTML=hint(results.length?'Измените фильтр или запрос.':'Здесь появятся результаты, сохранённые в этом разделе и его подразделах.')
+   return
+  }
+  const time=rows.filter(e=>e.minutes>0),days=new Set(rows.map(e=>e.date)).size
+  let html='<div class="storyStats">'+stat('Записей',fmt(rows.length))+stat('Дней',fmt(days))+stat('Сумма XP',fmt(sum(rows,e=>model.paid.get(e.id))))+'</div>'+
+  hint(time.length?'Учтено '+mins(sum(time,e=>e.minutes))+' · время указано в '+time.length+' из '+rows.length+' записей.':'Длительность работы пока не указана.')
+  let last=''
+  for(const e of rows){
+   if(last!==e.date){
+    last=e.date
+    html+='<h3>'+E(new Date(last+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}))+'</h3>'
+   }
+   const mark=e.kind==='achievement'||e.kind==='record'
+   const details=[e.time,factInfo(e)].filter(Boolean).join(' · ')
+   html+='<article class="storyRow'+(mark?' award':'')+'"><div class="storyPath">'+E(route(e))+'</div>'+
+    '<div class="storyTitle"><b>'+E(e.title)+'</b><span>+'+fmt(model.paid.get(e.id)||0)+' XP</span></div>'+
+    '<small>'+E([e.kind==='activity'?(types[e.aspects[0]]?.[e.type]||'Работа'):kinds[e.kind],details].filter(Boolean).join(' · '))+'</small>'+
+    (e.note?'<p>'+E(e.note)+'</p>':'')+btn('event','Открыть запись',e.id,'link')+'</article>'
+  }
+  $('storyBody').innerHTML=html
+ }
+ f.sectionId.onchange=f.storyKind.onchange=f.storyOrder.onchange=f.storyFind.oninput=render
+ render()
+}
+actions.projectHistory=projectHistory
+
+// Only copy selected sections and their results. Local days and settings always win.
+function authorPreview(source){
+ const plan=source.authorUpdate
+ const next=structuredClone(db),all=next.events
+ const byId=id=>all.find(e=>e.id===id)
+ const anchor=byId(plan.anchor)
+ if(!anchor||key(anchor)!==plan.anchorKey)throw Error('Для этой копии нужен исходный проект.')
+ const map=new Map(),added=[],updates=[]
+ const selected=source.events.filter(e=>plan.ids.includes(e.id))
+ for(const item of selected){
+  const node=structuredClone(item)
+  node.parent=map.get(item.parent)||item.parent
+  const parent=all.find(e=>['topic','project'].includes(e.kind)&&key(e)===node.parent)
+  if(!parent||!familyOf(anchor,all).has(node.parent))throw Error('Не найден раздел для записи «'+item.title+'».')
+  if(!['topic','activity'].includes(item.kind)||item.task||item.license)throw Error('Проверьте состав дополнения.')
+  const existing=byId(item.id)||all.find(e=>e.kind===item.kind&&e.title.trim().toLowerCase()===item.title.trim().toLowerCase()&&e.parent===node.parent&&(e.kind==='topic'||e.date===item.date))
+  if(existing){
+   if(existing.kind!==item.kind)throw Error('Конфликт записей. Журнал сохранён без изменений.')
+   map.set(key(item),key(existing))
+  }else{
+   if(all.some(e=>key(e)===key(node)))throw Error('Раздел уже существует в другом месте.')
+   all.push(node);map.set(key(item),key(node));added.push(node.title)
+  }
+ }
+ const old=byId(plan.move)
+ if(old?.kind==='achievement'&&old.parent===plan.from&&map.has(plan.target)){
+  const target=map.get(plan.target)
+  if(target!==old.parent){
+   old.parent=target
+   updates.push(old.title+' → '+all.find(e=>key(e)===target).title)
+  }
+ }
+ const counter=source.counter,ref=counter&&map.get(counter.parent)
+ if(ref&&counter.microCount===true&&counter.a==='art'&&!next.habits.some(h=>h.id===counter.id||h.parent===ref&&h.microCount)){
+  const branch=all.find(e=>key(e)===ref)
+  if(branch.countBase==null)branch.countBase=selected.find(e=>key(e)===counter.parent).countBase
+  const habit={...counter,parent:ref}
+  next.habits.push(habit)
+  const day=getDay(next,today())
+  if(day?.status==='open'&&dueHabits(next,day.date).some(h=>h.id===habit.id))addScheduled(next,day.date,[habit])
+  updates.push(branch.title+' · ежедневный счётчик')
+ }
+ verify(next);checkTree(all);build(next,today())
+ const revision=db.revision
+ modal('Дополнить проект',sub(E(anchor.title))+hint('Новые разделы и записи · '+added.length)+
+  (added.length?hint(added.map(E).join(' · ')):'')+updates.map(s=>hint(E(s))).join('')+
+  hint('Остальные данные останутся на месте. Перед сохранением скачается резервная копия.')+
+  btn('close','Отмена','','secondary fill'),()=>{
+   if(revision!==db.revision)throw Error('Выберите файл заново.')
+   if(added.length||updates.length){download(db);restore(next)}
+   projectHistory(anchor.id)
+  },added.length||updates.length?'Применить изменения':'Открыть историю')
+}
+function familyOf(x,events){
+ const ids=new Set([key(x)])
+ for(const k of ids)for(const e of events)if(e.parent===k&&['topic','project'].includes(e.kind))ids.add(key(e))
+ return ids
+}
+
+
 actions.branch=k=>{
  const x=db.events.find(e=>e.id===k),all=containers(),parent=all.find(p=>key(p)===x.parent)
  const kids=all.filter(y=>linkedTo(y,key(x))),ids=family(x,true)
@@ -1213,6 +1332,7 @@ actions.branch=k=>{
  sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+counterPanel(x)+
  (x.kind==='project'?hint(x.ongoing?'В развитии · без конечного процента':'Готовность · '+x.progress+'%'):'')+
  btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
+ btn('projectHistory','История проекта',k,'secondary fill')+
  btn('quickChild','＋ Направление или проект',k,'secondary fill')+
  (kids.length?sub('Поднаправления и проекты')+kids.map(branchRow).join(''):'')+
  btn('child','Расширенные настройки направления',k,'link')+btn('childProject','Расширенные настройки проекта',k,'link')+
@@ -1578,6 +1698,7 @@ actions.import=()=>{
       download(db);restore(result.db)
      },'Применить структуру')
    }
+   if(raw.app==='aeon-project'&&raw.authorUpdate?.version===1)return authorPreview(raw)
    restoreData=decode(raw)
    modal('Загрузить копию',sub(raw.app==='aeon'?'AEON · 2':'NEXUS · 1')+metrics(stat('Дни',restoreData.days.length)+stat('Записи',restoreData.events.length)+stat('Задачи',restoreData.tasks.length))+
    hint('При объединении сохраняются текущие настройки и записи с совпадающими идентификаторами. Добавятся только недостающие записи.')+

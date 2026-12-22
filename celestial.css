@@ -319,3 +319,22 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
 @keyframes riseLevel{from{opacity:0;transform:scale(.45)}to{opacity:1;transform:scale(1)}}
 @keyframes burstLight{0%{opacity:0;transform:scale(.03)}27%{opacity:1}100%{opacity:0;transform:scale(1.22)}}
 @keyframes scatter{0%{transform:translate(0,0);opacity:0}30%{opacity:1}}
+
+/* Project history */
+.story{min-width:0;overflow-wrap:anywhere;--thread:#a5cafa}
+.storyTools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 16px}
+.storyTools>*{width:100%;min-width:0;margin:0;font-size:16px}
+.storyTools>*:first-child,.storyTools>input{grid-column:1/-1}
+.storyStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.storyStats .stat{min-width:0;padding:10px}
+.storyStats .stat b{font-size:20px}
+.story h3{margin:20px 0 8px;font-size:15px;color:#c4d9fd;font-weight:650}
+.storyRow{position:relative;margin-left:6px;border-left:1px solid #7995cf66;padding:6px 0 10px 18px;--glint:#94cfff}
+.storyRow.award{--glint:#ffd797}
+.storyRow::before{content:'';position:absolute;top:11px;left:-4px;width:7px;height:7px;border-radius:50%;background:var(--glint);box-shadow:0 0 11px var(--glint)}
+.storyRow.award::before{border-radius:1px;transform:rotate(45deg)}
+.storyTitle{display:flex;gap:8px;margin:5px 0;align-items:baseline;justify-content:space-between;font-size:16px;line-height:1.35}
+.storyTitle span{color:var(--glint);font-size:12px;white-space:nowrap}
+.storyPath,.storyRow small{font-size:12px;line-height:1.5;color:#abbdd9}
+.storyRow p{margin:9px 0 0;white-space:pre-line;line-height:1.52;color:#e0e6f4;font-size:14px}
+.storyRow .link{padding-left:0;min-height:44px;font-size:13px}
