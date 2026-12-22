@@ -190,10 +190,76 @@ function dueText(t){
 function containers(){
  return [...new Map(db.events.filter(e=>['topic','project'].includes(e.kind)).map(e=>[key(e),e])).values()]
 }
+// Create a container without dismissing the current journal form.
+function quickContainer(a,kind,parent='',pickNode,exclude=''){
+ const all=containers(), byKey=new Map(all.map(x=>[key(x),x]))
+ function path(x){
+  const parts=[],seen=new Set()
+  while(x&&!seen.has(key(x))){
+   if(key(x)===exclude)return ''
+   seen.add(key(x));parts.unshift(x.title);x=byKey.get(x.parent)
+  }
+  return parts.join(' › ')
+ }
+ const list=all.filter(x=>x.aspects.includes(a)||key(x)===parent).map(x=>[key(x),path(x)]).filter(([,p])=>p).sort((x,y)=>x[1].localeCompare(y[1],'ru'))
+ const d=document.createElement('dialog')
+ d.className='aidBox'
+ d.setAttribute('aria-label','Создать в Аспекте')
+ d.innerHTML='<div class="aidHead"><h2>'+E(A[a].name)+'</h2><button type="button" aria-label="Закрыть">'+I('close')+'</button></div>'+
+ '<form class="stack" style="overflow:auto;padding:16px">'+
+ field('Название','title','','text','autofocus required maxlength="90"')+
+ select('Создать','kind',[['topic','Направление'],['project','Проект']],kind)+
+ select('Куда добавить','parent',[['','В корень Аспекта'],...list],parent)+
+ '<div class="hint" role="status"></div><p class="error" hidden role="alert"></p>'+
+ '<button type="submit" style="background:#d6ccff;color:#15122b;font-weight:700;width:100%">'+(pickNode?'Создать и выбрать':'Создать и открыть')+'</button></form>'
+ document.body.append(d)
+ const form=d.querySelector('form'),f=form.elements,err=d.querySelector('.error')
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclose=()=>d.remove()
+ f.kind.onchange=()=>{d.querySelector('.hint').textContent=f.kind.value==='topic'?'В направлении можно собирать проекты, задачи и результаты.':'Проект появится со статусом «В развитии». Процент готовности можно задать позже.'}
+ f.kind.onchange()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  try{
+   const title=f.title.value.trim().replace(/\s+/g,' '),kind=f.kind.value,parent=f.parent.value
+   if(!title)throw Error('Введите название.')
+   const node={id:id(),date:today(),title,kind,aspects:[a],weight:0,source:'aeon',structure:true}
+   if(parent)node.parent=parent
+   if(kind==='project')Object.assign(node,{baseline:true,ongoing:true,progress:0})
+   else if(parent)node.scoped=true
+   const existing=all.find(x=>x.kind===kind&&x.aspects.includes(a)&&x.title.trim().replace(/\s+/g,' ').toLowerCase()===title.toLowerCase()&&(x.parent||'')===parent)
+   if(existing&&!path(existing))throw Error('Выберите другое название.')
+   if(!existing&&byKey.has(key(node)))throw Error('Такой проект уже есть в другом разделе. Уточните название.')
+   if(!existing)save(v=>{v.events.push(node);checkTree(v.events)},'',true)
+   d.close()
+   const result=existing||node
+   if(pickNode)pickNode(result)
+   else actions.branch(result.id)
+   toast(existing?'Уже есть · выбрано':'Создано · '+title)
+  }catch(error){err.hidden=false;err.textContent=error.message}
+ }
+ d.showModal()
+}
+function attachParent(base,areas){
+ const button=document.querySelector('[data-parent]')
+ if(!button)return
+ bindParent(db.events,base,areas)
+ button.parentElement.hidden=false
+ const add=document.createElement('button')
+ add.type='button';add.className='link';add.textContent='＋ Создать направление или проект'
+ button.parentElement.after(add)
+ add.onclick=()=>quickContainer(areas()[0],'topic',$('parent').value,node=>{
+  bindParent(db.events,{...base,kind:base?.kind||'activity',parent:key(node)},areas)
+ },base?.id?key(base):'')
+}
+actions.quickTopic=a=>quickContainer(a,'topic')
+actions.quickProject=a=>quickContainer(a,'project')
+actions.quickChild=k=>{const x=db.events.find(e=>e.id===k);quickContainer(x.aspects[0],'topic',key(x))}
+
 function bindTaskParent(parent){
  const form=$('form')
- form.elements.date.onchange=()=>{$('entryDate').textContent=form.elements.date.value?dateLabel(form.elements.date.value):'Дата'}
- bindParent(db.events,{kind:'activity',parent},()=>[form.elements.a.value])
+
+ attachParent({kind:'activity',parent},()=>[form.elements.a.value])
 }
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
@@ -240,7 +306,7 @@ function planTools(){
 }
 // Compact the old worldbuilding prompt only in the UI. Keep the saved label and history intact.
 function planLabel(t){
- if(t?.a==='art'&&!t.wordGoal&&/^мир\s*·\s*хронология,\s*.+\s+или\s+персонаж$/iu.test(t.title.trim()))return 'Миростроение'
+ if(t?.a==='art'&&!t.wordGoal&&/^мир\s*·\s*хронология,\s*.+\s+или\s+персонаж$/iu.test((t.title||'').trim()))return 'Миростроение'
  return t?.title
 }
 function rotationButton(){
@@ -486,7 +552,7 @@ function dayForm(){
 }
 actions.start=dayForm;actions.health=dayForm
 function taskForm(t=null,override={}){
- const q={date:closed(day.day)&&selected===today()?shift(today(),1):selected,a:page==='area'?area:'work',weight:2,tier:1,...override,...t}
+ const q={title:'',date:closed(day.day)&&selected===today()?shift(today(),1):selected,a:page==='area'?area:'work',weight:2,tier:1,...override,...t}
  const done=t&&model.complete.has(t.id)
  if(done)return eventEditor(db.events.find(e=>e.task===t.id))
  if(t?.state)return modal(planLabel(t),hint(t.state==='moved'?'Задача перенесена на '+dateLabel(t.to):'Решение сохранено.')+hint(E(t.reason||''))+(t.state==='moved'?btn('taskEdit','К перенесённой задаче',db.tasks.find(x=>x.from===t.id)?.id||''):btn('undoTask','Вернуть в план',t.id)))
@@ -504,10 +570,10 @@ function taskForm(t=null,override={}){
   '<div id="stages"><label>Прогресс · <output id="percent">'+(q.progress||0)+'%</output>'+inp('progress',q.progress||0,'range','min="0" max="99"')+'</label></div>'+
   '<div id="counter">'+pair(num('Цель','countGoal',q.countGoal||'',999999,1,true),field('Единица','countUnit',q.countUnit||'','text','required maxlength="24" placeholder="Например, стр." '+(hasCount?'readonly':'')))+'</div>')+
  '<p class="hint" id="taskHelp"></p>'+
- '<details id="taskExtra" '+(q.due&&q.due!==q.date||mode==='staged'?'open':'')+'><summary>Дополнительно · срок, сложность и связи</summary>'+
+ parentField+'<details id="taskExtra" '+(q.due&&q.due!==q.date||mode==='staged'?'open':'')+'><summary>Дополнительно · срок и сложность</summary>'+
  pair(select('Сложность','weight',weightNames,q.weight),field('Крайний срок','due',q.due||'','date'))+
- '<p class="hint" id="xpPreview"></p>'+parentField+(q.habit?hint('Изменение связи применяется и к будущим повторам.'):'')+'</details>'+
- (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||day.day.quest===q.id):'')+
+ '<p class="hint" id="xpPreview"></p>'+(q.habit?hint('Изменение связи применяется и к будущим повторам.'):'')+'</details>'+
+ (day.day&&q.date===selected&&!closed(day.day)&&t?.type!=='morning'?check('main','Сделать главным квестом',!!override.quest||!!q.id&&day.day.quest===q.id):'')+
  (t?.cycle?workoutControls(t):'')+
  (t?btn('resolve',t.cycle?'Другие решения':'Перенести или отменить',t.id,'secondary fill'):btn('habits','Нужна регулярная задача?','','link')),f=>{
   if(!f.title.trim())throw Error('Введите название задачи.')
@@ -813,7 +879,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  function sportMarkText(e){return e.distance&&e.seconds?duration(Math.round(e.seconds/e.distance))+' / км':''}
  const form=$('form')
  form.elements.date.onchange=()=>{$('entryDate').textContent=form.elements.date.value?dateLabel(form.elements.date.value):'Дата'}
- bindParent(db.events,event||(container?{parent:key(container),kind:'activity'}:t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
+ attachParent(event||(container?{parent:key(container),kind:'activity'}:t?.parent?{parent:t.parent,kind:'activity'}:null),()=>[a,form.elements.second?.value])
  function fields(){
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   let html=''
@@ -1031,9 +1097,9 @@ function branchRow(x){
 function treePanel(a){
  const all=containers(),topics=all.filter(x=>x.kind==='topic'&&x.aspects.includes(a))
  const roots=topics.filter(x=>!topics.some(y=>key(y)===x.parent))
- return panel(head('Направления',btn('newTopic',I('plus')+'Добавить',a,'quiet'))+
+ return panel(head('Направления',btn('quickTopic',I('plus')+'Создать',a,'quiet'))+
   (roots.map(branchRow).join('')||hint('Создайте направление, затем добавляйте в него темы и результаты.')))+
- panel(head('Проекты',btn('projectArea',I('plus'),a,'quiet'))+(all.filter(x=>x.kind==='project'&&x.aspects.includes(a)).map(x=>branchRow(x)+(x.ongoing?'':bar(x.progress,100,A[a].color))).join('')||hint('Для постоянной работы выберите проект без конечного процента.')))
+ panel(head('Проекты',btn('quickProject',I('plus')+'Создать',a,'quiet'))+(all.filter(x=>x.kind==='project'&&x.aspects.includes(a)).map(x=>branchRow(x)+(x.ongoing?'':bar(x.progress,100,A[a].color))).join('')||hint('Для постоянной работы выберите проект без конечного процента.')))
 }
 const languageSections=['Словарь','Грамматика','Говорение','Аудирование','Чтение','Письмо']
 function vocabulary(x){
@@ -1089,8 +1155,9 @@ actions.branch=k=>{
  sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+
  (x.kind==='project'?hint(x.ongoing?'В развитии · без конечного процента':'Готовность · '+x.progress+'%'):'')+
  btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
+ btn('quickChild','＋ Направление или проект',k,'secondary fill')+
  (kids.length?sub('Поднаправления и проекты')+kids.map(branchRow).join(''):'')+
- btn('child','Добавить поднаправление',k,'link')+btn('childProject','Добавить проект',k,'link')+
+ btn('child','Расширенные настройки направления',k,'link')+btn('childProject','Расширенные настройки проекта',k,'link')+
  (linked.length?sub('В плане и расписании')+linked.map(t=>hint(E(planLabel(t)))).join(''):'')+
  sub('Результаты · '+entries.length)+entries.slice(0,30).map(eventLine).join('')+
  btn('event','Изменить карточку',x.id,'secondary fill'))
@@ -1128,7 +1195,7 @@ function aspectPage(){
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
  return backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
- '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+treePanel(area)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
+ '<div class="columns"><div class="stack">'+treePanel(area)+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
  panel(head('Записей в журнале')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
  (skills.length?panel(head('Мастерство')+skills.map(skillLine).join('')):'')+
  '</div></div>'

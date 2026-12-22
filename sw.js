@@ -1,4 +1,4 @@
-const version = "84d1b31b30f585464981"
+const version = "20261223-quick-add-1"
 const resources = [
   "index.html",
   "nexus.html",
