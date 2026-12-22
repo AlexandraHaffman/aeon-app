@@ -187,6 +187,11 @@ function dueText(t){
  if(!t.due||t.due===t.date)return ''
  return (t.due<today()?'Просрочено · ':t.due===today()?'Срок сегодня · ':'До ')+dateLabel(t.due)
 }
+function linkedTo(e,k){return e.parent===k||Array.isArray(e.alsoUnder)&&e.alsoUnder.includes(k)}
+function sharedAreas(a,parent){
+ const p=parent&&containers().find(x=>key(x)===parent)
+ return p?.aspects.includes(a)?[a,...p.aspects.filter(k=>k!==a)]:[a]
+}
 function containers(){
  return [...new Map(db.events.filter(e=>['topic','project'].includes(e.kind)).map(e=>[key(e),e])).values()]
 }
@@ -210,6 +215,7 @@ function quickContainer(a,kind,parent='',pickNode,exclude=''){
  field('Название','title','','text','autofocus required maxlength="90"')+
  select('Создать','kind',[['topic','Направление'],['project','Проект']],kind)+
  select('Куда добавить','parent',[['','В корень Аспекта'],...list],parent)+
+ select('Второй Аспект','second',[['','Нет'],...areas.filter(([k])=>k!==a)],'')+
  '<div class="hint" role="status"></div><p class="error" hidden role="alert"></p>'+
  '<button type="submit" style="background:#d6ccff;color:#15122b;font-weight:700;width:100%">'+(pickNode?'Создать и выбрать':'Создать и открыть')+'</button></form>'
  document.body.append(d)
@@ -224,6 +230,7 @@ function quickContainer(a,kind,parent='',pickNode,exclude=''){
    const title=f.title.value.trim().replace(/\s+/g,' '),kind=f.kind.value,parent=f.parent.value
    if(!title)throw Error('Введите название.')
    const node={id:id(),date:today(),title,kind,aspects:[a],weight:0,source:'aeon',structure:true}
+   if(f.second.value)node.aspects.push(f.second.value)
    if(parent)node.parent=parent
    if(kind==='project')Object.assign(node,{baseline:true,ongoing:true,progress:0})
    else if(parent)node.scoped=true
@@ -668,7 +675,7 @@ actions.done=k=>{
   return
  }
  if(['sport','learn','money','art','media','rest'].includes(t.a)&&t.type!=='morning')return eventEditor(null,t.a,t)
- const fact={id:id(),parent:t.parent,task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,type:t.type||(t.a==='home'?'routine':'job'),skill:t.a==='work'?'Рабочие задачи':''}
+ const fact={id:id(),parent:t.parent,task:k,title:t.title,kind:'activity',date:t.date,time:nowTime(),created:new Date().toISOString(),source:'aeon',aspects:sharedAreas(t.a,t.parent),weight:t.weight,type:t.type||(t.a==='home'?'routine':'job'),skill:t.a==='work'?'Рабочие задачи':''}
  save(v=>v.events.push(fact),'Выполнено')
 }
 actions.finish=()=>{
@@ -744,7 +751,7 @@ function countEditor(t,event){
   label('Заметка',textarea('note',event?.note||''))+
   (event?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
    const count=Number(f.count)
-   const result={id:event?.id||id(),parent:event?.parent||t.parent,task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:[t.a],weight:t.weight,time:f.time,note:f.note.trim(),count}
+   const result={id:event?.id||id(),parent:event?.parent||t.parent,task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:event?.aspects||sharedAreas(t.a,t.parent),weight:t.weight,time:f.time,note:f.note.trim(),count}
    if(words)Object.assign(result,{type:'write',words:count})
    if(posts)Object.assign(result,{type:'post',posts:count})
    if(t.a==='home')result.type='routine'
@@ -778,7 +785,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  '<details id="entryOptions"><summary>Дополнительно · <span id="entryDate">'+E(dateLabel(current))+'</span></summary>'+choices+
  '<div id="optionalMetrics"></div>'+
  (!primary&&(a!=='money'||kind!=='activity')?
- select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||container?.aspects[1]||'')+
+ select('Второй Аспект','second',[['','Нет'],...areaEntries],e.aspects?.[1]||container?.aspects[1]||(!event&&sharedAreas(a,t?.parent)[1])||'')+
  (!['rest','home','media'].includes(a)?field('Навык','skill',e.skill||'','text','maxlength="70" placeholder="По виду занятия"'):''):'')+
  pair(field('Дата','date',current,'date','max="'+today()+'" required '+(t?'readonly':'')),field('Время','time',e.time||(!event?nowTime():''),'time'))+
  label('Заметка',textarea('note',e.note,'Необязательно'))+'</details>'+
@@ -833,6 +840,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   }
   if(f.quality==='test'&&v.correct>(v.count||0))throw Error('Правильных ответов больше, чем заданий.')
   if(f.skill!=null&&ty!=='morning'&&k!=='topic')v.skill=f.skill.trim()||v.exercise||(k==='activity'?types[a][ty]:null)||v.title
+  if(['topic','project'].includes(k)&&Array.isArray(e.alsoUnder))v.alsoUnder=e.alsoUnder.filter(p=>p!==v.parent&&p!==key(v))
   if(k==='topic'){if(!event||e.structure)v.structure=true;if(e.scoped||(!event&&v.parent))v.scoped=true;v.weight=0;delete v.skill}
   if(f.task&&!t)v.weight=taskBy(f.task).weight
   if(!detailed){
@@ -851,7 +859,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
     const before=key(event),after=key(v)
     data.events=data.events.map(x=>x.id===v.id?v:x)
     if(before!==after&&v.kind==='project'&&!data.events.some(x=>key(x)===before))moveStart(data,before,after)
-    if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits])if(x.parent===before)x.parent=after
+    if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits]){if(x.parent===before)x.parent=after;if(Array.isArray(x.alsoUnder))x.alsoUnder=x.alsoUnder.map(p=>p===before?after:p)}
    }else data.events.push(v)
    if(a==='sport'&&['strength','run'].includes(v.type)&&getDay(data,v.date)?.status==='open'){
     const planned=data.tasks.find(x=>x.date===v.date&&x.cycle&&(!x.state||x.recovery))
@@ -1085,11 +1093,11 @@ P.addEventListener('change',e=>{
 })
 function family(root,projects=false){
  const ids=new Set([key(root)]),nodes=containers()
- for(const k of ids)for(const e of nodes)if(e.parent===k&&(projects||e.kind==='topic'))ids.add(key(e))
+ for(const k of ids)for(const e of nodes)if((e.parent===k||projects&&linkedTo(e,k))&&(projects||e.kind==='topic'))ids.add(key(e))
  return ids
 }
 function branchRow(x){
- const kids=containers().filter(e=>e.parent===key(x))
+ const kids=containers().filter(e=>linkedTo(e,key(x)))
  const count=db.events.filter(e=>['activity','record','achievement'].includes(e.kind)&&e.parent===key(x)).length
  const desc=x.kind==='project'?(x.ongoing?'В развитии':x.progress+'%'):x.language?'Языковой профиль':kids.length?'Вложено · '+kids.length:'Направление'
  return cardLink('branch',glyph(x.aspects[0]),E(x.title),desc+(count?' · Записей '+count:''),x.id)
@@ -1146,12 +1154,24 @@ actions.childLog=k=>{
  const x=db.events.find(e=>e.id===k)
  eventEditor(null,x.aspects[0],null,'activity',x)
 }
+actions.links=k=>{
+ const x=db.events.find(e=>e.id===k),ids=family(x,true)
+ const candidates=containers().filter(y=>key(y)!==x.parent&&!ids.has(key(y)))
+ modal('Связи · '+x.title,hint('В каких ещё разделах показывать эту карточку? Результаты останутся общими. Опыт начисляется один раз.')+
+ candidates.map((y,i)=>check('ref'+i,A[y.aspects[0]].name+' · '+y.title,linkedTo(x,key(y)))).join('')+
+ btn('branch','Назад',k,'link'),f=>{
+  const refs=candidates.filter((y,i)=>f['ref'+i]).map(key)
+  save(v=>{v.events.find(e=>e.id===k).alsoUnder=refs})
+  actions.branch(k)
+ })
+}
 actions.branch=k=>{
  const x=db.events.find(e=>e.id===k),all=containers(),parent=all.find(p=>key(p)===x.parent)
- const kids=all.filter(y=>y.parent===key(x)),ids=family(x,true)
+ const kids=all.filter(y=>linkedTo(y,key(x))),ids=family(x,true)
  const entries=db.events.filter(e=>['activity','record','achievement'].includes(e.kind)&&ids.has(e.parent)).sort((a,b)=>b.date.localeCompare(a.date))
  const linked=[...db.habits.filter(h=>!h.end),...db.tasks.filter(t=>!t.habit&&!t.state&&!model.complete.has(t.id))].filter(t=>ids.has(t.parent))
  modal(x.title,(parent?btn('branch','‹ '+E(parent.title),parent.id,'link'):'')+
+ all.filter(p=>p!==parent&&linkedTo(x,key(p))).map(p=>btn('branch','↗ '+E(p.title),p.id,'link')).join('')+
  sub(x.aspects.map(a=>A[a].name).join(' · '))+(x.language?vocabulary(x):'')+
  (x.kind==='project'?hint(x.ongoing?'В развитии · без конечного процента':'Готовность · '+x.progress+'%'):'')+
  btn('childLog',I('plus')+'Записать результат',k,'primary fill')+
@@ -1160,6 +1180,7 @@ actions.branch=k=>{
  btn('child','Расширенные настройки направления',k,'link')+btn('childProject','Расширенные настройки проекта',k,'link')+
  (linked.length?sub('В плане и расписании')+linked.map(t=>hint(E(planLabel(t)))).join(''):'')+
  sub('Результаты · '+entries.length)+entries.slice(0,30).map(eventLine).join('')+
+ btn('links','Связи с другими разделами',x.id,'secondary fill')+
  btn('event','Изменить карточку',x.id,'secondary fill'))
 }
 

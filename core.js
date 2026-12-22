@@ -86,17 +86,24 @@ export function derive(events,year='',until='',now=new Date()){
   n.mass=n.kind==='project'?1.5+5*n.history.reduce((peak,e)=>Math.max(peak,e.progress),0)/100:n.kind==='topic'?.35:0
   n.results=0;n.branches=0;n.glory=n.kind==='project'&&n.progress===100?1:0;n.last=''
   if(n.parent)pairs.push([n.parent,n.id,'topic'])
+  const refs=n.history.at(-1).alsoUnder
+  n.otherParents=Array.isArray(refs)?refs.filter(k=>nodes.has(k)&&k!==n.id&&k!==n.parent):[]
+  for(const k of n.otherParents)pairs.push([k,n.id,'topic'])
  }
  function roll(id,fn){
   const seen=new Set()
-  for(let n=nodes.get(id);n&&!seen.has(n.id);n=nodes.get(n.parent)){
+  const todo=[id]
+  while(todo.length){
+   const n=nodes.get(todo.pop())
+   if(!n||seen.has(n.id))continue
    seen.add(n.id);fn(n)
+   todo.push(n.parent,...n.otherParents)
   }
  }
  // Propagate only each object's own contribution. An indirect link never pays twice.
  for(const n of nodes.values())n.own=n.mass
- for(const n of nodes.values())if(n.parent){
-  roll(n.parent,p=>{if(p!==n){p.mass+=n.own;p.branches++}})
+ for(const n of nodes.values())if(n.parent||n.otherParents.length){
+  roll(n.id,p=>{if(p!==n){p.mass+=n.own;p.branches++}})
  }
  for(const e of sorted){
   if(e.baseline||e.kind==='topic')continue
