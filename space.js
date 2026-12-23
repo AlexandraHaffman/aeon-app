@@ -24,38 +24,73 @@ const flat={x:0,y:0,z:0}
 function surface(w,h=w){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c
 }
+// The overview uses cached light profiles. In close-up a sphere samples a
+// rotating surface map by longitude and latitude, with a luminous atmosphere.
 function starTexture(col,kind){
  const c=surface(256),ct=c.getContext('2d')
  ct.translate(128,128)
- function glow(radius,colors){
-  const g=ct.createRadialGradient(0,0,0,0,0,radius)
-  colors.forEach(([p,v])=>g.addColorStop(p,v))
-  ct.fillStyle=g;ct.fillRect(-radius,-radius,2*radius,2*radius)
- }
- glow(128,[[0,'#ffffff'],[.033,'#ffffff'],[.068,col+'ef'],[.16,col+'89'],[.33,col+'32'],[.65,col+'0d'],[1,col+'00']])
+ const g=ct.createRadialGradient(0,0,0,0,0,128)
+ for(const [p,v] of [[0,'white'],[.047,'#fff'],[.085,col+'ff'],[.15,col+'9c'],[.29,col+'3b'],[.54,col+'13'],[1,col+'00']])g.addColorStop(p,v)
+ ct.fillStyle=g;ct.fillRect(-128,-128,256,256)
  ct.globalCompositeOperation='lighter'
- const beams={
-  record:[[1.25,124,7],[1.25+pi/2,44,3]],
-  achievement:Array.from({length:3},(_,i)=>[pi*(i/3+.16),108,5]),
-  project:[[0,118,5],[pi/2,88,5]],
-  topic:[],month:[]
+ const rng=rand(col+kind)
+ function flare(angle,r,w,opacity){
+  ct.save();ct.rotate(angle);ct.scale(r,w)
+  const f=ct.createRadialGradient(0,0,0,0,0,1)
+  f.addColorStop(0,'white');f.addColorStop(.24,col+'ca');f.addColorStop(1,col+'00')
+  ct.globalAlpha=opacity;ct.fillStyle=f;ct.fillRect(-1,-1,2,2);ct.restore()
  }
- for(const [rot,len,w] of beams[kind]){
-  ct.save();ct.rotate(rot)
-  const g=ct.createLinearGradient(-len,0,len,0)
-  ;[[0,col+'00'],[.24,col+'bd'],[.5,'white'],[.76,col+'bd'],[1,col+'00']].forEach(x=>g.addColorStop(...x))
-  ct.fillStyle=g;ct.beginPath();ct.moveTo(-len,0);ct.lineTo(0,-w);ct.lineTo(len,0);ct.lineTo(0,w);ct.fill()
-  ct.restore()
- }
- if(kind==='topic'||kind==='project'){
-  ct.strokeStyle=col+'dd';ct.lineWidth=4
-  ct.beginPath()
-  if(kind==='topic')ct.ellipse(0,0,66,23,-.52,0,tau)
-  else ct.arc(0,0,43,0,tau)
-  ct.stroke()
- }
- glow(30,[[0,'white'],[.205,'white'],[.5,col+'70'],[1,col+'00']])
+ if(kind==='record')flare(1.25,127,5,1)
+ if(kind==='project'){flare(0,121,4,.9);flare(pi/2,67,3,.65)}
+ if(kind==='achievement')for(let i=0;i<3;i++)flare(i*pi/3+.18,123,4.6,1)
+ if(kind==='topic')for(let i=0;i<24;i++)flare(rng()*pi,35+rng()*48,1+rng()*3,.23)
  return c
+}
+function photosphere(id,col){
+ const rng=rand(id),rgb=col.match(/[\da-f]{2}/gi).map(v=>parseInt(v,16))
+ const N=224,map=new Float32Array(512*256),noise=new Float32Array(256*256)
+ for(let i=0;i<noise.length;i++)noise[i]=rng()
+ const sample=(x,y)=>noise[(x&255)+((y&255)<<8)]
+ function field(x,y){
+  const u=Math.floor(x),v=Math.floor(y),a=x-u,b=y-v
+  return mix(mix(sample(u,v),sample(u+1,v),a),mix(sample(u,v+1),sample(u+1,v+1),a),b)
+ }
+ for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+  const u=x+19*field(x/16,y/16)+5*field(x/4,y/4),v=y+21*field(x/16+80,y/16)+4*field(x/4+80,y/4)
+  map[x+512*y]=.30*field(u/16,v/16)+.24*field(u/8,v/8)+.22*field(u/4,v/4)+.16*field(u/2,v/2)+.08*rng()
+ }
+ const canvas=surface(N),ctx=canvas.getContext('2d'),img=ctx.createImageData(N,N),data=img.data
+ const points=[]
+ for(let i=0;i<N*N;i++){
+  const x=(i%N+.5-N/2)/108,y=(Math.floor(i/N)+.5-N/2)/108,r=Math.hypot(x,y)
+  if(r>1)continue
+  const z=Math.sqrt(1-r*r)
+  data[4*i+3]=255*Math.min(1,(1-r)*108)
+  points.push([4*i,Math.round(512*Math.atan2(x,z)/tau),Math.round(127+Math.asin(y)*80)*512,z])
+ }
+ const plumes=Array.from({length:180},()=>[rng()*tau,.08+rng()**4*.62,rng()*.31,rng()*tau])
+ let last=-1
+ return (dest,x,y,r,phase)=>{
+  const offset=Math.round(phase*512/tau)
+  if(last!==offset){
+   for(const [i,u,v,z] of points){
+    const value=map[v+((u+offset)&511)]
+    const heat=clamp((value-.54)*2.3+.59*z*z+.64*Math.pow(1-z,6),0,1)
+    for(let k=0;k<3;k++)data[i+k]=mix(rgb[k]*(.14+value*.93+.36*z),255,heat)
+   }
+   ctx.putImageData(img,0,0);last=offset
+  }
+  dest.save();dest.translate(x,y);dest.scale(r,r)
+  dest.strokeStyle=col;dest.lineWidth=.009
+  for(const [a,h,b,t] of plumes){
+   const angle=a+.11*Math.sin(phase+t),height=1+h*(.77+.23*Math.cos(phase*4+t))
+   dest.globalAlpha=.28+.22*Math.cos(t+phase)
+   dest.beginPath();dest.moveTo(.98*Math.cos(angle),.98*Math.sin(angle))
+   dest.quadraticCurveTo(height*Math.cos(angle-b),height*Math.sin(angle-b),Math.cos(angle+b),Math.sin(angle+b));dest.stroke()
+  }
+  dest.globalAlpha=1;dest.globalCompositeOperation='source-over'
+  dest.drawImage(canvas,-112/108,-112/108,224/108,224/108);dest.restore()
+ }
 }
 const dot=(ctx,x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()}
 const lerp3=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)})
@@ -140,6 +175,7 @@ export class Space{
    this.wake()
   }
   im.src='assets/gas.webp'
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&this.active)this.wake()})
   this.listen()
   new ResizeObserver(()=>this.resize()).observe(canvas)
   this.wake()
@@ -157,6 +193,9 @@ export class Space{
   if(!this.graph)return
   const cv=this.cv,b=cv.getBoundingClientRect()
   this.w=b.width;this.h=b.height
+  this.roof=Math.max(70,document.querySelector('header.chrome').getBoundingClientRect().bottom+24)
+  this.floor=Math.min(this.h-80,document.querySelector('footer .summary').getBoundingClientRect().top-25||this.h-150)
+  if(this.floor<this.roof+50)this.floor=this.h-120
   this.ratio=Math.min(devicePixelRatio||1,2)
   cv.width=this.w*this.ratio;cv.height=this.h*this.ratio
   this.l=getLayout(this.graph,this.w,this.h)
@@ -331,6 +370,8 @@ export class Space{
   else c.aim=u.aim
   this.time=t
   this.draw(t)
+  clearTimeout(this.pulse)
+  if(!moving&&this.active&&this.opts.motion&&!document.hidden)this.pulse=setTimeout(()=>this.wake(),66)
   if(moving||(this.flash&&t-this.flash.start<1600&&this.opts.motion))this.wake()
  }
  draw(t){
@@ -384,45 +425,46 @@ export class Space{
    let alpha=type==='time'?.235:type==='month'?.17:.09
    if(type==='topic'&&(p.n.aspects.length===2||q.n.aspects.length===2))alpha=.19
    if(!selected&&!opts.lines)alpha*=Math.min(1,86*l.scale*(big?.68:1)*z/Math.max(1,dist))
-   ctx.globalAlpha=selected?.91:opts.lines?(type==='time'?.63:.43)*Math.max(.32,Math.min(p.alpha,q.alpha)):(alpha+.14*detail)*Math.min(p.alpha,q.alpha)
+   ctx.globalAlpha=selected?.91:opts.lines?(type==='time'?.43:.27)*Math.max(.32,Math.min(p.alpha,q.alpha)):(alpha+.14*detail)*Math.min(p.alpha,q.alpha)
    let stroke=col
    if(col!==other){
     stroke=ctx.createLinearGradient(p.x,p.y,q.x,q.y);stroke.addColorStop(0,col);stroke.addColorStop(1,other)
    }
-   ctx.strokeStyle=stroke;ctx.lineWidth=selected?1.32:opts.lines?1:.82
+   ctx.strokeStyle=stroke;ctx.lineWidth=selected?1.32:opts.lines?.86:.72
    ctx.beginPath();ctx.moveTo(p.x,p.y)
    const d=type==='time'?.08:.025
    ctx.quadraticCurveTo((p.x+q.x)/2-(q.y-p.y)*d,(p.y+q.y)/2+(q.x-p.x)*d,q.x,q.y);ctx.stroke()
   }
   const basic=clamp(Math.sqrt(l.scale)*(big?.68:.97),.49,1.55)*Math.pow(z,.39)
-  const sorted=items.sort((p,q)=>p.z-q.z)
+  const sorted=items.sort((p,q)=>Number(p.n.id===active)-Number(q.n.id===active)||p.z-q.z)
   for(const p of sorted){
    const {x,y,n,hot,alpha,k}=p
    if(alpha>.25||opts.lines)this.hit.push(p)
    const double=n.aspects.length===2
    const size=basic*p.size*k*(hot?1.26:1)
-   const radius=(22+(p.hub?6:0)+n.glory*2)*size
+   const hero=active===n.id
+   const radius=(24+(p.hub?5:0)+n.glory*2)*Math.pow(size,.86)
+   const phase=opts.motion?t*.00016:0
+   if(hero&&this.sunId!==n.id){
+    this.sunId=n.id;this.suns=n.aspects.map(a=>photosphere(n.id+a,A[a].color))
+   }
    const effect=this.flash?.id===n.id&&opts.motion?(t-this.flash.start)/1450:2
    for(const [j,a] of n.aspects.entries()){
-    const X=x+(double?(j-.5)*10*basic:0),Y=y+(double?(.5-j)*4*basic:0)
+    const spread=hero?Math.min(64,w*.17):10*basic
+    const X=x+(double?(j-.5)*spread:0),Y=y+(double?(.5-j)*spread*.4:0)
     const r=radius*(effect<1?1+(this.flash.nova?3.3:.73)*Math.sin(pi*Math.pow(effect,.37)):1)
     ctx.globalAlpha=alpha*(hot||effect<1?1:n.kind==='month'?.72+.26*detail:n.light)
     const texture=this.textures[a][n.kind]??=starTexture(A[a].color,n.kind)
-    const extent=n.kind==='month'?r:Math.max(r,Math.min(22,r*1.5))
+    const extent=hero?(double?104:178):Math.max(r,Math.min(19,r*1.35))
     ctx.drawImage(texture,X-extent,Y-extent,2*extent,2*extent)
-    ctx.fillStyle=A[a].color;dot(ctx,X,Y,Math.max(.89,2.35*size))
-    ctx.fillStyle='#ffffff';dot(ctx,X,Y,Math.max(.58,1.55*size))
-    if(n.glory&&n.kind!=='month'){
-     ctx.globalAlpha=alpha*(.22+.1*n.glory);ctx.strokeStyle=A[a].color;ctx.lineWidth=.85
-     ctx.beginPath();ctx.ellipse(X,Y,Math.min(46,r*.32),Math.min(17,r*.115),-.49,0,tau);ctx.stroke()
-    }
-    if(p.hub||hot){
-     ctx.globalAlpha=.22*alpha;ctx.strokeStyle=A[a].color;ctx.lineWidth=.85;ctx.beginPath();ctx.arc(X,Y,r*.205,0,tau);ctx.stroke()
+    if(hero){
+     this.suns[j](ctx,X,Y,double?20:clamp(w*.117,26,56),phase+(opts.motion?cam.yaw:0))
+    }else{
+     ctx.fillStyle='#fff';dot(ctx,X,Y,Math.max(.75,1.56*size))
     }
    }
-   if(hot||effect<1){
-    ctx.globalAlpha=effect<1?1-effect:.85;ctx.strokeStyle='#e0e7ff';ctx.lineWidth=1
-    ctx.beginPath();ctx.arc(x,y,effect<1?effect*94:Math.max(15,10*size+7),0,tau);ctx.stroke()
+   if(effect<1){
+    ctx.globalAlpha=(1-effect)*.56;ctx.drawImage(this.textures[n.aspects[0]][n.kind],x-95*effect,y-95*effect,190*effect,190*effect)
    }
   }
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
@@ -432,24 +474,28 @@ export class Space{
   const z=this.cam.zoom,sm=this.l.portrait,labels=[],occupied=[]
   const add=(id,x,y,text,color,aspect,force=false)=>{
    const width=(aspect?32:12)+Math.min(text.length*(sm?8.2:9.4),224),h=sm?28:32
-   if(!force&&(x<9||x>this.w-9||y<70||y>this.h-(sm?143:91)))return
-   x=clamp(x,width/2+5,this.w-width/2-5);y=clamp(y,77,this.h-82)
-   if(this.active&&!force&&hot&&Math.abs(x-hot.x)<width*.5+29&&Math.abs(y-hot.y)<40)return
+   if(!force&&(x<9||x>this.w-9||y<this.roof||y>this.floor))return
+   x=clamp(x,width/2+5,this.w-width/2-5);y=clamp(y,this.roof,this.floor)
+   if(this.active&&!force&&hot&&Math.abs(x-hot.x)<width*.5+59&&Math.abs(y-hot.y)<70)return
    if(!force&&occupied.some(b=>Math.abs(b.y-y)<h&&Math.abs(b.x-x)<(b.width+width)*.5+6))return
    occupied.push({x,y,width});labels.push({id,x,y,text,color,aspect})
   }
   const hot=items.find(p=>p.hot)
-  if(hot)add(hot.n.id,hot.x,hot.y-(hot.hub?46:32),hot.n.title,A[hot.n.aspects[0]].color,null,true)
+  if(hot)add(hot.n.id,hot.x,hot.y-(this.active?84:34),hot.n.title,A[hot.n.aspects[0]].color,null,true)
   if(this.opts.labels){
    if(!this.active&&z<1.92&&!this.group){
     for(const {a,p,c,r} of centers){
      const delta=sm?Math.min(57,r*.85+8):Math.min(112,r*.76+16)
      if(p.x<0||p.x>this.w||p.y<0||p.y>this.h)continue
-     const top=sm?86:98, base=this.h-(sm?155:132)
+     const top=this.roof, base=this.floor
      let y=clamp(p.y+(c.up?-1:1)*delta,top,base)
-     if(p.y>base+36||p.y<top-38)continue
-     if(!sm&&z<1.2&&a!=='art'){
-      for(let i=0;i<5&&items.some(o=>Math.abs(o.x-p.x)<78&&Math.abs(o.y-y)<14);i++)y=clamp(y+(c.up?-8:8),top,base)
+     if(p.y>base+60||p.y<top-72)continue
+     const pad=A[a].name.length*4.5+22
+     const tx=clamp(p.x,pad,this.w-pad)
+     for(const dy of [0,-15,15,-30,30,-45,45,-60,60]){
+      const yy=y+dy
+      if(yy<top||yy>base||occupied.some(o=>Math.abs(o.x-tx)<pad+o.width/2&&Math.abs(o.y-yy)<32))continue
+      if(!items.some(o=>Math.abs(o.x-tx)<pad&&Math.abs(o.y-yy)<16)){y=yy;break}
      }
      add(a,p.x,y,A[a].name,A[a].color,a)
     }
