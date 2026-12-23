@@ -253,3 +253,26 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 .planTools .planShortcut[data-do=rotation] svg{color:#7fe3d3}
 .planTools .planShortcut:active{background:#a88cff33}
 @media(max-width:365px){.planTools{gap:6px}.planTools .planShortcut{gap:4px;font-size:12px}.planTools .planShortcut svg{width:16px;height:16px}}
+/* LINK */
+.linkPage{max-width:860px;margin:auto;padding-top:5px}
+.linkPage .pageTitle{margin-bottom:14px}
+.linkPage .pageTitle h1{letter-spacing:.065em;font-size:23px}
+.linkTabs{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 16px;padding:4px;gap:3px;border:1px solid var(--border);border-radius:18px;background:#111730}
+.linkTab{min-height:44px;font-size:13px;font-weight:650;color:var(--mute);line-height:1.2;padding:4px;border-radius:13px}
+.linkTab.active{background:linear-gradient(135deg,#8270dc,#553ca9);box-shadow:0 1px 14px #8061fc26;color:white}
+.linkSky{position:relative;background:radial-gradient(ellipse at 92% 80%,#8158ed4a,transparent 58%),linear-gradient(115deg,#101731ed,#1314318a),url(assets/spiral.webp) right center / cover;border-bottom:1px solid var(--border);margin:-18px -18px 18px;padding:23px 18px 14px}
+.linkSky small{letter-spacing:.12em;font-size:11px;color:#c5c6e8}
+.linkSky h2{margin-top:12px;font-size:23px}
+.linkNumber{display:flex;align-items:baseline;gap:10px;font-size:44px;font-weight:700}
+.linkNumber small{letter-spacing:0;font-size:14px}
+.linkPage .linkTop{padding:18px;overflow:hidden}
+.linkGrid{display:grid;gap:16px;align-items:start;grid-template-columns:1fr 1fr}
+.linkBars{display:flex;align-items:flex-end;justify-content:space-between;margin:16px 0 4px;gap:3px}
+.linkDay{flex-direction:column;justify-content:flex-end;flex:1;gap:7px;min-height:135px;color:#b9c3e1;font-size:12px;border-radius:10px;padding:5px 0}
+.linkDay b{color:#e9e9ff}
+.linkDay i{width:62%;max-width:36px;border-radius:7px 7px 3px 3px;background:linear-gradient(#c0aaff,#7050de)}
+.linkDay.marked{background:#a996ff24}
+.linkDay.marked i{background:linear-gradient(#87f9ef,#4384be)}
+.linkFilters{margin:18px 0 12px}
+.linkPage .row,.linkPage .compactLine{overflow-wrap:anywhere}
+@media(max-width:680px){.linkGrid{grid-template-columns:1fr}.linkTabs{grid-template-columns:.75fr 1.15fr .9fr 1.35fr}.linkTab{font-size:clamp(10px,2.95vw,13px);padding:3px 0;overflow-wrap:anywhere}}

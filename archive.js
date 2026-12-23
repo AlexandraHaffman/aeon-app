@@ -24,6 +24,12 @@ export function verify(db){
   if(!m||typeof m!=='object'||Array.isArray(m))bad()
   for(const [k,v] of Object.entries(m))if(!/^(text|topic|project):/.test(k)||k.length>320||!Number.isSafeInteger(v)||v<0||v>999999999)bad()
  }
+ if(db.linkOps!==undefined){
+  if(!Array.isArray(db.linkOps)||db.linkOps.some(o=>!o||!text(o.id,120)||!okDate(o.date)||!text(o.at,60)||!text(o.title,300)||!['auto','confirm','legacy','retro','note','skip'].includes(o.kind)||
+   o.code!=null&&!text(o.code,80)||o.undone!=null&&!text(o.undone,60)||
+   o.rows!=null&&(!Array.isArray(o.rows)||o.rows.some(r=>!r||!text(r.id,100)||!text(r.title,250)))||
+   ['auto','confirm','legacy'].includes(o.kind)&&!o.rows?.length)||new Set(db.linkOps.map(o=>o.id)).size!==db.linkOps.length)bad()
+ }
  if(db.timelineLink!==undefined){
   const l=db.timelineLink,ids=a=>Array.isArray(a)&&a.every(s=>text(s,100)&&/^[a-zA-Z0-9_-]+$/.test(s))&&new Set(a).size===a.length
   if(!l||!text(l.parent,240)||typeof l.enabled!=='boolean'||l.date!==''&&!okDate(l.date)||!Number.isSafeInteger(l.checked)||l.checked<0||l.checked>8640000000000000||!ids(l.seen)||!ids(l.visible)||!Array.isArray(l.pending)||l.pending.some(r=>!r||!text(r.title,180))||!ids(l.pending.map(r=>r.id)))bad()
@@ -114,6 +120,18 @@ export function combine(left,right){
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
+ if(right.linkOps||db.linkOps){
+  const own=new Map((db.linkOps||[]).map(o=>[o.id,o]))
+  for(const o of right.linkOps||[]){
+   const local=own.get(o.id)
+   if(local&&!!local.undone!==!!o.undone)throw Error('В одной копии отменено начисление LINK. Выберите полное восстановление нужной копии.')
+   if(!local){
+    if(o.code&&!o.undone&&[...own.values()].some(p=>!p.undone&&p.code===o.code))throw Error('Эта работа уже учтена в другой копии LINK.')
+    own.set(o.id,o)
+   }
+  }
+  db.linkOps=[...own.values()]
+ }
  if(right.timelineLink){
   if(!db.timelineLink)db.timelineLink=structuredClone(right.timelineLink)
   else{

@@ -370,8 +370,8 @@ export function build(db,now=today()){
    let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
    const counter=taskIndex.get(e.task)
    const micro=counter?.microCount===true&&counter.countGoal&&counter.a==='art'&&a==='art'
-   if(micro){
-    const ref=counter.parent||counter.habit||counter.id
+   if(micro||e.retroCount===true&&e.source==='aeon-link'&&e.parent){
+    const ref=e.retroCount?e.parent:counter.parent||counter.habit||counter.id
     const used=counterXP.get(ref)||0
     credit=Math.min(5-used,Math.floor(e.count||0))
     counterXP.set(ref,used+credit)

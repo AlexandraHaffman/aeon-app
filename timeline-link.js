@@ -1,4 +1,5 @@
 // AEON LINK: read public data only. No account, journal or query parameters.
+import {record,preserve} from './link-book.js'
 import {key} from './core.js'
 import {id} from './archive.js'
 import {available,addScheduled,getDay} from './engine.js'
@@ -70,12 +71,15 @@ export function taskFor(db,date){
 function credit(db,date,items,auto){
  const link=db.timelineLink,topic=linkTarget(db),t=taskFor(db,date)
  if(!topic||!t||!items.length)throw Error('Нужна активная задача счётчика за этот день.')
+ preserve(db)
  let event=db.events.find(e=>e.task===t.id)
  if(!event){
   event={id:id(),task:t.id,title:t.title,kind:'activity',date,parent:t.parent,aspects:[...topic.aspects],weight:t.weight,
    type:'world',skill:'Миростроение',created:new Date().toISOString(),source:'aeon-link',count:0,note:''}
   db.events.push(event)
  }
+ const manual=event.source==='aeon-link'?0:(event.count||0)-(event.timelineIds?.length||0)
+ record(db,auto?'auto':'confirm',date,event.title,{event:event.id,rows:items,manual})
  event.count=(event.count||0)+items.length
  event.timelineIds=[...(event.timelineIds||[]),...items.map(e=>e.id)]
  if(event.source==='aeon-link')event.note=('AEON LINK · '+[event.note.replace(/^AEON LINK · /,''),...items.map(e=>e.title)].filter(Boolean).join(' • ')).slice(0,1000)
@@ -85,16 +89,18 @@ export function resolve(db,ids,date){
  const l=db.timelineLink,chosen=new Set(ids),rows=l.pending.filter(e=>chosen.has(e.id))
  if(!rows.length)throw Error('Отметьте события.')
  if(date)credit(db,date,rows,false)
+ else record(db,'skip',l.date||new Date().toISOString().slice(0,10),'Пропущено без XP',{rows})
  l.pending=l.pending.filter(e=>!chosen.has(e.id))
 }
 export function reconcile(db,items,date){
  const l=db.timelineLink
  if(!l?.enabled||!linkTarget(db))throw Error('Проверьте направление и счётчик в AEON LINK.')
  const seen=new Set(l.seen),now=new Set(items.map(e=>e.id))
- const fresh=items.filter(e=>!seen.has(e.id))
+ const booked=new Set(db.events.flatMap(e=>e.timelineIds||[]))
+ const fresh=items.filter(e=>!seen.has(e.id)&&!booked.has(e.id))
  const removed=l.visible.some(k=>!now.has(k))
  const t=taskFor(db,date),event=t&&db.events.find(e=>e.task===t.id)
- const safe=l.date===date&&!removed&&!l.pending.length&&fresh.length<=25&&
+ const safe=!l.reviewOnly&&l.date===date&&!removed&&!l.pending.length&&fresh.length<=25&&
   t&&getDay(db,date)?.status==='open'&&available(db,date,'art')&&
   (!event||event.source==='aeon-link'&&event.count===event.timelineIds?.length)&&
   !db.events.some(e=>e.date===date&&e.parent===l.parent&&e.count&&e.task!==t.id)
