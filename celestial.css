@@ -494,3 +494,22 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
  .scenePage[data-scene=work] .trackHero{background-position:82% 50%}
  .scenePage[data-scene=art] .trackHero{background-position:69% 50%}
 }
+
+.hero.landscape{min-height:clamp(226px,33vw,394px);background:#101627}
+.coast,.landscape:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2;object-fit:cover;object-position:72% 43%}
+.landscape:after{content:"";z-index:-1;background:linear-gradient(90deg,#060b1ceb,#080e20a8 39%,transparent 73%),linear-gradient(0deg,#060a1a66,transparent 36%)}
+.landscape .date,.landscape p{color:#edefff}
+.landscape h1{overflow-wrap:anywhere;text-wrap:balance}
+.landscape h1.long{font-size:clamp(20px,3vw,34px)}
+.weather{position:absolute;bottom:12px;right:14px;font-size:12px;padding:8px 12px;border:1px solid #ffffff36;border-radius:22px;background:#060b1caa;color:white;backdrop-filter:blur(8px)}
+.weather:before{content:"";position:absolute;inset:-6px}
+.vista{display:block;width:100%;aspect-ratio:2;object-fit:cover;border-radius:16px;margin-bottom:16px}
+.forecast{display:grid;grid-template-columns:repeat(4,1fr);margin:8px 0;gap:3px}
+.forecast button{min-height:42px;font-size:clamp(11px,3.35vw,15px);border-radius:14px;color:#c9cce6}
+.forecast [aria-pressed=true]{color:white;background:#9c85fc40;box-shadow:inset 0 0 0 1px #b19dff77}
+@media(max-width:660px){
+ .weather{right:9px;bottom:10px;font-size:10px;padding:7px 8px}
+ .landscape:after{background:linear-gradient(90deg,#060b1cd9,#080d218c 51%,transparent 78%),linear-gradient(0deg,#060a1a66,transparent 40%)}
+ .landscape .inline{max-width:calc(100vw - 175px)}
+ .landscape .coast{object-position:76% 45%}
+}

@@ -1,4 +1,4 @@
-const version = "20261223-aspects-1"
+const version = "20261223-horizon-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -31,6 +31,22 @@ const resources = [
   "assets/dial.svg",
   "assets/engraving.svg",
   "assets/meridians.svg",
+  "assets/horizon-0-0.webp",
+  "assets/horizon-0-1.webp",
+  "assets/horizon-0-2.webp",
+  "assets/horizon-0-3.webp",
+  "assets/horizon-1-0.webp",
+  "assets/horizon-1-1.webp",
+  "assets/horizon-1-2.webp",
+  "assets/horizon-1-3.webp",
+  "assets/horizon-2-0.webp",
+  "assets/horizon-2-1.webp",
+  "assets/horizon-2-2.webp",
+  "assets/horizon-2-3.webp",
+  "assets/horizon-3-0.webp",
+  "assets/horizon-3-1.webp",
+  "assets/horizon-3-2.webp",
+  "assets/horizon-3-3.webp",
   "assets/athletics.webp",
   "assets/work.webp",
   "assets/learn.webp",

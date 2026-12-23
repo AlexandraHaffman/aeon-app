@@ -7,7 +7,7 @@ import {parentField,bindParent} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
-import {act,ico,I,cosmos,sigil} from './visual.js'
+import {act,ico,I,sigil} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
 import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
@@ -272,13 +272,59 @@ function bindTaskParent(parent){
 
  attachParent({kind:'activity',parent},()=>[form.elements.a.value])
 }
+const seasons=['Зима','Весна','Лето','Осень'], lights=['Рассвет','День','Закат','Ночь']
+const lightHours=[[7,10,16,19],[6,9,18,21],[4,8,20,23],[6,9,17,20]]
+function landscapeNow(){
+ const s=Math.floor(Number(selected.slice(5,7))%12/3)
+ const h=new Date().getHours()
+ return [s,(lightHours[s].filter(t=>h>=t).length+3)%4]
+}
+const coast=(s,l)=>'assets/horizon-'+s+'-'+l+'.webp'
+const weatherLabel=(s,l)=>seasons[s]+' · '+lights[l]
+function coastPanorama(){
+ const [s,l]=landscapeNow()
+ return '<img class="coast" alt="" fetchpriority="high" src="'+coast(s,l)+'">'+act('landscapes',weatherLabel(s,l),'weather')
+}
+function relight(){
+ const hero=document.querySelector('.hero.landscape')
+ if(!hero||document.hidden)return
+ const [s,l]=landscapeNow(),src=coast(s,l),old=hero.querySelector('.coast:not(.previous)')
+ if(old.getAttribute('src')===src)return
+ const img=new Image()
+ img.alt='';img.className='coast'
+ img.onload=()=>{
+  if(!old.isConnected||coast(...landscapeNow())!==src)return
+  old.replaceWith(img)
+  hero.querySelector('.weather').textContent=weatherLabel(s,l)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   img.before(old);old.className='coast previous'
+   img.animate([{opacity:0},{opacity:1}],1600).onfinish=()=>old.remove()
+  }
+ }
+ img.src=src
+}
+window.addEventListener('pageshow',relight)
+document.addEventListener('visibilitychange',relight)
+setInterval(relight,30000)
+actions.landscapes=()=>{
+ const state=landscapeNow()
+ const rows=[seasons,lights].map((labels,row)=>'<div class="forecast">'+labels.map((v,i)=>'<button type="button" data-row="'+row+'" data-pick="'+i+'">'+v+'</button>').join('')+'</div>').join('')
+ modal('Пейзажи Горизонта','<img class="vista" alt="">'+rows+'<p class="muted">Сезон зависит от выбранной даты, свет — от местного времени на устройстве. Здесь можно посмотреть любое сочетание.</p>')
+ const preview=B.querySelector('.vista')
+ function show(){
+  preview.src=coast(...state);preview.alt=weatherLabel(...state)
+  B.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',state[b.dataset.row]===Number(b.dataset.pick)))
+ }
+ B.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{state[b.dataset.row]=Number(b.dataset.pick);show()})
+ show()
+}
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
  const date=cap(weekday(selected))+', '+todayLabel(selected)
  const main=over?'Итоги дня':open?(quest?E(planLabel(quest)):'План на день'):selected<today()?'Пропущенный день':'Новый день'
  const msg=over?(day.score==null?'Данных для оценки пока мало':rank(day.score)+' · '+day.score+' из 100')+'<span class="dayXP">+'+fmt(day.xp)+' XP</span>':open?(quest?(model.complete.has(quest.id)?'Главный квест выполнен':A[quest.a].name+' · Главный квест'):'Выберите одну главную задачу.'):selected<today()?'Сохраните то, что помните.':'Отметьте сон и выберите главный квест.'
  const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
- const hero='<section class="hero">'+cosmos(day.hp)+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1>'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
+ const hero='<section class="hero landscape">'+coastPanorama()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
  const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleep(d)==null?'—':mins(sleep(d)))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
  const tasks=day.tasks.filter(t=>t.state!=='cancelled')
  const pending=tasks.filter(t=>!t.state&&!model.complete.has(t.id)&&available(db,t.date,t.a))
