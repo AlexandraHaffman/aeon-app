@@ -383,3 +383,56 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
 .themeStone{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 30% 23%,white 0%,var(--tone) 24%,#131832 72%);box-shadow:0 0 11px color-mix(in srgb,var(--tone) 37%,transparent)}
 #releaseBuild{min-width:0;overflow-wrap:anywhere}
 #releaseBuild .pill{white-space:normal;text-align:right}
+
+/* Athletics */
+.areaCard[data-id=sport]{
+ background:linear-gradient(90deg,#140f21 0%,#130e20dc 39%,#170b17a1 65%,#13091b24 95%) padding-box,
+ url(assets/athletics.webp) right 54%/85% auto no-repeat padding-box,
+ linear-gradient(120deg,#472337,#0c1022) padding-box,linear-gradient(135deg,#d85668,#463041 52%,#9a2c46) border-box
+}
+.areaCard[data-id=sport]:before{display:none}
+.areaCard[data-id=sport] .legend{text-shadow:0 1px 5px #090816}
+.areaCard[data-id=sport] .meta{color:#ffabb2}
+.trackPage{--accent:#ff939e;--rich:#dc334e}
+.trackHero{
+ margin:6px 0 var(--s);border-radius:var(--rad);border:1px solid #fc8e9d45;
+ background:linear-gradient(90deg,#070c18d9,#07091662 38%,transparent 65%),url(assets/athletics.webp) 62% 52%/cover no-repeat,#10101e;
+ min-height:clamp(207px,36vw,398px);padding:clamp(18px,3vw,42px);
+ display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(20px,3vw,34px);
+ box-shadow:inset 0 -18px 34px #07091474,0 12px 35px #22030b38
+}
+.trackName{display:flex;align-items:center;gap:9px}
+.trackName .glyph{width:clamp(33px,4.2vw,55px);height:auto;filter:drop-shadow(0 0 7px #ff35596b)}
+.trackName h1{font-size:clamp(27px,4.3vw,53px);letter-spacing:-.043em}
+.trackStatus{max-width:54%;text-shadow:0 2px 6px #000}
+.trackStatus small{font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ff9fa9;font-size:clamp(11px,1.3vw,14px)}
+.trackStatus b{display:block;font-size:clamp(18px,2.4vw,27px);line-height:1.16;margin-top:5px}
+.trackHero .primary{background:linear-gradient(120deg,#de2b46,#ad142f);color:#fff;border:1px solid #ff7b8d8a;box-shadow:0 4px 19px #e5123940,inset 0 1px #fff3;min-height:44px;padding-inline:20px}
+.trackPlan,.trackSummary,.trackRecords{background:radial-gradient(ellipse at 0 0,#45203380,transparent 71%) padding-box,linear-gradient(135deg,#161424,#0c1020) padding-box,linear-gradient(140deg,#9e4359,#2d273f 70%) border-box}
+.trackPlan .line button{min-height:44px}
+.trackPlan>.line{margin-top:-7px}
+.trackPlan .trainingStrip{margin:8px 0}
+.trackPlan .trainingStrip span{padding:10px 0;border-radius:12px}
+.trackPlan .trainingStrip .run{background:#ff304221;color:#ff9ba2}
+.trackPlan .trainingStrip .strength{background:#ff815318;color:#ffc1a8}
+.trackPlan .trainingStrip span:first-child{box-shadow:inset 0 0 0 1px #ff8598}
+.trackPlan .trainingStrip b{font-size:clamp(14px,3.8vw,19px);color:#fff}
+.trackCycle.link{width:100%;justify-content:space-between;margin-bottom:-8px;min-height:44px}
+.trackCycle svg{width:16px}
+.trackRanges{display:flex;gap:5px;margin:12px 0 15px;padding:3px;border-radius:14px;background:#070a18b3}
+.trackRanges button{flex:1;min-height:42px;font-size:13px;border-radius:11px;color:#c6cbe2;font-weight:700}
+.trackRanges [aria-pressed=true]{background:linear-gradient(135deg,#93243c,#591628);box-shadow:inset 0 0 0 1px #ff637d6b;color:white}
+.trackNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.trackNumbers .stat{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding:3px;background:none;border:0;border-radius:0}
+.trackNumbers .stat+.stat{border-left:1px solid #ded5ff26}
+.trackNumbers b{font-size:clamp(19px,5.6vw,29px);line-height:1.14;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.trackNumbers em{font-size:.64em;font-style:normal;color:#ffabb5}
+.trackNumbers small{font-size:clamp(11px,3vw,13px);color:#bfc2d9}
+.trackRecords .line>svg{color:#ffc177}
+@media(max-width:480px){
+ .trackHero{background-position:63% 50%;gap:17px}
+ .trackPlan .trainingStrip span{font-size:clamp(10px,2.8vw,12px)}
+}
+@media(max-width:360px){.trackHero{padding:15px;min-height:193px}.trackName h1{font-size:24px}.trackStatus b{font-size:17px}}
+.areaCard[data-id=sport] .legend small{max-width:18ch;line-height:1.28}
+@media(min-width:480px){.areaCard[data-id=sport]{background-size:auto,auto 138%,auto,auto}}

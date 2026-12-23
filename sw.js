@@ -1,4 +1,4 @@
-const version = "20261223-artifacts-1"
+const version = "20261223-athletics-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -31,6 +31,7 @@ const resources = [
   "assets/dial.svg",
   "assets/engraving.svg",
   "assets/meridians.svg",
+  "assets/athletics.webp",
   "assets/veil.webp",
   "assets/sky.webp",
   "assets/gas.webp",

@@ -142,7 +142,7 @@ function nav(p,a=''){
  close();page=p
  if(p==='area')area=a
  document.title='AEON · '+(pages[p]||A[area]?.name)
- history.replaceState(null,'','./?page='+(page==='area'?'areas':page))
+ history.replaceState(null,'','./?page='+(page==='area'?(area==='sport'?'areas&aspect=sport':'areas'):page))
  draw();window.scrollTo(0,0)
 }
 function draw(){
@@ -325,7 +325,7 @@ function trainingStrip(){
  if(!h||h.date>today())return ''
  return act('rotation',workoutForecast(db,today()).map(r=>{
   const label=r.type?(r.type==='run'?'Бег':'Сила'):r.paused?'Пауза':'Отдых'
-  return '<span class="'+(r.done?'logged':r.type?'scheduled':'pause')+'" aria-label="'+dateLabel(r.date)+' · '+label+(r.done?' · выполнено':'')+'"><small>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][dow(r.date)]+'</small><b>'+(r.done?'✓ ': '')+Number(r.date.slice(-2))+'</b>'+label+'</span>'
+  return '<span class="'+(r.done?'logged':r.type?'scheduled '+r.type:'pause')+'" aria-label="'+dateLabel(r.date)+' · '+label+(r.done?' · выполнено':'')+'"><small>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][dow(r.date)]+'</small><b>'+(r.done?'✓ ': '')+Number(r.date.slice(-2))+'</b>'+label+'</span>'
  }).join(''),'trainingStrip')
 }
 function rotationButton(){
@@ -777,12 +777,12 @@ function countEditor(t,event){
    },fmt(count)+' / '+fmt(t.countGoal)+' '+t.countUnit)
   },event?'Сохранить изменения':'Записать')
 }
-function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity',container=null){
+function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity',container=null,preset=null){
  if(event?.retroCount){const op=db.linkOps?.find(o=>o.event===event.id&&!o.undone);if(op)return actions.linkDetail(op.id)}
  if(event?.task)t=taskBy(event.task)
  if(t?.countGoal)return countEditor(t,event)
- const e=event||{},primary=!!t&&t.type==='morning',type=e.type||(a==='art'&&planLabel(t)==='Миростроение'?'world':t?.type)||(a==='sport'&&t&&/силов/i.test(t.title)?'strength':container&&a==='learn'&&!/испан/i.test(container.title)&&!containers().some(p=>p.language&&/испан/i.test(p.title)&&family(p).has(key(container)))?'course':container&&a==='art'?'other':Object.keys(types[a])[0]),kind=e.kind||initial
- const current=e.date||t?.date||(container?today():selected)
+ const e=event||{},primary=!!t&&t.type==='morning',type=e.type||preset?.type||(a==='art'&&planLabel(t)==='Миростроение'?'world':t?.type)||(a==='sport'&&t&&/силов/i.test(t.title)?'strength':container&&a==='learn'&&!/испан/i.test(container.title)&&!containers().some(p=>p.language&&/испан/i.test(p.title)&&family(p).has(key(container)))?'course':container&&a==='art'?'other':Object.keys(types[a])[0]),kind=e.kind||initial
+ const current=e.date||t?.date||preset?.date||(container?today():selected)
  const detailed=!!e.type||!event||e.source==='aeon'
  const areaEntries=aspects.filter(o=>o.id!==a).map(o=>[o.id,o.name])
  const typeName=({money:'Операция',home:'Дело',media:'Активность',work:'Тип работы',art:'Направление',rest:'Вид отдыха'})[a]||'Занятие'
@@ -1358,6 +1358,48 @@ actions.branch=k=>{
  btn('event','Изменить карточку',x.id,'secondary fill'))
 }
 
+let sportRange='7'
+function sportHero(events){
+ const date=today(),h=cycleHabit(db)
+ const latest=events.find(e=>e.date===date&&isWorkout(e))
+ const forecast=h&&h.date<=date?workoutForecast(db,date,1)[0]:null
+ const pending=db.tasks.find(t=>t.date===date&&t.a==='sport'&&!t.state&&!t.countGoal&&['strength','run'].includes(t.type)&&!model.complete.has(t.id))
+ const paused=!available(db,date,'sport')
+ const fixed=!forecast&&!getDay(db,date)&&dueHabits(db,date).find(t=>t.a==='sport'&&['strength','run'].includes(t.type)&&!t.recovery)
+ const planned=paused||closed(getDay(db,date))?null:pending?.type||forecast?.type||fixed?.type
+ const label=latest?'Выполнено':planned?'В плане':paused?'Пауза':forecast?'Отдых':'Сегодня'
+ const detail=latest?(latest.type==='run'&&latest.distance?fmt(latest.distance)+' км':workoutName(latest.type)):planned?workoutName(planned):todayLabel(date)
+ return '<section class="trackHero"><div class="trackName">'+glyph('sport')+'<h1>Атлетика</h1></div>'+
+  '<div class="trackStatus"><small>'+label+'</small><b>'+detail+'</b></div>'+
+  btn('sportEntry',I('plus')+'Запись',planned||'','primary')+'</section>'
+}
+actions.sportEntry=v=>{
+ eventEditor(null,'sport',null,'activity',null,{date:today(),type:['run','strength'].includes(v)?v:null})
+}
+function sportResults(events){
+ const filtered=events.filter(e=>e.date<=today()&&(sportRange==='all'||e.date>=shift(today(),1-Number(sportRange))))
+ const totals=tally(filtered)
+ const distance=totals.distance
+ return '<div class="trackStats">'+head('Результаты')+
+  '<div class="trackRanges">'+[['7','7 дней'],['30','30 дней'],['all','Всё время']].map(([value,label])=>'<button type="button" data-do="sportRange" data-id="'+value+'" aria-pressed="'+(value===sportRange)+'">'+label+'</button>').join('')+'</div>'+
+  '<div class="trackNumbers" aria-live="polite">'+stat('Бег',fmt(distance)+'<em> км</em>')+stat('Повторения',fmt(totals.volume))+stat('Занятия',fmt(totals.training))+'</div></div>'
+}
+actions.sportRange=v=>{
+ if(!['7','30','all'].includes(v))return
+ sportRange=v
+ const box=P.querySelector('.trackStats')
+ if(!box)return
+ const events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes('sport'))
+ box.outerHTML=sportResults(events)
+ P.querySelector('.trackRanges [aria-pressed=true]').focus({preventScroll:true})
+}
+function sportPanel(events){
+ const strip=trainingStrip(),records=events.filter(e=>e.kind==='record').slice(0,5)
+ const plan=head(strip?'Ближайшие 7 дней':'План тренировок',btn('weekPlan',I('calendar')+'План','','link'))+
+  (strip?strip+btn('rotation','Прогноз цикла '+I('next'),'','link trackCycle'):rotationButton())
+ return panel(plan,'trackPlan')+panel(sportResults(events),'trackSummary')+
+  (records.length?panel(head('Личные рекорды',I('cup'))+records.map(eventLine).join(''),'trackRecords'):'')
+}
 function aspectPage(){
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
  const [start,end]=bounds(today(),'week'),week=events.filter(e=>inside(e.date,start,end)),all=tally(events)
@@ -1371,7 +1413,6 @@ function aspectPage(){
   more=head('Финансы за месяц')+sub('Свободный остаток по журналу')+'<strong class="cashFocus">'+rub(cash)+'</strong>'+moneyGrid(m)+sub('Резерв · '+rub(m.reserve)+' из '+rub(db.settings.reserve))+bar(m.reserve,db.settings.reserve)+sub('Буфер · '+rub(m.buffer)+' из '+rub(db.settings.buffer))+bar(m.buffer,db.settings.buffer)+
   [...new Set(monthEvents.filter(e=>e.type==='expense').map(e=>e.category))].map(cat=>'<div class="line compactLine">'+E(cat)+'<b>'+rub(sum(monthEvents.filter(e=>e.category===cat&&e.type==='expense'),e=>e.amount))+'</b></div>').join('')
  }
- if(area==='sport')more=head('Тренировки')+rotationButton()+trainingStrip()+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
   const profile=containers().find(x=>x.language&&x.aspects.includes(area)&&/испан/i.test(x.title))
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
@@ -1392,8 +1433,8 @@ function aspectPage(){
  }).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
- return '<div class="aspectInside" style="--tone:'+a.color+'">'+backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
- '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more,'focusArea')+treePanel(area)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
+ return '<div class="aspectInside '+(area==='sport'?'trackPage':'')+'" style="--tone:'+a.color+'">'+backTo('areas')+(area==='sport'?sportHero(events):pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary')))+
+ '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+treePanel(area)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
  panel(head('Записей в журнале')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
  (skills.length?panel(head('Мастерство')+skills.map(skillLine).join('')):'')+
  '</div></div></div>'
@@ -2090,7 +2131,8 @@ try{
  refresh()
  const p=url.searchParams.get('page')
  if(p==='link'&&url.searchParams.get('view')==='recap'){linkTab='history';linkView='recap'}
- nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
+ if(p==='areas'&&url.searchParams.get('aspect')==='sport')nav('area','sport')
+ else nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
  if(url.searchParams.has('setup'))actions.setup()
  else if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
  const edit=db.events.find(e=>e.id===url.searchParams.get('edit'))
