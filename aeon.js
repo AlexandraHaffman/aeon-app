@@ -1,4 +1,4 @@
-import {medal} from './medals.js'
+import {medal,collection,tint,inspect} from './medals.js'
 import {recap,days} from './link-recap.js'
 import {operations,undoOperation,retrospective,handled} from './link-book.js'
 import {fetchTimeline,isTimeline,connect,linkTarget,taskFor,reconcile,resolve} from './timeline-link.js'
@@ -288,11 +288,11 @@ function horizon(){
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+progressView(day)+
  (selected===today()&&!over?planTools():'')+
  (selected===today()&&open&&spanishOffer(db,selected)?.suggested?btn('planSpanish',I('plus')+'Испанский на сегодня','','quiet'):'')+
- tasks.slice().sort(taskOrder).map(taskLine).join('')+
+ tasks.slice().sort((a,b)=>Number(model.complete.has(a.id))-Number(model.complete.has(b.id))||taskOrder(a,b)).map(taskLine).join('')+
  suggestions.map(h=>cardLink('start',glyph(h.a),h.recovery?'День отдыха':E(planLabel(h)),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
  (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
- (!over&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
+ (!over&&!open&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
  (reminders.length?cardLink('backlog',I('clock'),'Осталось с прошлых дней',reminders.length+' '+plural(reminders.length,'задача','задачи','задач')):'')+
  (open&&!(quest&&model.complete.has(quest.id))?btn('finish',I('moon')+'Завершить день'+(pending.length?' · '+pending.length+' в плане':''),'','secondary fill'):''),'planPanel')
  const fast=panel(head('Быстрая запись',ico('quick','plus','Все записи'))+'<div class="picks">'+shortcuts(db.settings).map(a=>areaControl('log',a,quickLabels[a],'tiny')).join('')+'</div>','quickPanel')
@@ -319,6 +319,14 @@ function planTools(){
 function planLabel(t){
  if(t?.a==='art'&&!t.wordGoal&&/^мир\s*·\s*хронология,\s*.+\s+или\s+персонаж$/iu.test((t.title||'').trim()))return 'Миростроение'
  return t?.title
+}
+function trainingStrip(){
+ const h=cycleHabit(db)
+ if(!h||h.date>today())return ''
+ return act('rotation',workoutForecast(db,today()).map(r=>{
+  const label=r.type?(r.type==='run'?'Бег':'Сила'):r.paused?'Пауза':'Отдых'
+  return '<span class="'+(r.done?'logged':r.type?'scheduled':'pause')+'" aria-label="'+dateLabel(r.date)+' · '+label+(r.done?' · выполнено':'')+'"><small>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][dow(r.date)]+'</small><b>'+(r.done?'✓ ': '')+Number(r.date.slice(-2))+'</b>'+label+'</span>'
+ }).join(''),'trainingStrip')
 }
 function rotationButton(){
  const h=cycleHabit(db),date=today()
@@ -375,13 +383,13 @@ function factInfo(e){
 }
 function eventLine(e){
  const gain=model.paid.get(e.id)
- return cardLink('event',glyph(e.aspects[0]),E(e.title),E((e.date===selected&&page==='home'?e.time||A[e.aspects[0]].name:dateLabel(e.date))+(factInfo(e)?' · '+factInfo(e):'')),e.id,gain?'<span class="value">+'+gain+' XP</span>':I('next'))
+ return cardLink('event',glyph(e.aspects[0]),E(e.title),E((page==='log'?[e.time,A[e.aspects[0]].name,kinds[e.kind]].filter(Boolean).join(' · '):e.date===selected&&page==='home'?e.time||A[e.aspects[0]].name:dateLabel(e.date))+(factInfo(e)?' · '+factInfo(e):'')),e.id,gain?'<span class="value">+'+gain+' XP</span>':I('next'))
 }
-const noteLine=n=>cardLink('note',I('book'),E(n.title),E(dateLabel(n.date)+' · '+(n.tone||'Нейтральное')),n.id)
+const noteLine=n=>cardLink('note',I('book'),E(n.title),E((page==='log'?'':dateLabel(n.date)+' · ')+(n.tone||'Нейтральное')),n.id)
 actions.nav=nav;actions.area=a=>nav('area',a)
 actions.close=close
 actions.guide=k=>openGuide(k)
-actions.more=()=>modal('AEON',linkRow()+cardLink('weekPlan',I('calendar'),'План недели','Занятия по дням недели')+cardLink('diagnostics',I('chart'),'Диагностика','Скопировать JSON для диалога')+cardLink('setup',I('orbit'),'Настроить AEON','Пошаговая настройка')+cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','vault','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
+actions.more=()=>modal('AEON',cardLink('nav',I('cup'),'Сокровищница','Награды и инвентарь','vault')+linkRow()+cardLink('weekPlan',I('calendar'),'План недели','Занятия по дням недели')+cardLink('diagnostics',I('chart'),'Диагностика','Скопировать JSON для диалога')+cardLink('setup',I('orbit'),'Настроить AEON','Пошаговая настройка')+cardLink('guide',I('book'),'Руководство','С чего начать и как пользоваться AEON')+['history','log','shop','profile','settings'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join('')+cardLink('habits',I('repeat'),'Привычки и расписание')+cardLink('intervals',I('calendar'),'Интервалы'))
 actions.date=date=>{if(date>today())return actions.agenda();selected=date;refresh();nav('home')}
 actions.chooseDate=()=>modal('День',field('Дата','date',selected,'date','required max="'+today()+'"')+btn('date','Сегодня',today(),'secondary fill'),f=>actions.date(f.date),'Перейти')
 actions.tier=t=>taskForm(null,{tier:Number(t)})
@@ -1061,7 +1069,8 @@ function allAreas(){
   const es=db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).sort((a,b)=>b.date.localeCompare(a.date))
   const gap=model.gap[a.id]||0
   const label=!available(db,today(),a.id)?'Приостановлен':!es.length?'Нет записей':gap>=(rules.stale[a.id]||999)?'Угасание':gap>=(rules.stale[a.id]||999)/2?'Застой':new Set(es.filter(e=>e.date>=shift(today(),-6)).map(e=>e.date)).size>=4?'Подъём':'Активен'
-  const meta=!es.length?label:label+' · '+es.length+' '+plural(es.length,'запись','записи','записей')
+  const recent=es.filter(e=>e.date>=shift(today(),-6)&&e.date<=today()).length
+  const meta=!es.length?label:label+' · За 7 дней '+recent
   return areaControl('area',a.id,'<b>'+a.name+'</b><small>'+a.desc+'</small>','areaCard',I('next')+'<span class="meta">'+meta+'</span>')
  }).join('')+'</div>'
 }
@@ -1113,6 +1122,7 @@ function branchRow(x){
 }
 function treePanel(a){
  const all=containers(),topics=all.filter(x=>x.kind==='topic'&&x.aspects.includes(a))
+ if(!all.some(x=>x.aspects.includes(a)&&['project','topic'].includes(x.kind)))return '<div class="emptyTree">'+btn('quickTopic',I('plus')+'Направление',a,'quiet')+btn('quickProject',I('plus')+'Проект',a,'quiet')+'</div>'
  const roots=topics.filter(x=>!topics.some(y=>key(y)===x.parent))
  return panel(head('Направления',btn('quickTopic',I('plus')+'Создать',a,'quiet'))+
   (roots.map(branchRow).join('')||hint('Создайте направление, затем добавляйте в него темы и результаты.')))+
@@ -1358,10 +1368,10 @@ function aspectPage(){
  let more=''
  if(area==='money'){
   const m=finance(monthEvents,db.settings),cash=finance(events,db.settings).cash
-  more=head('Финансы за месяц')+moneyGrid(m)+sub('Резерв · '+rub(m.reserve)+' из '+rub(db.settings.reserve))+bar(m.reserve,db.settings.reserve)+sub('Буфер · '+rub(m.buffer)+' из '+rub(db.settings.buffer))+bar(m.buffer,db.settings.buffer)+hint('Свободный остаток по журналу · '+rub(cash))+
+  more=head('Финансы за месяц')+sub('Свободный остаток по журналу')+'<strong class="cashFocus">'+rub(cash)+'</strong>'+moneyGrid(m)+sub('Резерв · '+rub(m.reserve)+' из '+rub(db.settings.reserve))+bar(m.reserve,db.settings.reserve)+sub('Буфер · '+rub(m.buffer)+' из '+rub(db.settings.buffer))+bar(m.buffer,db.settings.buffer)+
   [...new Set(monthEvents.filter(e=>e.type==='expense').map(e=>e.category))].map(cat=>'<div class="line compactLine">'+E(cat)+'<b>'+rub(sum(monthEvents.filter(e=>e.category===cat&&e.type==='expense'),e=>e.amount))+'</b></div>').join('')
  }
- if(area==='sport')more=head('Тренировки')+rotationButton()+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
+ if(area==='sport')more=head('Тренировки')+rotationButton()+trainingStrip()+cardLink('weekPlan',I('repeat'),cycleHabit(db)?'Плавающий цикл':'План недели',cycleHabit(db)?'Дней с тренировками подряд · '+trainingDays(db,today()):'Настроить чередование и дни отдыха')+metrics(stat('Бег',fmt(all.distance)+' км')+stat('Повторения',all.volume)+stat('Занятия',all.training))+hint('Личные рекорды')+events.filter(e=>e.kind==='record').slice(0,5).map(eventLine).join('')
  if(area==='learn'){
   const profile=containers().find(x=>x.language&&x.aspects.includes(area)&&/испан/i.test(x.title))
   const count=new Set(week.filter(e=>e.type==='spanish').map(e=>e.date)).size
@@ -1373,26 +1383,30 @@ function aspectPage(){
  }
  if(area==='rest'){
   const x=model.byDate.get(today()).extra
-  more=head('Развлечения сегодня')+Object.keys(fun).map((k,i)=>sub(fun[k]+' · '+x.mins[i]+' из '+db.settings[k]+' мин')+bar(x.mins[i],db.settings[k],a.color)).join('')+hint('За пределами лимита · '+x.over+' мин<br>Списано квантов · '+x.cost)+btn('nav','Дополнительное время','shop')
+  more=head('Развлечения сегодня')+sub('Всего · '+sum(x.mins)+' из '+db.settings.total+' мин')+bar(sum(x.mins),db.settings.total,a.color)+(x.prepaid?hint('Куплено дополнительно · '+x.prepaid+' мин'):'')+Object.keys(fun).map((k,i)=>sub(fun[k]+' · '+x.mins[i]+' из '+db.settings[k]+' мин')+bar(x.mins[i],db.settings[k],a.color)).join('')+hint('За пределами лимита · '+x.over+' мин<br>Списано квантов · '+x.cost)+btn('nav','Дополнительное время','shop')
  }
  if(area==='media')more=head('Все площадки')+metrics(stat('Постов',fmt(all.posts))+stat('Просмотры',fmt(sum(events,e=>e.views)))+stat('Аудитория',fmt(events.find(e=>e.followers!=null)?.followers)))
- if(area==='home')more=head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>hint(E(k)+' · '+dateLabel(events.find(e=>e.title===k).date))).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
+ if(area==='home')more=head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>{
+  const e=events.find(e=>e.title===k),days=span(e.date,today())
+  return cardLink('event',glyph(area),E(k),days===0?'Сегодня':days===1?'Вчера':days>1?days+' '+plural(days,'день','дня','дней')+' назад':dateLabel(e.date),e.id)
+ }).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
- return backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
- '<div class="columns"><div class="stack">'+treePanel(area)+(['art','media'].includes(area)?volumePanel(area):'')+panel(more)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
+ return '<div class="aspectInside" style="--tone:'+a.color+'">'+backTo('areas')+pageHead(glyph(area)+a.name,btn('log',I('plus')+'Запись',area,'primary'))+
+ '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+panel(more,'focusArea')+treePanel(area)+panel(head('Последние записи')+(events.slice(0,12).map(eventLine).join('')||hint('Добавьте первый результат.'))+btn('nav','Вся хроника','log','link'))+'</div><div class="stack">'+
  panel(head('Записей в журнале')+totals+btn('task',I('plus')+'Задача','','secondary fill')+btn('project','Проект или достижение','','secondary fill')+btn('habits','Регулярные задачи','','secondary fill'))+
  (skills.length?panel(head('Мастерство')+skills.map(skillLine).join('')):'')+
- '</div></div>'
+ '</div></div></div>'
 }
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
 function profilePage(){
  const needed=Math.max(0,step(model.level)+model.earned-model.xp)
+ const condition=(pass,label)=>'<div class="requirement '+(pass?'met':'')+'"><b aria-label="'+(pass?'Выполнено':'В процессе')+'">'+(pass?'✓':'○')+'</b><span>'+label+'</span></div>'
  return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
- hint('Опыт · '+fmt(model.xp)+' XP. Осталось '+fmt(needed)+' XP.')+
- hint('Мастерство · рост в '+model.growth.size+' из минимум 2 навыков.')+hint(model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+hint(model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
+ condition(!needed,needed?'Осталось '+fmt(needed)+' XP':'Опыт набран')+
+ condition(model.growth.size>=2,'Рост навыков · '+model.growth.size+' (минимум 2)')+condition(!model.blocked.length,model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+condition(!model.critical,model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
  '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. Повторы одного навыка за день дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
- panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(planLabel(h))+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения')+badgeList())+'</div></div>'
+ panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(planLabel(h))+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения',btn('nav','Витрина','vault','link'))+badgeList())+'</div></div>'
 }
 function awards(){
  const yearly=db.reports.find(r=>r.period==='year'&&r.opened&&r.summary.score>=60)
@@ -1400,16 +1414,23 @@ function awards(){
 }
 function badgeList(collection=false){
  const list=awards().map((a,i)=>{
-  const art=medal(a,'gem'+i)
+  const art=medal(a)
   return collection?act('inspectMedal',art+'<span>'+E(a.name)+'</span><small>'+dateLabel(a.date)+'</small>','',String(i)):
    cardLink('inspectMedal',art,E(a.name),dateLabel(a.date)+' · '+E(a.label),String(i))
  }).join('')
  return list?(collection?'<div class="medalCase">'+list+'</div>':list):hint('Здесь появятся рекорды и завершённые проекты.')
 }
 actions.inspectMedal=value=>{
- const a=awards()[Number(value)]
+ const sample=String(value).startsWith('sample-')
+ const a=sample?collection.find(x=>x.design===value.slice(7)):awards()[Number(value)]
  if(!a)return
- modal(a.name,'<div class="medalView">'+medal(a,'gemDetail')+'<small>'+(a.aspect?A[a.aspect].name+' · ':'')+dateLabel(a.date)+'</small><p>'+E(a.label)+'</p></div>'+btn('dayInfo','Открыть день',a.date,'secondary fill'))
+ const note=sample?'Образец · ещё не получено':(a.aspect?A[a.aspect].name+' · ':'')+dateLabel(a.date)
+ modal(a.name,`<div class="medalView" style="--stone:${tint(a)}">
+  <canvas tabindex="0" id="artifact" role="img" aria-label="Трёхмерная награда. Вращайте пальцем или клавишами со стрелками."></canvas>
+  <div class="artifactTools"><button type="button" data-turn="Home">Лицевая</button><button type="button" data-turn="End">Оборот</button></div>
+  <div class="dragTip">Проведите по награде, чтобы повернуть</div>
+  <small>${E(note)}</small><p>${E(a.label)}</p></div>`+(sample?'':btn('dayInfo','Открыть день',a.date,'secondary fill')))
+ inspect($('artifact'),a)
 }
 function chronicle(){
  const rows=model.rows.filter(r=>r.events.length||r.notes.length||r.day).reverse()
@@ -1426,7 +1447,7 @@ function retrospect(){
  }).join('')
  const rows=db.reports.filter(r=>r.period===period).sort((a,b)=>b.date.localeCompare(a.date))
  return pageHead('Ретроспектива',btn('nav',I('book')+'Хроника','log'))+'<div class="columns"><div class="stack">'+
- panel(head(monthName(month),'<div class="inline">'+ico('prev','back','Предыдущий месяц')+(month<today().slice(0,7)+'-01'?ico('next','next','Следующий месяц'):'')+'</div>')+'<div class="calendar">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+grid+'</div>'+hint('Яркость показывает число записей за день. Выберите дату для просмотра или восстановления.'))+
+ panel(head(monthName(month),'<div class="inline">'+ico('prev','back','Предыдущий месяц')+(month<today().slice(0,7)+'-01'?ico('next','next','Следующий месяц'):'')+'</div>')+'<div class="calendar">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+grid+'</div>'+'<div class="heatKey">Меньше '+[0,21,45,69,85].map(v=>'<i style="--heat:'+v+'%"></i>').join('')+' Больше</div>'+hint('Яркость отражает число записей. Выберите дату, чтобы открыть день.'))+
  panel(head('Интервалы',btn('interval',I('plus')+'Добавить','','quiet'))+(db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)).join('')||hint('Для командировки, отпуска или перерыва в записях.')))+'</div><div class="stack">'+
  panel(head('Итоги')+'<div class="switches">'+Object.entries(periodNames).map(([k,v])=>btn('period',v,k,period===k?'chip on':'chip')).join('')+'</div>'+
  (rows.map(r=>cardLink('report',I(r.period==='year'?'star':'chart'),r.period==='year'?'Эпоха · '+r.date.slice(0,4):dateLabel(r.date)+' — '+dateLabel(r.end),r.opened?'Открыть снова':'Новый отчёт',r.id)).join('')||hint('Итоги появятся после завершения периода. Первый день следующего периода · '+dateLabel(shift(bounds(today(),period)[1],1))+'.')))+
@@ -1464,17 +1485,21 @@ function storePage(){
  const goods=Object.entries(trade)
  const block=(unit)=>goods.filter(([k,g])=>g.unit===unit).map(([k,g])=>{
   const owned=g.color&&db.orders.some(o=>o.item===k)
-  return cardLink(owned?'theme':'buy',g.color?'<span class="swatch" style="background:'+g.color+'"></span>':I(unit==='s'?'orb':k==='shield'?'shield':'clock'),g.name,g.desc,k,owned?'Выбрать':'<span class="fund '+unit+'">'+I(unit==='q'?'q':'orb')+g.price+'</span>')
+  return cardLink(owned?'theme':'buy',g.color?'<span class="swatch themeStone" style="--tone:'+g.color+'"></span>':I(unit==='s'?'orb':k==='shield'?'shield':'clock'),g.name,g.desc,k,owned?'Выбрать':'<span class="fund '+unit+'">'+I(unit==='q'?'q':'orb')+g.price+'</span>')
  }).join('')
  return pageHead('Атриум',btn('nav',I('cup')+'Сокровищница','vault'))+
- '<div class="columns"><div class="stack">'+panel(head('Возможности')+block('q'))+panel(head('Лицензии')+hint('Разрешения на необязательные покупки. Бюджет проверяется отдельно.')+block('s'))+'</div><div class="stack">'+
+ '<div class="columns"><div class="stack">'+panel(head('Возможности',funds(model.q,model.s))+block('q'))+panel(head('Лицензии')+hint('Разрешения на необязательные покупки. Бюджет проверяется отдельно.')+block('s'))+'</div><div class="stack">'+
  panel(head('Кошелёк')+'<div class="balances">'+funds(model.q,model.s)+'</div>'+hint('Кванты оплачивают игровое время и предметы. Сферы открывают лицензии.')+
  (model.q<0||model.s<0?hint('Отрицательный баланс — игровой долг. Поступления этой валюты сначала погашают долг.'):'')+btn('ledger','История операций','q','secondary fill'))+panel(head('Развлечения')+hint('Сверх лимита сегодня · '+model.byDate.get(today()).extra.over+' мин')+btn('area','Время отдыха','rest'))+'</div></div>'
 }
 function vaultPage(){
  const unused=db.orders.filter(o=>!o.used&&!db.events.some(e=>e.license===o.id)&&o.item!=='play')
- return backTo('shop')+pageHead('Сокровищница')+'<div class="columns">'+panel(head('Инвентарь')+(unused.map(o=>cardLink(trade[o.item].color?'theme':o.unit==='s'?'redeem':'habits',I(o.unit==='s'?'orb':'star'),trade[o.item].name,trade[o.item].rare||dateLabel(o.date),trade[o.item].color?o.item:o.id)).join('')||hint('Здесь сохраняются лицензии, темы и защита серий.'))+btn('theme','Вернуть исходную тему','iris','link'))+
- panel(head('Достижения')+badgeList(true))+'</div>'
+ const won=awards(),kinds=new Set(won.map(a=>a.design))
+ const waiting=collection.filter(a=>!kinds.has(a.design))
+ const samples=waiting.length?panel(head('Ещё не получено')+hint('Выберите образец, чтобы рассмотреть его и узнать условие получения.')+'<div class="medalCase samples">'+waiting.map(a=>act('inspectMedal',medal(a)+'<span>'+a.name+'</span><small>Образец</small>','','sample-'+a.design)).join('')+'</div>'):''
+ return backTo('shop')+pageHead('Сокровищница')+'<div class="columns"><div class="stack">'+
+ panel(head('Награды',pill(kinds.size+' из '+collection.length+' видов'))+badgeList(true))+
+ panel(head('Инвентарь')+(unused.map(o=>cardLink(trade[o.item].color?'theme':o.unit==='s'?'redeem':'habits',I(o.unit==='s'?'orb':'star'),trade[o.item].name,trade[o.item].rare||dateLabel(o.date),trade[o.item].color?o.item:o.id)).join('')||hint('Здесь сохраняются лицензии, темы и защита серий.'))+btn('theme','Вернуть исходную тему','iris','link'))+'</div><div class="stack">'+samples+'</div></div>'
 }
 actions.buy=k=>{
  const g=trade[k],enough=model[g.unit]>=g.price,credit=g.unit==='s'&&model.s>=0&&model.s-g.price>=-rules.debt.s
@@ -1492,11 +1517,12 @@ actions.ledger=(k='q')=>modal('История операций','<div class="swi
  (model.ledger.slice().reverse().filter(o=>o[k]).map(o=>'<div class="line compactLine"><span>'+E(o.label)+'<small>'+dateLabel(o.date)+'</small></span><b>'+(o[k]>0?'+':'')+o[k]+'</b></div>').join('')||hint('Операций пока нет.')))
 
 
-const buildLabel=()=>window.aeonUpdate?.build?.replace('-link-2',' · LINK 2')||'локально'
+const buildLabel=()=>window.aeonUpdate?.build||'локально'
 function updateStatus(){
  const api=window.aeonUpdate
  const bar=$('release')
  if(!bar)return
+ if($('releaseBuild'))$('releaseBuild').innerHTML=pill('Сборка · '+buildLabel())
  bar.innerHTML=api?.ready?btn('applyRelease','Обновить AEON','','primary fill'):page==='settings'?btn('checkRelease','Проверить обновления','','secondary fill'):''
  if($('releaseText'))$('releaseText').textContent=api?.status||'Предпросмотр'
 }
@@ -1614,7 +1640,7 @@ actions.spanish=()=>{
 }
 
 function settingsPage(){
- return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(cardLink('setup',I('orbit'),'Настроить AEON','Пройти настройку заново')+cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
+ return pageHead('Настройки')+'<div class="columns"><div class="stack">'+panel(head('AEON','<span id="releaseBuild">'+pill('Сборка · '+buildLabel())+'</span>')+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>'+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+panel(cardLink('setup',I('orbit'),'Настроить AEON','Пройти настройку заново')+cardLink('guide',I('book'),'Руководство','Первые шаги и все разделы'))+panel(head('Ритм дня')+
  cardLink('weekPlan',I('calendar'),'План недели','Настроить типовые занятия')+cardLink('goals',I('target'),'Нормы и цели','Практика, финансы и отдых')+cardLink('habits',I('repeat'),'Привычки и расписание')+
  cardLink('intervals',I('calendar'),'Интервалы','Дежурство, командировка или отпуск'))+
  panel(head('Разделы')+['profile','vault','log','history'].map(p=>cardLink('nav',I(icons[p]),pages[p],'',p)).join(''))+
@@ -1622,7 +1648,7 @@ function settingsPage(){
  hint('Журнал хранится в этом браузере. Перед очисткой данных или переходом на другое устройство сохраните копию. В неё входят планы, настройки, события, покупки и отчёты.')+
  btn('export','Сохранить копию AEON','','primary fill')+btn('import','Загрузить копию','','secondary fill')+
  '<input hidden id="file" type="file" accept="application/json,.json">')+
- panel(head('AEON',pill('Сборка · '+buildLabel()))+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>'+hint('Записи можно добавлять и исправлять в Хронике. Расчёты обновляются по журналу. Для завершённых периодов хранится исходный отчёт.')+btn('nav','Правила развития','profile','link'))+'</div></div>'
+'</div></div>'
 }
 actions.setup=()=>{
  const date=today(),existing=getDay(db,date)||interval(db,date)

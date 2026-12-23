@@ -348,6 +348,38 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
 .medalCase button small,.medalView small{color:#c3caeb;font-size:12px;font-weight:400}
 .medalCase .medal{width:min(90px,100%);height:auto}
 .medalView{text-align:center;overflow-wrap:anywhere;padding:10px 0 18px;background:radial-gradient(ellipse at center,#50488844,transparent 68%)}
-.medalView .medal{width:170px;height:auto;margin:0 auto 15px}
 .medalView p{color:#e2e6ff;margin:8px 0}
 @media(min-width:740px){.medalCase{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+.medalCase .medal{width:min(116px,100%);filter:drop-shadow(0 6px 6px #0009)}
+.medalCase button{background:radial-gradient(ellipse at 50% 35%,#35406c70,transparent 65%),#080d21;justify-content:flex-start}
+.medalCase button:focus-visible,#artifact:focus-visible,.artifactTools button:focus-visible{outline:2px solid #e6deff;outline-offset:2px}
+.samples .medal{width:min(86px,100%)}
+.samples button{border-style:dashed}
+.medalView{background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--stone) 15%,transparent),transparent 54%);padding:0 0 6px}
+#artifact{width:min(100%,40dvh,350px);aspect-ratio:1;display:block;margin:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 10px 12px #020415bb)}
+#artifact:active{cursor:grabbing}
+.artifactTools,.emptyTree{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.artifactTools button,.emptyTree button{min-height:44px;background:#a0aafa0d;border:1px solid #aebfe644;border-radius:14px;padding:8px 18px;font-size:14px}
+.emptyTree button{flex:auto;padding:6px 10px}
+.dragTip{font-size:13px;color:#c1cbea;margin:11px 0 20px}
+.medalView small{color:color-mix(in srgb,var(--stone),white 60%)}
+.sheetTop h2{overflow-wrap:anywhere;min-width:0}
+.sheetTop:has(+ .scroll #artifact) h2{max-height:14dvh;overflow:auto}
+.aspectInside .focusArea{background:linear-gradient(130deg,color-mix(in srgb,var(--tone) 10%,#101630),#10152b 72%);border-color:color-mix(in srgb,var(--tone) 33%,#202846)}
+.cashFocus{font-size:clamp(22px,6vw,32px);overflow-wrap:anywhere}
+.requirement{display:flex;gap:12px;align-items:center;margin:10px 0;color:#e3e7fb;font-size:14px}
+.requirement b{color:#c6a9ff;font-size:18px}
+.requirement.met b{color:#58edcc}
+.heatKey{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:#cdd4f6;margin:12px auto}
+.heatKey i{width:17px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--rich) var(--heat),#171d36);border:1px solid var(--border)}
+@media(max-width:440px){.linkTabs{grid-template-columns:repeat(2,minmax(0,1fr))}.linkTab{font-size:13px;min-height:44px}}
+.trainingStrip{width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:10px auto}
+.trainingStrip span{display:grid;gap:4px;padding:8px 0;border-radius:10px;background:#ffffff09;color:#dddff9;font-size:clamp(10px,2.77vw,12px);letter-spacing:-.03em}
+.trainingStrip small{color:#c3caeb;font-size:11px}
+.trainingStrip b{font-size:14px}
+.trainingStrip .scheduled{background:#ff47671a;color:#ffb1bf}
+.trainingStrip .logged{color:#6af0ce;background:#6af0ce14}
+.trainingStrip span:first-child{box-shadow:inset 0 0 0 1px #ffffff62}
+.themeStone{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 30% 23%,white 0%,var(--tone) 24%,#131832 72%);box-shadow:0 0 11px color-mix(in srgb,var(--tone) 37%,transparent)}
+#releaseBuild{min-width:0;overflow-wrap:anywhere}
+#releaseBuild .pill{white-space:normal;text-align:right}
