@@ -1,7 +1,7 @@
 import {medal,collection,tint,inspect} from './medals.js'
 import {recap,days} from './link-recap.js'
 import {operations,undoOperation,retrospective,handled,relatedWork} from './link-book.js'
-import {fetchTimeline,isTimeline,connect,linkTarget,taskFor,reconcile,resolve} from './timeline-link.js'
+import {fetchTimeline,isTimeline,connect,linkTarget,taskFor,reconcile,resolve,linkDay,planCounts} from './timeline-link.js'
 import {startRotation,moveStart,manuscriptId,templates,templateHabit,spanishOffer,planSpanish,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
 import {parentField,bindParent,pickDestination,destinationPath} from './hints.js'
 import {openGuide} from './guide.js'
@@ -439,7 +439,7 @@ function taskLine(t){
  const written=result?.words||0
  const portion=t.wordGoal?written/t.wordGoal:t.countGoal?(result?.count||0)/t.countGoal:(t.progress||0)/100
  const trace=portion>0&&portion<1&&!done&&!t.state&&!suspended?'<i class="partTrace" style="--part:'+100*portion+'%;--ink:'+A[t.a].color+'"></i>':''
- const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'11 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':[t.staged||t.progress?(t.progress||0)+'%':'',dueText(t),containers().find(x=>key(x)===t.parent)?.title].filter(Boolean).join(' · ')
+ const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(isLinkedTask(t)?' · '+syncLabel(t):done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'11 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':[t.staged||t.progress?(t.progress||0)+'%':'',dueText(t),containers().find(x=>key(x)===t.parent)?.title].filter(Boolean).join(' · ')
  const enter=guided?'warmup':done||(!suspended&&!t.state&&t.type!=='morning'&&!isThreads(t)&&(t.countGoal||['sport','learn','money','art','media','rest'].includes(t.a)))?'done':'taskEdit'
  const body=glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(planLabel(t))+(desc?'<small>'+E(desc)+'</small>':'')+trace+'</span>'+(day.day?.quest===t.id?I('flag'):'')
  return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+planLabel(t))+act(enter,body,'taskBody',t.id)+(enter!=='taskEdit'&&!done?act('taskEdit',I('more'),'taskOptions',t.id,'Настроить задачу · '+planLabel(t)):'')+'</div>'
@@ -688,6 +688,7 @@ function dayForm(){
     openDay(v,value,!!f.morning)
    }
   },existing?'Состояние обновлено':past?'День восстановлен':'День открыт')
+  if(!past&&!existing&&db.timelineLink?.enabled){linkAttempt=0;syncLink()}
  },day.day?'Сохранить':past?'Восстановить':'Начать день')
  function readState(f){return {date:selected,bed:f.noSleep?'':f.bed,wake:f.noSleep?'':f.wake,noSleep:!!f.noSleep,health:+f.health,severity:+f.health?+f.severity:0,nap:+f.nap||0,context:+f.context}}
  const form=$('form')
@@ -926,21 +927,47 @@ actions.projectArea=a=>eventEditor(null,a,null,'project')
 actions.event=k=>eventEditor(db.events.find(e=>e.id===k))
 const freeKinds=[['activity','Дело или занятие'],['project','Проект'],['achievement','Достижение'],['record','Рекорд'],['topic','Направление']]
 actions.countFive=k=>{$('form').elements.count.value=taskBy(k).countGoal}
-function countEditor(t,event){
+function isLinkedTask(t){
+ return t.microCount&&db.timelineLink?.parent===t.parent&&taskFor(db,t.date)?.id===t.id
+}
+function syncLabel(t){
+ const l=db.timelineLink
+ return !l.enabled?'LINK на паузе':!linkTarget(db)?'Проверить связь':l.pending.length?'Сверить с LINK':linkError?'Нет связи':l.reviewOnly?'С проверкой':'Авто · LINK'
+}
+actions.manualCount=k=>countEditor(taskBy(k),db.events.find(e=>e.task===k),true)
+function countEditor(t,event,manual=false){
+ const linked=isLinkedTask(t),attached=event?.timelineIds?.length||0
+ if(linked&&!manual){
+  const l=db.timelineLink,p=planCounts(db,t.date)
+  const rows=operations(db).filter(o=>!o.undone&&o.event===event?.id&&o.event).flatMap(o=>o.rows||[])
+  return modal(planLabel(t),sub(dateLabel(t.date))+
+   metrics(stat('В плане',fmt(p.count)+' / '+t.countGoal)+stat('С сайта',p.linked)+stat('Вручную',p.manual))+
+   (l.pending.length?btn('linkReview','Сверить с планом · '+l.pending.length,'','primary fill'):
+    !l.enabled||!linkTarget(db)?btn('linkTab','Проверить подключение','sources','secondary fill'):
+    hint((l.reviewOnly?'Новые события ждут подтверждения в LINK.':'LINK сверяет сайт автоматически. Повторно вводить опубликованные события не нужно.')+(linkError?' '+E(linkError):''))+
+    btn('linkCheck','Проверить сейчас','','secondary fill'))+
+   (rows.length?fold('События с сайта · '+rows.length,rows.map(r=>hint(E(r.title))).join('')):'')+
+   '<div class="line">'+btn('manualCount',p.manual?'Изменить вручную':'Внести вручную',t.id,'link')+
+   (attached?btn('linkLog','История и отмена','','link'):'')+'</div>')
+ }
  const unit=t.countUnit.trim().toLowerCase()
  const words=t.a==='art'&&['слов','слова','слово'].includes(unit)
  const profile=containers().find(x=>x.language&&/испан/i.test(x.title))
  const spanishWords=t.a==='learn'&&(/испан/i.test(t.title)||t.type==='spanish'||profile&&family(profile).has(t.parent))&&/^(новых )?слов(а|о)?$/.test(unit)
  const posts=t.a==='media'&&['пост','постов','поста'].includes(unit)
  modal(planLabel(t),sub(dateLabel(t.date)+' · Цель '+fmt(t.countGoal)+' '+E(t.countUnit))+
-  num('Сделано за день, '+t.countUnit,'count',event?.count,999999,1,true)+
-  (t.microCount?hint('Введите итог за день. Например, если было 3 и добавлено ещё 2, укажите 5. До 5 XP за день.')+btn('countFive','Внести '+fmt(t.countGoal),t.id,'secondary fill'):hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.'))+
+  num('Сделано за день, '+t.countUnit,'count',event?.count,999999,Math.max(1,attached),true)+
+  (linked||attached?hint('Укажите общий итог за день с учётом сайта. Уже связано с LINK · '+attached+'. Для отмены связанных событий откройте историю LINK.'):t.microCount?hint('Введите итог за день. Например, если было 3 и добавлено ещё 2, укажите 5. До 5 XP за день.')+btn('countFive','Внести '+fmt(t.countGoal),t.id,'secondary fill'):hint('Укажите весь результат за день, включая уже записанное. Можно превысить цель.'))+
   fold('Время и заметка',field('Время записи','time',event?.time??nowTime(),'time')+label('Заметка',textarea('note',event?.note||'')))+
-  (event?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
+  (event&&!attached?btn('deleteEvent','Удалить запись',event.id,'link danger'):''),f=>{
    const count=Number(f.count)
+   if(count<attached)throw Error('Сначала отмените начисление в истории LINK.')
    const result={id:event?.id||id(),parent:event?.parent||t.parent,task:t.id,title:t.title,kind:'activity',date:t.date,created:event?.created||new Date().toISOString(),source:'aeon',aspects:event?.aspects||sharedAreas(t.a,t.parent),weight:t.weight,time:f.time,note:f.note.trim(),count}
    if(t.microCount)Object.assign(result,{type:'world',skill:'Миростроение'})
-   if(event?.timelineIds)result.timelineIds=event.timelineIds
+   if(event?.timelineIds){
+    result.timelineIds=event.timelineIds
+    if(count===attached&&event.source==='aeon-link'&&event.note===result.note)result.source=event.source
+   }
    else if(words)Object.assign(result,{type:'write',words:count})
    if(spanishWords){
     Object.assign(result,{type:'spanish',fresh:count,category:'Словарь',skill:'Испанский язык'})
@@ -1464,7 +1491,7 @@ function counterTotal(parent){
 function counterPanel(x){
  if(x.kind!=='topic'||x.aspects[0]!=='art')return ''
  const h=db.habits.find(h=>h.microCount&&!h.end&&h.parent===key(x))
- return (x.countBase!=null?metrics(stat('Всего',fmt(x.countBase+counterTotal(key(x))))+stat('Добавлено',fmt(counterTotal(key(x))))):'')+
+ return (x.countBase!=null?metrics((db.timelineLink?.parent===key(x)?stat('На сайте',fmt(db.timelineLink.visible.length)):stat('Всего',fmt(x.countBase+counterTotal(key(x)))))+stat('Добавлено',fmt(counterTotal(key(x))))):'')+
  btn('counter',h?'Ежедневно · '+fmt(h.countGoal)+' '+E(h.countUnit):'Добавить ежедневный счётчик',x.id,'link')
 }
 actions.counter=k=>{
@@ -2168,7 +2195,7 @@ const linkRow=()=>{
  const status=!l?'Подключить хронологию':!l.enabled?'Хронология · пауза':!linkTarget(db)?'Проверить счётчик':l.pending.length?'На проверке · '+l.pending.length:'Хронология · '+fmt(l.visible.length)+' на сайте'
  return cardLink('linkOpen',I('orbit'),'AEON LINK',status)
 }
-const linkNotice=()=>db.timelineLink?.enabled&&(db.timelineLink.pending.length||!linkTarget(db))?panel(cardLink('linkTab',I('orbit'),'AEON LINK',db.timelineLink.pending.length?'На проверке · '+db.timelineLink.pending.length:'Проверить связь',db.timelineLink.pending.length?'review':'sources'),'compact'):''
+const linkNotice=()=>db.timelineLink?.enabled&&(db.timelineLink.pending.length||!linkTarget(db))?panel(cardLink(db.timelineLink.pending.length?'linkReview':'linkTab',I('orbit'),'AEON LINK',db.timelineLink.pending.length?'Сверить с планом · '+db.timelineLink.pending.length:'Проверить связь','sources'),'compact'):''
 function linkChoices(){
  const all=containers().filter(e=>e.aspects.includes('art'))
  const roots=all.filter(x=>linkName(x.title)==='разделенный мир')
@@ -2202,16 +2229,16 @@ actions.linkPreview=async()=>{
   const items=await fetchTimeline()
   if(!S.open||form!==$('form'))return
   const draft=structuredClone(db)
-  connect(draft,items,today(),target);verify(draft)
+  connect(draft,items,linkDay(draft),target);verify(draft)
   const l=draft.timelineLink,x=linkTarget(draft),h=draft.habits.find(h=>h.microCount&&!h.end&&h.parent===l.parent)
   modal('Подключить хронологию?',metrics(stat('На сайте',items.length)+stat('Цель в день',h.countGoal)+stat('Опыт сейчас','0 XP'))+
    hint(E(linkChoices().find(([k])=>k===target)?.[1]))+
    hint('ЭОН проверит сайт при открытии и возвращении. Новые события за текущий открытый день попадут в план. При смене даты или ручном вводе можно выбрать, какие зачесть.')+
-   hint('Начальное значение счётчика · '+fmt(x.countBase)+'. Если оно уже задано, сохраняем его. Точное число на сайте показываем отдельно.')+
+   (l.pending.length?hint('После последнего снимка сайта опубликовано ещё '+l.pending.length+'. Сверьте эти события с планом после подключения.'):'')+
    btn('linkSetup','Изменить направление','','link'),()=>{
     if(db.revision!==rev)throw Error('Журнал изменился. Откройте подключение заново.')
     linkError='';linkAttempt=Date.now()
-    save(v=>connect(v,items,today(),target),'Хронология подключена · '+items.length+' на сайте')
+    save(v=>connect(v,items,linkDay(v),target),'Хронология подключена · '+items.length+' на сайте')
     actions.linkOpen()
    },'Подключить')
  }catch(e){if(S.open&&form===$('form'))fail(e)}
@@ -2221,13 +2248,12 @@ let linkTab='queue',linkView='log',focusDate='',linkFilter='all'
 const linkKind={auto:'Автоматически',confirm:'Подтверждено',skip:'Пропущено',legacy:'Первый выпуск',retro:'Зачтено',note:'Заметка'}
 const linkDate=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'})
 function linkOverview(){
- const l=db.timelineLink,task=l&&taskFor(db,today()),event=task&&db.events.find(e=>e.task===task.id)
- const count=event?.count||0,n=l?.pending.length||0
+ const l=db.timelineLink,date=linkDay(db),{task,count}=planCounts(db,date),n=l?.pending.length||0
  const status=!l?'Не подключена':!l.enabled?'Пауза':!linkTarget(db)?'Проверить связь':'Подключена'
  const stamp=l?new Date(Math.max(l.checked,linkChecked)).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''
  const summary=panel('<div class="linkSky"><div class="line"><small>РАЗДЕЛЁННЫЙ МИР</small>'+pill(status)+'</div><h2>Хронология</h2>'+
  (l?'<div class="linkNumber">'+fmt(l.visible.length)+' <small>на сайте</small></div>':hint('Сверяйте новые события с дневным планом. Первое подключение не даёт опыта.'))+'</div>'+
- (l?'<div class="line"><b>Сегодня</b><b>'+(!task?'Нет задачи':fmt(count)+' / '+fmt(task.countGoal))+'</b></div>'+
+ (l?'<div class="line"><b>'+linkDate(date)+'</b><b>'+(!task?'Нет задачи':fmt(count)+' / '+fmt(task.countGoal))+'</b></div>'+
  (task?bar(count,task.countGoal):'')+hint('Последняя проверка · '+stamp)+
  (linkError?hint(E(linkError)):'')+(l.enabled&&linkTarget(db)?btn('linkCheck',linkBusy?'Проверяем…':'Проверить сейчас','','primary fill'):btn('linkTab','Управление связью','sources','secondary fill')):btn('linkSetup','Подключить хронологию','','primary fill')),'linkTop')
  const log=operations(db)
@@ -2247,7 +2273,7 @@ function sourcePanel(){
    (x?cardLink('branch',I('orbit'),E(x.title),'Творчество · цель '+h.countGoal+' в день',x.id):hint('Проверьте счётчик. Для связи нужно одно активное направление с единицей «событий».'))+
    head('Зачёт событий')+hint(l.reviewOnly?'Все новые события ждут подтверждения.':'За текущий открытый день начисляем автоматически. Смена даты, похожие записи, ручной ввод, удаления или больше 25 новых событий требуют проверки.')+
    btn('linkMode',l.reviewOnly?'Включить автозачёт':'Всегда спрашивать','','secondary fill')+
-   hint('По 1 XP за событие, до 5 XP за день. Правки старых записей не дают опыта. Проверка при открытии и возврате, затем каждые 10 минут в активном приложении.')+
+   hint('По 1 XP за событие, до 5 XP за день. Правки старых записей не дают опыта. Проверка при открытии и возврате, затем раз в минуту в активном приложении.')+
    btn('linkToggle',l.enabled?'Приостановить':'Возобновить','','secondary fill')+
    btn('linkRemove','Отключить хронологию','','link danger')),'linkNarrow')
 }
@@ -2349,7 +2375,12 @@ function workHeader(item){
 function linkQueue(){
  const items=queueItems(),i=items[0],l=db.timelineLink,waiting=l?.pending.length
  const status=!l?'Подключить хронологию':!l.enabled?'Хронология на паузе':!linkTarget(db)?'Проверить подключение':fmt(l.visible.length)+' в хронологии'
- const timeline=waiting?panel(cardLink('linkReview',I('book'),'Новые события · '+waiting,'Сверить с планом дня'),'compact'):''
+ const date=linkDay(db),{task,count,manual}=planCounts(db,date)
+ const summary=task?linkDate(date)+' · '+count+' / '+task.countGoal+(manual?' · вручную '+manual:''):getDay(db,date)?.status==='open'?'Нет задачи на '+linkDate(date):'Нет открытого дня'
+ const timeline=panel(!l?cardLink('linkSetup',I('orbit'),'Подключить хронологию','Автоматически учитывать события в плане'):
+  !l.enabled||!linkTarget(db)?cardLink('linkTab',I('orbit'),status,'Управление связью','sources'):
+  waiting?cardLink('linkReview',I('repeat'),'Сверить с планом · '+waiting,summary):
+  cardLink('linkTab',I('calendar'),'Хронология · '+l.visible.length,summary+' · '+(linkError?'Нет связи':l.reviewOnly?'С проверкой':'Авто'),'overview'),'compact linkUtilities')
  const footer=panel(cardLink('linkLog',I('clock'),'История и отмена')+
   fold(I('orbit')+'Сайт и подключение',cardLink('linkTab',I('orbit'),status,'Управление связью','sources')+
   cardLink('linkTab',I('chart'),'Обзор','Проверить обновления сайта','overview')+
@@ -2393,7 +2424,7 @@ function linkPage(){
  (main?'<div class="stack linkNarrow">'+linkQueue()+'</div>':({overview:linkOverview,review:reviewPanel,history:historyPanel,sources:sourcePanel}[linkTab]()))+'</div>'
 }
 actions.linkTab=v=>{linkTab=v;nav('link')}
-actions.linkOpen=()=>actions.linkTab('queue')
+actions.linkOpen=()=>{actions.linkTab('queue');syncLink()}
 actions.linkLog=()=>{linkView='log';actions.linkTab('history')}
 actions.linkRetro=()=>{linkView='recap';focusDate='';actions.linkTab('history')}
 actions.linkDay=d=>{focusDate=focusDate===d?'':d;draw()}
@@ -2415,6 +2446,7 @@ actions.linkDetail=k=>{
  const parent=event&&containers().find(e=>key(e)===event.parent)
  modal(o.undone?'Операция отменена':linkKind[o.kind],head(E(o.title))+hint('День работы · '+dateLabel(o.date)+(parent?' · '+E(parent.title):'')+'\nОперация · '+E(when))+
   (o.rows||[]).map(r=>'<div class="compactLine">'+E(r.title)+'</div>').join('')+
+  (o.overlap?hint('Уже было в плане · '+o.overlap+'. Добавлено · '+(o.rows.length-o.overlap)+'.'):'')+
   (event&&!o.undone?hint('За всю запись в журнале · '+fmt(model.paid.get(event.id))+' XP'):'')+
   (o.undone?hint('Отменено · '+E(new Date(o.undone).toLocaleString('ru'))):
    o.event&&!event?hint('Запись уже удалена из журнала.'):
@@ -2501,73 +2533,98 @@ actions.linkReview=()=>{
  const l=db.timelineLink,rows=l.pending
  if(!rows.length)return actions.linkOpen()
  const dates=[...new Set(db.tasks.filter(t=>t.parent===l.parent&&t.microCount&&t.date<=today()).map(t=>t.date))].sort().reverse().filter(d=>taskFor(db,d)&&getDay(db,d))
+ const active=linkDay(db)
  function labelDay(d){
-  const task=taskFor(db,d),e=db.events.find(e=>e.task===task.id)
-  return dateLabel(d)+' · уже '+fmt(e?.count)+(closed(getDay(db,d))?' · завершён':'')
+  const {count}=planCounts(db,d)
+  return dateLabel(d)+' · уже '+fmt(count)+(closed(getDay(db,d))?' · завершён':'')
  }
- modal('Проверить события',hint('Отметьте только то, что нужно прибавить к итогу выбранного дня. Уже внесённые вручную события отметьте отдельно и пропустите. Остальные останутся здесь.')+
-  (dates.length?select('День работы','when',dates.map(d=>[d,labelDay(d)]),dates[0])+hint('Для завершённого дня потребуется подтверждение.') :hint('Для зачёта начните день с задачей «Хронология».'))+
+ modal('Сверить с планом',
+  (dates.length?select('День работы','when',dates.map(d=>[d,labelDay(d)]),dates.includes(active)?active:dates[0]):hint('Для зачёта начните день с задачей «Хронология».'))+
   '<div id="pendingMatches" aria-live="polite"></div>'+btn('linkAll','Выбрать все','','link')+
   rows.map((r,i)=>check('row'+i,r.title+(!l.visible.includes(r.id)?' · нет на сайте':''))).join('')+
-  btn('linkSkip','Пропустить отмеченные без XP','','secondary fill')+
-  (dates.length?btn('linkAdd','Прибавить отмеченные','','primary fill'):'')+btn('linkOpen','Назад','','link'))
+  (dates.length?btn('linkAdd','Проверить итог','','primary fill'):'')+
+  btn('linkSkip','Пропустить отмеченные без XP','','link'))
  const form=$('form')
  form.onchange=()=>{
   const selected=rows.filter((r,i)=>form.elements['row'+i].checked)
+  form.querySelector('[data-do="linkAll"]').textContent=selected.length===rows.length?'Снять выделение':'Выбрать все'
   const day=form.elements.when?.value
-  $('pendingMatches').innerHTML=day?matchNotice(relatedWork(db,{rows:selected.length?selected:rows},day)):''
+  const manual=day&&planCounts(db,day).manual
+  $('pendingMatches').innerHTML=day?(manual?hint('Вручную внесено · '+manual+'. Отметьте и эти события, если они есть в списке. На следующем шаге укажите, сколько уже учтено.'):'')+
+   matchNotice(relatedWork(db,{rows:selected.length?selected:rows},day)):''
  }
  form.onchange()
 }
 actions.linkAll=()=>{
  const boxes=[...$('form').querySelectorAll('input[type=checkbox]')],all=boxes.every(b=>b.checked)
  boxes.forEach(b=>b.checked=!all)
+ const toggle=$('form').querySelector('[data-do="linkAll"]')
+ if(toggle)toggle.textContent=all?'Выбрать все':'Снять выделение'
  $('form').onchange?.()
 }
 function confirmLink(add){
- const form=$('form').elements,ids=db.timelineLink.pending.filter((r,i)=>form['row'+i].checked).map(r=>r.id)
+ const form=$('form').elements,rows=db.timelineLink.pending.filter((r,i)=>form['row'+i].checked),ids=rows.map(r=>r.id)
  if(!ids.length)throw Error('Отметьте события.')
  const d=add?form.when.value:null
- const before=d?db.events.find(e=>e.task===taskFor(db,d).id)?.count||0:0
- modal(add?'Зачесть события?':'Пропустить события?',(d?matchNotice(relatedWork(db,{rows:db.timelineLink.pending.filter(r=>ids.includes(r.id))},d)):'')+hint(d?dateLabel(d)+' · '+before+' + '+ids.length+' = '+(before+ids.length)+' событий. '+(closed(getDay(db,d))?'Итог завершённого дня изменится.':''):'Убрать из очереди без изменения журнала · '+ids.length)+btn('linkReview','Назад','','link'),()=>{
-  save(v=>resolve(v,ids,d),d?'Результат сохранён':'Пропущено без XP')
-  actions.linkOpen()
- },d?'Зачесть':'Пропустить')
+ const {manual,count}=d?planCounts(db,d):{}
+ const max=Math.min(manual,ids.length)
+ modal(add?'Сверить с планом':'Пропустить события?',(d?sub(dateLabel(d))+matchNotice(relatedWork(db,{rows},d))+
+  (manual?hint('В плане вручную · '+manual+'. Выбрано на сайте · '+ids.length+'.')+
+   num('Сколько из выбранных уже внесено вручную?', 'overlap',max,max,0,true)+
+   hint('Если это другие события, укажите 0.'):'')+
+  '<div id="syncTotal" aria-live="polite"></div>'+
+  (closed(getDay(db,d))?hint('Итог завершённого дня изменится.'):''):hint('Убрать из очереди без изменения журнала · '+ids.length))+
+  btn('linkReview','Назад','','link'),f=>{
+   const overlap=Number(f.overlap||0)
+   save(v=>resolve(v,ids,d,overlap),d?'Хронология · в плане '+(count+ids.length-overlap):'Пропущено без XP')
+   if(page==='link')actions.linkOpen()
+  },d?'Подтвердить':'Пропустить')
+ if(d){
+  const input=$('form').elements.overlap
+  const render=()=>{
+   const extra=ids.length-Number(input?.value||0)
+   $('syncTotal').innerHTML=input&&!input.validity.valid?hint('Укажите число от 0 до '+max+'.'):
+    metrics(stat('Было',fmt(count))+stat('Добавится','+'+fmt(extra))+stat('Итого',fmt(count+extra)))+
+     (!extra?hint('События свяжутся с планом без повторного начисления XP.'):'')
+  }
+  if(input)input.oninput=render
+  render()
+ }
 }
 actions.linkAdd=()=>confirmLink(true)
 actions.linkSkip=()=>confirmLink(false)
-actions.linkCheck=()=>syncLink(true)
+actions.linkCheck=()=>{if(S.open)close();syncLink(true)}
 async function syncLink(manual=false){
  if(errLoad||!db?.timelineLink?.enabled||linkBusy)return
- if(!manual&&(document.hidden||document.querySelector('dialog[open]')||Date.now()-linkAttempt<30000||!linkTarget(db)))return
- const rev=db.revision
+ if(!manual&&(document.hidden||document.querySelector('dialog[open]')||Date.now()-linkAttempt<5000||!linkTarget(db)))return
+ const rev=db.revision,priorError=linkError
  linkBusy=true;linkAttempt=Date.now()
  if(manual&&page==='link'&&linkTab==='overview')draw()
  const active=()=>rev===db.revision&&!document.hidden&&!document.querySelector('dialog[open]')
  try{
   const items=await fetchTimeline()
   if(!active()){linkAttempt=0;return}
-  const link=db.timelineLink
-  if(!manual&&link.date===today()&&items.length===link.visible.length&&items.every((e,i)=>e.id===link.visible[i])){
+  const link=db.timelineLink,date=linkDay(db)
+  if(!manual&&link.recapChecked&&link.date===date&&items.length===link.visible.length&&items.every((e,i)=>e.id===link.visible[i])){
    linkError='';linkChecked=Date.now();return
   }
   let n=0
-  db=write(db,v=>{n=reconcile(v,items,today())})
+  db=write(db,v=>{n=reconcile(v,items,date)})
   linkError=''
   refresh();draw()
-  if(n)toast('Хронология · +'+n+' в план')
+  if(n)toast('Хронология · +'+n+' в план за '+linkDate(date))
   else if(manual)toast(db.timelineLink.pending.length?'Есть события для проверки':'Новых событий нет')
- }catch(e){linkError=e.message}
+ }catch(e){linkError=e.message;if(manual)toast(e.message)}
  finally{
   linkBusy=false
-  if(page==='link'&&!S.open&&['overview','queue'].includes(linkTab))draw()
+  if(!S.open&&(page==='link'&&linkTab==='overview'||priorError!==linkError&&['home','link'].includes(page)))draw()
  }
 }
-S.addEventListener('close',()=>{if(!linkAttempt)syncLink()})
+S.addEventListener('close',()=>{if(!linkAttempt||Date.now()-linkAttempt>=60000)syncLink()})
 window.addEventListener('pageshow',()=>syncLink())
 window.addEventListener('online',()=>{linkAttempt=0;syncLink()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLink()})
-setInterval(()=>syncLink(),600000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){linkAttempt=0;syncLink()}})
+setInterval(()=>syncLink(),60000)
 
 let localDate=today()
 function reactivate(){

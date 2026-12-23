@@ -1,7 +1,8 @@
 // AEON LINK: read public data only. No account, journal or query parameters.
 import {record,preserve,relatedWork} from './link-book.js'
 import {key} from './core.js'
-import {id} from './archive.js'
+import {id,today} from './archive.js'
+import {recapIds} from './link-recap.js'
 import {available,addScheduled,getDay} from './engine.js'
 
 export function snapshot(rows){
@@ -34,6 +35,22 @@ export const isTimeline=x=>x.kind==='topic'&&x.aspects[0]==='art'&&/хронол
 const byKey=(db,parent)=>db.events.findLast(e=>key(e)===parent)
 const counter=(db,parent)=>db.habits.filter(h=>h.parent===parent&&h.microCount&&!h.end)
 const compatible=h=>h?.a==='art'&&h.microCount&&h.countGoal&&/^событи(е|я|й)$/iu.test(h.countUnit.trim())
+// The open AEON day stays in effect across midnight, regardless of the viewed date.
+export const linkDay=db=>db.days.find(d=>d.status==='open')?.date||today()
+export function planCounts(db,date){
+ const t=db.timelineLink&&taskFor(db,date),e=t&&db.events.find(x=>x.task===t.id)
+ const count=e?.count||0,linked=e?.timelineIds?.length||0
+ return {task:t,count,linked,manual:Math.max(0,count-linked)}
+}
+const accounted=db=>new Set([...db.events.flatMap(e=>e.timelineIds||[]),
+ ...(db.linkOps||[]).filter(o=>!o.undone&&!o.code).flatMap(o=>o.rows?.map(r=>r.id)||[])])
+// Offer the gap between the last recap and the first sync for review only.
+// Require the full reference set so a different feed cannot be mistaken for a gap.
+function initialReview(db,items,known){
+ const visible=new Set(items.map(r=>r.id))
+ if(![...recapIds].every(k=>visible.has(k)))return []
+ return items.filter(r=>!recapIds.has(r.id)&&!known.has(r.id))
+}
 export function connect(db,items,date,target){
  const node=(title,kind,fields)=>{const x={title,kind,date,id:id(),aspects:['art'],structure:true,source:'aeon',weight:0,...fields};db.events.push(x);return x}
  let topic
@@ -56,7 +73,7 @@ export function connect(db,items,date,target){
  if(!topic.countBase)topic.countBase=Math.max(0,items.length-prior)
  if(getDay(db,date)?.status==='open'&&available(db,date,'art')&&h.date<=date&&h.week.includes((new Date(date).getUTCDay()+6)%7)&&!db.tasks.some(t=>t.date===date&&t.parent===parent&&t.microCount))addScheduled(db,date,[h])
  const ids=items.map(e=>e.id)
- db.timelineLink={parent,seen:ids,visible:ids,pending:[],date,checked:Date.now(),enabled:true}
+ db.timelineLink={parent,seen:ids,visible:ids,pending:initialReview(db,items,accounted(db)),date,checked:Date.now(),enabled:true,recapChecked:true}
 }
 
 export function linkTarget(db){
@@ -68,9 +85,13 @@ export function taskFor(db,date){
  const tasks=db.tasks.filter(t=>t.date===date&&t.parent===p&&compatible(t)&&!t.state)
  return tasks.length===1?tasks[0]:null
 }
-function credit(db,date,items,auto){
+function credit(db,date,items,auto,overlap=0){
  const link=db.timelineLink,topic=linkTarget(db),t=taskFor(db,date)
- if(!topic||!t||!items.length)throw Error('Нужна активная задача счётчика за этот день.')
+ if(!topic||!t||!items.length||!getDay(db,date)||date>today())throw Error('Нужна активная задача счётчика за этот день.')
+ const known=accounted(db)
+ if(new Set(items.map(r=>r.id)).size!==items.length||items.some(r=>known.has(r.id)))throw Error('Эти события уже обработаны. Проверьте историю LINK.')
+ const {count,linked,manual}=planCounts(db,date)
+ if(count<linked||!Number.isSafeInteger(overlap)||overlap<0||overlap>Math.min(items.length,manual))throw Error('Проверьте число событий, уже внесённых в план.')
  preserve(db)
  let event=db.events.find(e=>e.task===t.id)
  if(!event){
@@ -78,35 +99,48 @@ function credit(db,date,items,auto){
    type:'world',skill:'Миростроение',created:new Date().toISOString(),source:'aeon-link',count:0,note:''}
   db.events.push(event)
  }
- const manual=event.source==='aeon-link'?0:(event.count||0)-(event.timelineIds?.length||0)
- record(db,auto?'auto':'confirm',date,event.title,{event:event.id,rows:items,manual})
- event.count=(event.count||0)+items.length
+ const added=items.length-overlap
+ record(db,auto?'auto':'confirm',date,event.title,{event:event.id,rows:items,manual,overlap})
+ event.count=count+added
  event.timelineIds=[...(event.timelineIds||[]),...items.map(e=>e.id)]
- if(event.source==='aeon-link')event.note=('AEON LINK · '+[event.note.replace(/^AEON LINK · /,''),...items.map(e=>e.title)].filter(Boolean).join(' • ')).slice(0,1000)
- link.last={date,n:items.length,auto}
+ if(event.source==='aeon-link')event.note=('AEON LINK · '+[(event.note||'').replace(/^AEON LINK · /,''),...items.map(e=>e.title)].filter(Boolean).join(' • ')).slice(0,1000)
+ link.last={date,n:added,auto}
 }
-export function resolve(db,ids,date){
+export function resolve(db,ids,date,overlap){
  const l=db.timelineLink,chosen=new Set(ids),rows=l.pending.filter(e=>chosen.has(e.id))
- if(!rows.length)throw Error('Отметьте события.')
- if(date)credit(db,date,rows,false)
- else record(db,'skip',l.date||new Date().toISOString().slice(0,10),'Пропущено без XP',{rows})
+ if(!rows.length||rows.length!==chosen.size)throw Error('Проверьте выбранные события.')
+ if(date){
+  const {manual}=planCounts(db,date)
+  credit(db,date,rows,false,overlap??Math.min(rows.length,manual))
+ }else record(db,'skip',l.date||today(),'Пропущено без XP',{rows})
  l.pending=l.pending.filter(e=>!chosen.has(e.id))
 }
-export function reconcile(db,items,date){
+export function reconcile(db,items,date=linkDay(db)){
  const l=db.timelineLink
  if(!l?.enabled||!linkTarget(db))throw Error('Проверьте направление и счётчик в AEON LINK.')
  const seen=new Set(l.seen),now=new Set(items.map(e=>e.id))
- const booked=new Set(db.events.flatMap(e=>e.timelineIds||[]))
- const fresh=items.filter(e=>!seen.has(e.id)&&!booked.has(e.id))
+ const booked=accounted(db),pending=new Set(l.pending.map(r=>r.id))
+ const fresh=items.filter(e=>!seen.has(e.id)&&!booked.has(e.id)&&!pending.has(e.id))
+ if(!l.recapChecked){
+  l.pending.push(...initialReview(db,items,booked).filter(r=>seen.has(r.id)&&!pending.has(r.id)))
+  l.recapChecked=true
+ }
  const removed=l.visible.some(k=>!now.has(k))
- const t=taskFor(db,date),event=t&&db.events.find(e=>e.task===t.id)
- const safe=!l.reviewOnly&&l.date===date&&!removed&&!l.pending.length&&fresh.length<=25&&
-  t&&getDay(db,date)?.status==='open'&&available(db,date,'art')&&
-  (!event||event.source==='aeon-link'&&event.count===event.timelineIds?.length)&&
+ const {task:t,count,linked}=planCounts(db,date)
+ const safe=!l.reviewOnly&&l.date===date&&!removed&&fresh.length<=25&&
+  t&&getDay(db,date)?.status==='open'&&available(db,date,'art')&&count===linked&&
   !db.events.some(e=>e.date===date&&e.parent===l.parent&&e.count&&e.task!==t.id)
  l.visible=[...now];l.date=date;l.checked=Date.now()
  l.seen=[...new Set([...seen,...now])]
- if(fresh.length&&safe&&!relatedWork(db,{rows:fresh},date).length){credit(db,date,fresh,true);return fresh.length}
- l.pending.push(...fresh)
- return 0
+ if(!fresh.length)return 0
+ // A pending decision must not stall later, unrelated publications. Existing linked
+ // titles can share names and places, so only compare unlinked work by text.
+ const manualJournal={events:db.events.filter(e=>e.date===date&&!e.timelineIds?.length)}
+ const ready=[]
+ for(const row of fresh){
+  if(safe&&!relatedWork(manualJournal,{rows:[row]},date).length)ready.push(row)
+  else l.pending.push(row)
+ }
+ if(ready.length)credit(db,date,ready,true)
+ return ready.length
 }

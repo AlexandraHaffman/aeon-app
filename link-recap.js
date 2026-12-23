@@ -339,3 +339,6 @@ export const recap=days.flatMap((d,i)=>[
  ...(d.rows.length?[{code:d.date+'-events',date:d.date,category:'Хронология',title:'Новые события · '+d.rows.length,rows:d.rows}]:[]),
  ...groups[i].map(([category,title,models],j)=>({code:d.date+'-'+j,date:d.date,category,title,models}))
 ])
+
+// Visible IDs at the end of the recap. Later publications can predate the first connection.
+export const recapIds=new Set('DW-0001 DW-0002 DW-0003 DW-0007 DW-0008 DW-0010 DW-0015 DW-0018 DW-0019 DW-0022 DW-0023 DW-0024 DW-0025 DW-0026 DW-0027 DW-0028 DW-0029 DW-0030 DW-0031 DW-0032 DW-0033 DW-0034 DW-0037 DW-0038 DW-0039 DW-0041 DW-0043 DW-0044 DW-0045 DW-0046 DW-0050 DW-0052 DW-0053 DW-0054 DW-0055 DW-0056 DW-0057 DW-0058 DW-0059 DW-0060 DW-0061 DW-0062 DW-0063 DW-0064 DW-0065 DW-0066 DW-0067 DW-0068 DW-0069 DW-0070 DW-0071 DW-0072 DW-0073 DW-0074 DW-0075 DW-0076 DW-0077 DW-0078 DW-0079 DW-0080 DW-0081 DW-0082 DW-0083 DW-0084 DW-0085 DW-0086 DW-0087 DW-0088 DW-0089 DW-0090 DW-0091 DW-0092 DW-0093 DW-0094 DW-0095 DW-0096 DW-0097 DW-0098 DW-0099 DW-0100 DW-0101 DW-0102 DW-0103 DW-0104 DW-0105 DW-0106 DW-0107 DW-0108 DW-0109 DW-0110 DW-0111 DW-0112 DW-0113 birth-adrian birth-julian birth-twins maro-accident reunion-ruth united-america'.split(' '))

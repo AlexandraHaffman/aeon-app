@@ -75,17 +75,22 @@ export function undoOperation(db,k){
  }else if(op.kind!=='skip'){
   if(!e?.task||!Array.isArray(e.timelineIds)||e.date!==op.date||!op.rows?.length)conflict()
   const siblings=db.linkOps.filter(o=>o.event===e.id&&!o.undone)
-  const expected=siblings.reduce((s,o)=>s+o.rows.length,0)+(op.manual||0)
-  const ids=new Set(op.rows.map(r=>r.id))
-  if(expected!==e.count||ids.size!==op.rows.length||!op.rows.every(r=>e.timelineIds.includes(r.id))||
-    (!op.manual&&e.source!=='aeon-link'))conflict()
-  e.count-=ids.size
+  // Unlink only this operation. Units that were already in the plan remain manual.
+  const ids=new Set(op.rows.map(r=>r.id)),overlap=op.overlap??0
+  const recorded=siblings.flatMap(o=>o.rows.map(r=>r.id))
+  if(!Number.isSafeInteger(overlap)||overlap<0||overlap>ids.size||e.count<e.timelineIds.length||
+   recorded.length!==e.timelineIds.length||new Set(recorded).size!==recorded.length||
+   !recorded.every(k=>e.timelineIds.includes(k)))conflict()
+  const titles=new Map(siblings.flatMap(o=>o.rows.map(r=>[r.id,r.title])))
+  const generated=()=>('AEON LINK · '+e.timelineIds.map(k=>titles.get(k)).join(' • ')).slice(0,1000)
+  const automaticNote=e.note===generated()
+  e.count-=ids.size-overlap
   e.timelineIds=e.timelineIds.filter(i=>!ids.has(i))
   if(!e.count)db.events=db.events.filter(r=>r.id!==e.id)
-  else if(e.source==='aeon-link'){
-   const titles=new Map(siblings.flatMap(o=>o.rows.map(r=>[r.id,r.title])))
-   e.note=('AEON LINK · '+e.timelineIds.map(k=>titles.get(k)||k).join(' • ')).slice(0,1000)
-  }else if(!e.timelineIds.length)delete e.timelineIds
+  else{
+   if(automaticNote)e.note=e.timelineIds.length?generated():''
+   if(!e.timelineIds.length)delete e.timelineIds
+  }
  }
  if(!op.code&&op.rows?.length&&db.timelineLink){
   const l=db.timelineLink,existing=new Set(l.pending.map(r=>r.id))
