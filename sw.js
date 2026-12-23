@@ -1,4 +1,4 @@
-const version = "20261223-horizon-1"
+const version = "20261223-simple-1"
 const resources = [
   "index.html",
   "nexus.html",

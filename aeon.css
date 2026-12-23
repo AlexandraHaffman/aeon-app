@@ -276,3 +276,49 @@ form>button[type=submit]{margin-top:19px;min-height:50px}
 .linkFilters{margin:18px 0 12px}
 .linkPage .row,.linkPage .compactLine{overflow-wrap:anywhere}
 @media(max-width:680px){.linkGrid{grid-template-columns:1fr}.linkTabs{grid-template-columns:.75fr 1.15fr .9fr 1.35fr}.linkTab{font-size:clamp(10px,2.95vw,13px);padding:3px 0;overflow-wrap:anywhere}}
+
+/* Common controls for daily actions */
+.fold,.progressFold{margin:0;border:0;padding:0}
+.fold>summary,.progressFold>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 0;color:#d4d7f0;font-weight:600}
+.fold>summary::-webkit-details-marker,.progressFold>summary::-webkit-details-marker{display:none}
+.fold>summary:after{content:'';margin:0 6px 3px auto;border:solid var(--accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);width:7px;height:7px;flex:none}
+.fold[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+.fold[open],.progressFold[open]{padding-bottom:10px}
+.fold+.fold,.row+.fold,.fold+.row,.taskLine+.fold,.progressFold+.taskLine{border-top:1px solid var(--border)}
+.progressFold>summary .bar{flex:1;margin:0;height:5px}
+.progressFold>summary strong,.offerMeta strong{color:var(--accent)}
+.progressFold svg{width:16px;height:16px}
+.progressFold[open] svg{transform:rotate(180deg)}
+.taskOptions{width:44px;min-height:44px;margin-right:-7px;color:var(--mute);flex:none}
+.taskOptions svg{width:19px}
+.taskLine .taskBody{min-width:0;min-height:51px}
+.taskLine .box{position:relative}
+.taskLine .box:before{content:'';position:absolute;inset:-9px}
+.areaActions,.offerActions,.offerMeta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.areaActions{margin:0 3px var(--s)}
+.areaActions button,.offerActions button{min-height:44px}
+.offerActions button{flex:1}
+.offer .bar{margin:14px 0 24px}
+.offer h2{font-size:24px}
+.offer p{margin-block:12px 20px;line-height:1.55;color:#d3d9ee}
+.offerMeta{padding-block:14px;border-top:1px solid var(--border)}
+.offerMeta strong{white-space:nowrap;font-size:19px}
+.offerMeta span,.grow,.stack,.line>*,.pair>*{min-width:0;overflow-wrap:anywhere}
+.offer .fold{font-size:13px}
+.findBar{position:sticky;top:calc(-1 * var(--pad));z-index:2;background:#10152c;padding:8px 0 10px;margin-top:-8px}
+.findBar input{margin:0}
+#defaultActions .sub{margin-block:10px}
+#defaultActions .choices{margin-bottom:8px}
+#foundActions .row,.areaActions .link{min-height:48px}
+#entryOptions,#practice{border-width:1px 0 0;margin-top:12px}
+#entryOptions summary,#practice summary{min-height:44px}
+#specific:empty,.pair:empty,#optionalMetrics:empty,#taskHelp:empty{display:none}
+#form>button[type=submit]{margin-top:16px;min-height:48px}
+#form input:focus,#form select:focus,#form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px #ad94ff16}
+#repSummary{margin-bottom:4px}
+@media(min-width:881px) and (max-width:1060px){.header .desktop{gap:12px}.header .desktop .navItem svg{display:none}}
+#sheet:has(#findAction){height:min(640px,88dvh)}
+#body:has(#findAction){flex:1}
+#sheet:has(#findAction) .findBar{background:#10152cf7}
+.linkPage .linkNarrow{max-width:640px;margin-inline:auto}
+.offer .offerActions button{font-size:14px}

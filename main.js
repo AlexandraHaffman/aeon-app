@@ -120,7 +120,7 @@ function bindStars(parent,back){
 }
 function search(initial=space.group||'',back=null,previous=null){
  filterA=initial
- show('Поиск по звёздам','<input type="search" placeholder="Название или запись" aria-label="Название или запись" id="query" maxlength="120" value="'+esc(previous?.q)+'"><div id="filters"><select aria-label="Аспект" id="byA">'+opts([['','Все Аспекты'],...aspectOptions],filterA)+'</select><select aria-label="Тип звезды" id="byK">'+opts([['','Все типы'],...Object.entries(kinds).filter(v=>v[0]!=='activity')],previous?.kind)+'</select></div><div id="searchlist"></div>',{back})
+ show('Поиск по звёздам','<input type="search" placeholder="Название или запись" aria-label="Название или запись" id="query" maxlength="120" value="'+esc(previous?.q)+'"><details '+(filterA||previous?.kind?'open':'')+'><summary>Аспект и тип звезды</summary><div id="filters"><select aria-label="Аспект" id="byA">'+opts([['','Все Аспекты'],...aspectOptions],filterA)+'</select><select aria-label="Тип звезды" id="byK">'+opts([['','Все типы'],...Object.entries(kinds).filter(v=>v[0]!=='activity')],previous?.kind)+'</select></div></details><div id="searchlist"></div>',{back})
  function find(){
   const q=$('query').value.toLowerCase().trim(),kind=$('byK').value
   filterA=$('byA').value
@@ -146,10 +146,11 @@ function openStar(id,back=null){
  (n.kind==='month'?'<p class="small">'+history.length+' '+plural(history.length,'запись','записи','записей')+' за месяц</p>':'')+
  (n.kind==='record'?'<p>Результат · <b>'+esc(n.result)+'</b></p>':'')+
  (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
- (history.length>1?'<h3>История</h3>':'')+
+ (history.length>4?'<details><summary>История · '+history.length+'</summary>':history.length>1?'<h3>История</h3>':'')+
  history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+'<button data-edit="'+e.id+'">Изменить</button></div>'+
  (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.ongoing?'В развитии':e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
- (related.length?'<h3>Связанные звёзды · '+related.length+'</h3>'+related.map(entryRow).join(''):'')
+ (history.length>4?'</details>':'')+
+ (related.length?'<details><summary>Связанные звёзды · '+related.length+'</summary>'+related.map(entryRow).join('')+'</details>':'')
  show(kinds[n.kind],html,{back,detail:true})
  content.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>goTo(el.dataset.g))
  const again=()=>openStar(id,back)
@@ -206,7 +207,7 @@ function period(){
 }
 function settings(){
  show('Настройки',[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['lines','Все связи']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
- '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><h3>Личные данные</h3><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
+ '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><details><summary>Копирование и импорт</summary><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button></details><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
  content.querySelectorAll('[data-pref]').forEach(el=>el.onclick=()=>{
   const k=el.dataset.pref
   space.opts[k]=!space.opts[k];el.setAttribute('aria-checked',space.opts[k])

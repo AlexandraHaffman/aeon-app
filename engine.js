@@ -201,7 +201,7 @@ export function finance(events,settings){
 }
 export function tally(events){
  events=events.filter(e=>!e.baseline)
- return {distance:sum(events,e=>e.distance),volume:sum(events,e=>e.volume),study:sum(events.filter(e=>e.aspects[0]==='learn'),e=>e.minutes),
+ return {fresh:sum(events,e=>e.fresh),distance:sum(events,e=>e.distance),volume:sum(events,e=>e.volume),study:sum(events.filter(e=>e.aspects[0]==='learn'),e=>e.minutes),
  words:sum(events,e=>e.words),posts:sum(events,e=>e.type==='post'?(e.posts??1):0),
  training:events.filter(e=>e.aspects[0]==='sport'&&['activity','record'].includes(e.kind)&&e.type!=='morning').length,
  records:events.filter(e=>e.kind==='record').length,projects:new Set(events.filter(e=>e.kind==='project'&&e.progress===100).map(key)).size}
