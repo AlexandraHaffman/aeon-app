@@ -350,7 +350,7 @@ export function build(db,now=today()){
   if(!dq&&!ds)return
   q+=dq;s+=ds;ledger.push({date,label,q:dq,s:ds})
  }
- const badge=(date,name,label)=>{if(!achieved.has(name)){achieved.add(name);achievements.push({date,name,label})}}
+ const badge=(date,name,label,design='personal',aspect=null)=>{if(!achieved.has(name)){achieved.add(name);achievements.push({date,name,label,design,aspect})}}
  const ranksBlocked=()=>keyAreas.filter(a=>(gap[a]||0)>=maxGap[a])
  for(const date of [...dates].sort()){
   const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
@@ -384,14 +384,14 @@ export function build(db,now=today()){
     if(e.ongoing||e.progress===0||before&&before.peak>=e.progress)credit=0
     if(credit&&e.progress===100&&w===4&&!before?.bonus)credit+=R.milestone
     projects.set(key(e),{...e,peak:Math.max(before?.peak||0,e.progress),bonus:before?.bonus||e.progress===100})
-    if(e.progress===100)badge(date,'Завершённый проект',e.title)
+    if(e.progress===100)badge(date,'Завершённый проект',e.title,'project')
    }
    if(e.kind==='record'){
-    badge(date,'Личный рекорд',e.title+' · '+e.result)
+    badge(date,'Личный рекорд',e.title+' · '+e.result,'record')
     if(credit)recordReward+=3
    }
-   if(e.kind==='achievement')badge(date,e.title,e.note||'Достижение')
-   if(e.type==='run'&&e.distance>=5)badge(date,'Пять километров','Завершена дистанция от 5 км')
+   if(e.kind==='achievement')badge(date,e.title,e.note||'Достижение','personal',e.aspects[0])
+   if(e.type==='run'&&e.distance>=5)badge(date,'Пять километров','Завершена дистанция от 5 км','run')
    impact.base.set(e.id,Math.min(credit,basic))
    if(credit){
     const major=e.kind==='project'&&e.progress===100&&credit>=R.milestone
@@ -437,7 +437,7 @@ export function build(db,now=today()){
    for(const o of db.orders.filter(o=>o.date===date))add(date,trade[o.item].name,o.unit==='q'?-o.cost:0,o.unit==='s'?-o.cost:0)
    if(xp>=earned+step(level)&&growth.size>=2&&!ranksBlocked().length&&q>-R.debt.q&&s>-R.debt.s){
     earned+=step(level);level++;growth.clear();add(date,'Уровень '+level,20,level%10===0?3:1)
-    if(level%10===0)badge(date,'Уровень '+level,'Рубеж развития')
+    if(level%10===0)badge(date,'Уровень '+level,'Рубеж развития','level')
    }
   }
   const plan=modern?planStatus(db,day,ts,es).active:ts.filter(t=>!['cancelled','excused','moved'].includes(t.state)&&(available(db,t.date,t.a)||complete.has(t.id)))

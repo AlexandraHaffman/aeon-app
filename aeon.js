@@ -1,3 +1,4 @@
+import {medal} from './medals.js'
 import {recap,days} from './link-recap.js'
 import {operations,undoOperation,retrospective,handled} from './link-book.js'
 import {fetchTimeline,isTimeline,connect,linkTarget,taskFor,reconcile,resolve} from './timeline-link.js'
@@ -1393,8 +1394,22 @@ function profilePage(){
  '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. Повторы одного навыка за день дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
  panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(planLabel(h))+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения')+badgeList())+'</div></div>'
 }
-function badgeList(){
- return model.achievements.map(a=>cardLink('dayInfo',I('cup'),E(a.name),dateLabel(a.date)+' · '+E(a.label),a.date)).join('')||hint('Здесь появятся рекорды и завершённые проекты.')
+function awards(){
+ const yearly=db.reports.find(r=>r.period==='year'&&r.opened&&r.summary.score>=60)
+ return yearly?[...model.achievements,{name:'Первая Эпоха',label:'Реликвия · SELECT',date:yearly.date,design:'epoch'}]:model.achievements
+}
+function badgeList(collection=false){
+ const list=awards().map((a,i)=>{
+  const art=medal(a,'gem'+i)
+  return collection?act('inspectMedal',art+'<span>'+E(a.name)+'</span><small>'+dateLabel(a.date)+'</small>','',String(i)):
+   cardLink('inspectMedal',art,E(a.name),dateLabel(a.date)+' · '+E(a.label),String(i))
+ }).join('')
+ return list?(collection?'<div class="medalCase">'+list+'</div>':list):hint('Здесь появятся рекорды и завершённые проекты.')
+}
+actions.inspectMedal=value=>{
+ const a=awards()[Number(value)]
+ if(!a)return
+ modal(a.name,'<div class="medalView">'+medal(a,'gemDetail')+'<small>'+(a.aspect?A[a.aspect].name+' · ':'')+dateLabel(a.date)+'</small><p>'+E(a.label)+'</p></div>'+btn('dayInfo','Открыть день',a.date,'secondary fill'))
 }
 function chronicle(){
  const rows=model.rows.filter(r=>r.events.length||r.notes.length||r.day).reverse()
@@ -1459,7 +1474,7 @@ function storePage(){
 function vaultPage(){
  const unused=db.orders.filter(o=>!o.used&&!db.events.some(e=>e.license===o.id)&&o.item!=='play')
  return backTo('shop')+pageHead('Сокровищница')+'<div class="columns">'+panel(head('Инвентарь')+(unused.map(o=>cardLink(trade[o.item].color?'theme':o.unit==='s'?'redeem':'habits',I(o.unit==='s'?'orb':'star'),trade[o.item].name,trade[o.item].rare||dateLabel(o.date),trade[o.item].color?o.item:o.id)).join('')||hint('Здесь сохраняются лицензии, темы и защита серий.'))+btn('theme','Вернуть исходную тему','iris','link'))+
- panel(head('Достижения')+badgeList()+(db.reports.some(r=>r.period==='year'&&r.opened&&r.summary.score>=60)?hint('Реликвия · Первая Эпоха · SELECT'):''))+'</div>'
+ panel(head('Достижения')+badgeList(true))+'</div>'
 }
 actions.buy=k=>{
  const g=trade[k],enough=model[g.unit]>=g.price,credit=g.unit==='s'&&model.s>=0&&model.s-g.price>=-rules.debt.s

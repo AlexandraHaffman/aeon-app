@@ -24,7 +24,7 @@ const flat={x:0,y:0,z:0}
 function surface(w,h=w){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c
 }
-function starTexture(col,big){
+function starTexture(col,kind){
  const c=surface(256),ct=c.getContext('2d')
  ct.translate(128,128)
  function glow(radius,colors){
@@ -34,14 +34,25 @@ function starTexture(col,big){
  }
  glow(128,[[0,'#ffffff'],[.033,'#ffffff'],[.068,col+'ef'],[.16,col+'89'],[.33,col+'32'],[.65,col+'0d'],[1,col+'00']])
  ct.globalCompositeOperation='lighter'
- if(big){
-  for(const [rot,len,w,b] of [[0,126,2.6,1],[pi/2,98,2.5,1],[pi*.25,51,1.2,.53],[pi*.75,51,1.2,.53]]){
-   ct.save();ct.rotate(rot);ct.globalAlpha=b
-   const g=ct.createLinearGradient(-len,0,len,0)
-   ;[[0,col+'00'],[.25,col+'67'],[.5,'#fff'],[.75,col+'67'],[1,col+'00']].forEach(x=>g.addColorStop(...x))
-   ct.fillStyle=g;ct.beginPath();ct.moveTo(-len,0);ct.lineTo(0,-w);ct.lineTo(len,0);ct.lineTo(0,w);ct.fill()
-   ct.restore()
-  }
+ const beams={
+  record:[[1.25,124,7],[1.25+pi/2,44,3]],
+  achievement:Array.from({length:3},(_,i)=>[pi*(i/3+.16),108,5]),
+  project:[[0,118,5],[pi/2,88,5]],
+  topic:[],month:[]
+ }
+ for(const [rot,len,w] of beams[kind]){
+  ct.save();ct.rotate(rot)
+  const g=ct.createLinearGradient(-len,0,len,0)
+  ;[[0,col+'00'],[.24,col+'bd'],[.5,'white'],[.76,col+'bd'],[1,col+'00']].forEach(x=>g.addColorStop(...x))
+  ct.fillStyle=g;ct.beginPath();ct.moveTo(-len,0);ct.lineTo(0,-w);ct.lineTo(len,0);ct.lineTo(0,w);ct.fill()
+  ct.restore()
+ }
+ if(kind==='topic'||kind==='project'){
+  ct.strokeStyle=col+'dd';ct.lineWidth=4
+  ct.beginPath()
+  if(kind==='topic')ct.ellipse(0,0,66,23,-.52,0,tau)
+  else ct.arc(0,0,43,0,tau)
+  ct.stroke()
  }
  glow(30,[[0,'white'],[.205,'white'],[.5,col+'70'],[1,col+'00']])
  return c
@@ -113,7 +124,7 @@ export class Space{
   this.textures={};this.fog={};this.labels=[];this.hit=[];this.v={x:0,y:0};this.held=null
   this.resetCam();this.opts={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,lines:false,labels:true,gas:true}
   const im=new Image()
-  for(const a of aspects)this.textures[a.id]=[false,true].map(b=>starTexture(a.color,b))
+  for(const a of aspects)this.textures[a.id]={}
   im.onload=()=>{
    const mask=surface(500),mc=mask.getContext('2d')
    mc.drawImage(im,0,0,500,500)
@@ -396,7 +407,9 @@ export class Space{
     const X=x+(double?(j-.5)*10*basic:0),Y=y+(double?(.5-j)*4*basic:0)
     const r=radius*(effect<1?1+(this.flash.nova?3.3:.73)*Math.sin(pi*Math.pow(effect,.37)):1)
     ctx.globalAlpha=alpha*(hot||effect<1?1:n.kind==='month'?.72+.26*detail:n.light)
-    ctx.drawImage(this.textures[a][Number(p.hub||hot||double||n.glory>0||n.kind==='record'||(n.kind==='project'&&n.progress===100))],X-r,Y-r,2*r,2*r)
+    const texture=this.textures[a][n.kind]??=starTexture(A[a].color,n.kind)
+    const extent=n.kind==='month'?r:Math.max(r,Math.min(22,r*1.5))
+    ctx.drawImage(texture,X-extent,Y-extent,2*extent,2*extent)
     ctx.fillStyle=A[a].color;dot(ctx,X,Y,Math.max(.89,2.35*size))
     ctx.fillStyle='#ffffff';dot(ctx,X,Y,Math.max(.58,1.55*size))
     if(n.glory&&n.kind!=='month'){

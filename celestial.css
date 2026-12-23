@@ -338,3 +338,16 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
 .storyPath,.storyRow small{font-size:12px;line-height:1.5;color:#abbdd9}
 .storyRow p{margin:9px 0 0;white-space:pre-line;line-height:1.52;color:#e0e6f4;font-size:14px}
 .storyRow .link{padding-left:0;min-height:44px;font-size:13px}
+
+/* Collection and award inspection */
+.medal{display:block;width:52px;height:52px;flex:none;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--stone) 28%,transparent))}
+.row[data-do=inspectMedal] .grow{min-width:0;overflow-wrap:anywhere}
+.medalCase{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.medalCase button{min-width:0;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid #bec5ff29;border-radius:16px;background:radial-gradient(ellipse at 50% 30%,#42488254,transparent 70%),#060b1e77;color:#f5f6ff;font:inherit;font-weight:700;font-size:13px;overflow-wrap:anywhere}
+.medalCase button span{max-width:100%}
+.medalCase button small,.medalView small{color:#c3caeb;font-size:12px;font-weight:400}
+.medalCase .medal{width:min(90px,100%);height:auto}
+.medalView{text-align:center;overflow-wrap:anywhere;padding:10px 0 18px;background:radial-gradient(ellipse at center,#50488844,transparent 68%)}
+.medalView .medal{width:170px;height:auto;margin:0 auto 15px}
+.medalView p{color:#e2e6ff;margin:8px 0}
+@media(min-width:740px){.medalCase{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
