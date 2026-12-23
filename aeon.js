@@ -174,24 +174,30 @@ function areaButtons(){
 }
 const quickLabels={sport:'Тренировка',learn:'Обучение',art:'Творчество',money:'Финансы',work:'Работа',media:'Присутствие',home:'Быт',rest:'Отдых'}
 const weightNames=['Рутина','Небольшая','Обычная','Сложная','Крупная']
-function compactPlan(r){
+function compactPlan(r){return progressView(r,true)}
+function progressView(r,compact=false){
  if(!r.day||!currentRules(r.day))return ''
  const p=planStatus(db,r.day,r.tasks,r.events)
- if(!p.total)return ''
- return '<details class="progressFold"><summary><span>'+p.active.filter(x=>model.complete.has(x.id)).length+' из '+p.active.length+'</span>'+bar(p.ratio,1)+'<strong>'+Math.floor(p.ratio*100+1e-8)+'%</strong>'+I('down')+'</summary>'+progressView(r)+'</details>'
-}
-function progressView(r){
- if(!r.day||!currentRules(r.day))return ''
- const p=planStatus(db,r.day,r.tasks,r.events)
- if(!p.total)return hint('Добавьте задачи и выберите главный квест.')
+ if(!p.total)return compact?'':hint(closed(r.day)?'Без задач в расчёте плана.':'В расчёте пока нет задач.')
+ const done=p.active.filter(t=>p.part(t)===1).length
+ const partial=p.active.filter(t=>p.part(t)>0&&p.part(t)<1).length
+ const gates=[50,70,90],reached=p.level?tiers[p.level-1]:''
+ const quest=p.ok?'Квест выполнен':p.missed?'Квест не выполнен':'Квест не выбран'
+ const earned=p.ratio*p.total
+ const distance=p.level<3?Math.max(0,p.total*gates[p.level]/100-earned):0
+ const next=closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):p.level<3?'До уровня «'+tiers[p.level]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
  const percent=Math.floor(p.ratio*100+1e-8)
- const title=p.level?tiers[p.level-1]:'Выполнение плана'
- return '<div class="planMeter"><div><b>'+title+'</b><strong>'+percent+'%</strong></div>'+
- '<div class="track"><i style="width:'+percent+'%"></i></div><div class="marks">'+tiers.map((t,i)=>'<span class="'+(p.level>i?'lit':'')+'">'+t+' '+[50,70,90][i]+'%</span>').join('')+'</div>'+
- (p.ok?'':hint(p.missed?'Для уровня нужен главный квест'+(closed(r.day)?' · −10 баллов':''):'Для уровня выберите главный квест'))+
- '<details><summary>Как считается план</summary>'+hint('Вес по сложности · 1, 2, 3, 5 или 8. Учитывается доля выполнения каждой задачи, максимум 100%. Дополнительный объём влияет на XP и рейтинг. Без выполненного главного квеста уровень не открывается.')+
+ const sky='<span class="dayPath" aria-hidden="true"><i class="pathLine"><i style="width:'+100*p.ratio+'%"></i></i>'+
+ tiers.map((t,i)=>'<span style="left:'+gates[i]+'%" class="gate '+(i<p.level?'lit':'')+'"><i></i>'+t+'</span>').join('')+'</span>'
+ const face='<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
+ '<span class="routeCaption">'+(partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
+ '<span class="srRoute">Выполнение с учётом сложности '+percent+'%. '+(reached?'Уровень '+reached:'Уровень пока не открыт')+'</span></span>'
+ return '<details class="dayRoute"><summary>'+face+'</summary><div class="routeInfo">'+
+ '<div class="planPart"><strong>С учётом сложности</strong><b>'+fmt(earned)+' / '+p.total+' · '+percent+'%</b></div>'+
+ (next?hint(next):'')+
  p.active.map(t=>'<div class="planPart"><span>'+E(planLabel(t))+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
- hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны Пик и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</details></div>'
+ hint('Вес задачи зависит от сложности — 1, 2, 3, 5 или 8. Частичное выполнение даёт часть веса. Для уровней нужны главный квест и 50%, 70% или 90% веса плана.')+
+ hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны Пик и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</div></details>'
 }
 function dueText(t){
  if(!t.due||t.due===t.date)return ''
@@ -427,9 +433,11 @@ function taskLine(t){
  const guided=t.type==='morning'&&!done&&!t.state&&!suspended&&day.day?.status==='open'
  const result=taskMode(t)==='quantity'&&db.events.find(e=>e.task===t.id)
  const written=result?.words||0
+ const portion=t.wordGoal?written/t.wordGoal:t.countGoal?(result?.count||0)/t.countGoal:(t.progress||0)/100
+ const trace=portion>0&&portion<1&&!done&&!t.state&&!suspended?'<i class="partTrace" style="--part:'+100*portion+'%;--ink:'+A[t.a].color+'"></i>':''
  const desc=t.countGoal&&!t.state&&!suspended?fmt(result?.count)+' / '+fmt(t.countGoal)+' '+t.countUnit+(done?' · Изменить':''):t.type==='post'&&!t.state&&!suspended?'Постов · '+fmt(result?(result.posts??1):0)+' / 1'+(done?' · Изменить':''):t.wordGoal&&!t.state&&!suspended?fmt(written)+' / '+fmt(t.wordGoal)+' слов'+(done?' · Выполнено':''):guided?'11 минут · Открыть план и таймер':done?'Выполнено':t.state==='moved'?'Перенос на '+dateLabel(t.to):t.state==='excused'?'Объективная причина':t.state==='protected'?'Серия защищена':t.state==='missed'?'Пропуск':suspended?'Приостановлено':[t.staged||t.progress?(t.progress||0)+'%':'',dueText(t),containers().find(x=>key(x)===t.parent)?.title].filter(Boolean).join(' · ')
  const enter=guided?'warmup':done||(!suspended&&!t.state&&t.type!=='morning'&&!isThreads(t)&&(t.countGoal||['sport','learn','money','art','media','rest'].includes(t.a)))?'done':'taskEdit'
- const body=glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(planLabel(t))+(desc?'<small>'+E(desc)+'</small>':'')+'</span>'+(day.day?.quest===t.id?I('flag'):'')
+ const body=glyph(t.a)+'<span class="grow">'+(t.atTime?'<time class="planTime">'+E(t.atTime)+'</time> ':'')+E(planLabel(t))+(desc?'<small>'+E(desc)+'</small>':'')+trace+'</span>'+(day.day?.quest===t.id?I('flag'):'')
  return '<div class="taskLine '+(done?'done':'')+'">'+act('done',done?I('check'):'','box',t.id,done?'Открыть результат':'Выполнить '+planLabel(t))+act(enter,body,'taskBody',t.id)+(enter!=='taskEdit'&&!done?act('taskEdit',I('more'),'taskOptions',t.id,'Настроить задачу · '+planLabel(t)):'')+'</div>'
 }
 const taskBy=k=>db.tasks.find(t=>t.id===k)
@@ -830,13 +838,47 @@ actions.finish=()=>{
 actions.closingTask=k=>actions.resolve(k,actions.finish)
 actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+dateLabel(selected))+
  metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleep(day.day)==null?'—':mins(sleep(day.day))))+
- btn('health','Уточнить сон или нагрузку','','link')+select('Напряжение','tension',tension,0)+
+ btn('health','Уточнить сон или нагрузку','','link')+sub('Напряжение')+feelings('tension',tension,0)+
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
  check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
  f=>{Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
-const hues=[44,26,279,164,210,226,235,53,351,197]
+const hues=[42,27,269,165,204,224,237,38,355,198]
+function moodArt(n){
+ const orbit=(r,x=0,y=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
+ const star=(x,y,r)=>'<path transform="translate('+x+' '+y+') scale('+r/10+')" fill="currentColor" stroke="none" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12"/>'
+ const rays=(k,a,b)=>Array.from({length:k},(_,i)=>'<path transform="rotate('+360*i/k+')" d="M0 '+a+'V'+(b-(i%2)*3)+'"/>').join('')
+ const paths=[
+  ()=>rays(16,12,20)+star(0,0,10)+orbit(8),
+  ()=>'<path d="M-18 5H18M-12 10H12M-6 15H6M-10 1a10 10 0 0 1 20 0M0-14v-5M-11-10l-3-4M11-10l3-4M-16-3l-3-1M16-3l3-1"/>',
+  ()=>'<path d="M-17 16Q-13-5 4-6M-12 15Q-7 0 5-2"/>'+star(9,-7,11)+star(-10,-11,5)+star(4,11,4),
+  ()=>orbit(12)+'<ellipse rx="20" ry="6" transform="rotate(-32)"/>'+star(15,-13,6),
+  ()=>'<path d="M-16 7H16M-11 12H11M-5 17H5M-1-17a10 10 0 1 0 11 14Q-3-3-1-17Z"/>'+star(11,-12,4),
+  ()=>'<path stroke-dasharray="2 4" d="M-19 0H19"/>'+orbit(4)+orbit(2,-14,0)+orbit(2,14,0),
+  ()=>'<path d="M-18 9H18M-11 14H11M-14 4A14 14 0 0 1 14 4M-8 4A8 8 0 0 1 8 4" opacity=".8"/>'+star(0,2,4),
+  ()=>'<ellipse rx="19" ry="7" transform="rotate(-48)"/><ellipse rx="19" ry="7" transform="rotate(48)"/>'+orbit(4)+star(13,-13,5),
+  ()=>'<path d="M3-19L-10 2H-1L-5 19L10-4H2ZM-14 9a17 17 0 0 1 9-25M14-9a17 17 0 0 1-9 25"/>',
+  ()=>'<path d="M0-17C-2-10-12-3-12 5a12 12 0 0 0 24 0C12-3 2-10 0-17ZM-7 5q0 6 6 7"/>'+star(13,-10,5)
+ ]
+ return '<svg class="moodArt" viewBox="-23 -23 46 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">'+paths[n]()+'</svg>'
+}
+function wave(n){
+ const line=Array.from({length:97},(_,i)=>{
+  const x=i/96,env=Math.sin(Math.PI*x)**2
+  return (i?'L':'M')+i+' '+(16-2.85*n*env*Math.sin((x-.5)*(n+1)*Math.PI*2)).toFixed(2)
+ }).join('')
+ return '<svg class="wave" viewBox="0 0 96 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="'+line+'"'+(n?'':' stroke-dasharray="3 4"')+'/></svg>'
+}
+function feelings(kind,items,value){
+ const mood=kind==='mood'
+ return '<div class="feelings '+kind+'Grid" role="radiogroup" aria-label="'+(mood?'Атмосфера':'Напряжение')+'">'+items.map((m,i)=>
+ '<label style="--hue:'+(mood?hues[i]:[222,196,208,240,265,299][i])+'">'+inp(kind,i,'radio',value===i?'checked':'')+'<span>'+(mood?moodArt(i):wave(i))+m+'</span></label>').join('')+'</div>'
+}
+function imprint(d){
+ return '<div class="imprint">'+(d.mood==null?'':'<span style="--hue:'+hues[d.mood]+'">'+moodArt(d.mood)+ '<small>Атмосфера</small>'+moods[d.mood]+'</span>')+
+ (d.tension?'<span style="--hue:244">'+wave(d.tension)+'<small>Напряжение</small>'+tension[d.tension]+'</span>':'')+'</div>'
+}
 function closeMood(){
- modal('Атмосфера',sub('Шаг 3 из 3 · Как прошёл день?')+'<div class="moods">'+moods.map((m,i)=>'<label>'+inp('mood',i,'radio')+'<span style="--hue:'+hues[i]+'">'+m+'</span></label>').join('')+'</div>'+
+ modal('Атмосфера',sub('Шаг 3 из 3 · Как прошёл день?')+feelings('mood',moods,null)+
  label('Заметка о дне',textarea('note','','Необязательно',3000))+hint('Настроение и напряжение останутся снимком этого вечера. Если пропустить выбор, они останутся пустыми.'),f=>{
   const note={...closing,note:f.note,mood:f.mood==null?null:+f.mood,status:'closed',closedAt:new Date().toISOString(),rules:rules.version}
   save(v=>{const d=getDay(v,selected);if(d.status!=='open')throw Error('Итоги уже сохранены.');Object.assign(d,note)})
@@ -868,7 +910,7 @@ actions.dayInfo=(date,play=false)=>{
  (closed(d)?progressView(r):'')+
  (q?hint('Главный квест · '+E(planLabel(q))):'')+
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
- (closed(d)?(d.mood==null?hint('Атмосфера · Без отметки'):'<div class="vibe" style="--hue:'+hues[d.mood]+'"><small>Атмосфера</small><b>'+moods[d.mood]+'</b></div>')+hint('Напряжение · '+(tension[d.tension]||'Без отметки')+(d.sweet?'<br>Сладкое · '+(d.sweet-1)+' из 4':''))+hint(E(d.note||''))+
+ (closed(d)?imprint(d)+(d.mood==null?hint('Атмосфера · Без отметки'):'')+(!d.tension?hint('Напряжение · Без отметки'):'')+(d.sweet?hint('Сладкое · '+(d.sweet-1)+' из 4'):'')+hint(E(d.note||''))+
  '<details><summary>Как рассчитаны итоги</summary>'+(r.parts?hint('План · '+r.parts.plan+'/60<br>Баланс · '+r.parts.balance+'/10<br>Объём работы · '+r.parts.effort+'/19<br>Перевыполнение · '+r.parts.extra+'/4<br>Результат · '+r.parts.result+'/10'+(r.reason?' · '+E(r.reason):'')+'<br>Предел дня · '+r.limit)+hint('Объём учитывает до 250 XP без надбавок. Засчитывается один лучший результат — рекорд, достижение или завершение проекта со сложностью «Сложная» (+5) или «Крупная» (+10). Для DIVINE нужны +10 и весь план с главным квестом.'):d.rules==='12.1'?hint('Без задач в плане оценка ограничена 84 баллами.'):'')+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
  '<br>Награда за день · '+r.reward.q+' квантов<br>Штраф · '+r.penalty+'<br>Лишние минуты · '+r.extra.over)+Object.entries(r.scores).map(([a,x])=>hint(A[a].name+' · '+x)).join('')+hint('В расчёт входят доступные задачи и значимые результаты. Напряжение и атмосфера сами по себе не влияют на оценку.')+'</details>':'')+
  r.events.map(eventLine).join('')+r.notes.map(noteLine).join('')+btn('date','К плану дня',date,'secondary fill')+(date!==today()?btn('date','К сегодняшнему дню',today(),'primary fill'):''))
@@ -1715,7 +1757,7 @@ function aspectPage(){
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
 function profilePage(){
  const needed=Math.max(0,step(model.level)+model.earned-model.xp)
- const condition=(pass,label)=>'<div class="requirement '+(pass?'met':'')+'"><b aria-label="'+(pass?'Выполнено':'В процессе')+'">'+(pass?'✓':'○')+'</b><span>'+label+'</span></div>'
+ const condition=(pass,label)=>'<div class="requirement '+(pass?'met':'')+'"><b aria-label="'+(pass?'Выполнено':'В процессе')+'">'+(pass?I('check'):'')+'</b><span>'+label+'</span></div>'
  return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
  condition(!needed,needed?'Осталось '+fmt(needed)+' XP':'Опыт набран')+
  condition(model.growth.size>=2,'Рост навыков · '+model.growth.size+' (минимум 2)')+condition(!model.blocked.length,model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+condition(!model.critical,model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
@@ -1750,18 +1792,37 @@ function chronicle(){
  const rows=model.rows.filter(r=>r.events.length||r.notes.length||r.day).reverse()
  return pageHead('Хроника',btn('note',I('plus')+'Событие','','primary'))+'<div class="stack">'+
  db.intervals.map(i=>panel(cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)+hint(E(i.note)))).join('')+
- (rows.map(r=>panel(head(dateLabel(r.date),btn('dayInfo','День',r.date,'link'))+(r.day?.mood!=null?pill(moods[r.day.mood]):'')+hint(E(r.day?.note||''))+r.notes.map(noteLine).join('')+r.events.map(eventLine).join(''))).join('')||panel(hint('События и результаты появятся здесь в порядке дат.')))+'</div>'
+ (rows.map(r=>panel(head(dateLabel(r.date),btn('dayInfo','День',r.date,'link'))+(r.day?imprint(r.day):'')+hint(E(r.day?.note||''))+r.notes.map(noteLine).join('')+r.events.map(eventLine).join(''))).join('')||panel(hint('События и результаты появятся здесь в порядке дат.')))+'</div>'
 }
 const periodNames={week:'Неделя',month:'Месяц',quarter:'Квартал',year:'Эпоха'}
-function retrospect(){
- const [first,last]=bounds(month,'month'),length=span(first,last)+1
+let calendarMode='activity'
+const calendarModes={activity:'Записи',mood:'Атмосфера',tension:'Напряжение'}
+actions.calendarMode=mode=>{
+ if(!Object.hasOwn(calendarModes,mode))return
+ calendarMode=mode
+ draw()
+}
+function monthPanel(first,length){
+ const type=calendarMode,activity=type==='activity',mood=type==='mood',counts=new Map()
+ const options=Object.entries(calendarModes).map(([k,label])=>'<button type="button" data-do="calendarMode" data-id="'+k+'" aria-pressed="'+(k===type)+'">'+label+'</button>').join('')
  const grid=Array.from({length},(_,i)=>{
   const d=shift(first,i),r=model.byDate.get(d),has=!!(r?.events.length||r?.notes.length||r?.day),n=r?.events.length||0
-  return '<button data-do="'+(has?'dayInfo':'date')+'" data-id="'+d+'" class="cell '+(d===today()?'current':'')+'" style="'+(!i?'grid-column-start:'+(dow(d)+1)+';':'')+'--heat:'+(has?Math.min(85,21+n*12):0)+'%" '+(d>today()?'disabled':'')+' aria-label="'+dateLabel(d)+'">'+(i+1)+'</button>'
+  const mark=r?.day?.[type],known=!activity&&mark!=null&&(mood||mark>0)
+  if(known)counts.set(mark,(counts.get(mark)||0)+1)
+  const symbol=known?(mood?moodArt(mark):wave(mark)):''
+  const desc=activity?'':known?', '+(mood?moods:tension)[mark]:', без отметки'
+  const style=(!i?'grid-column-start:'+(dow(d)+1)+';':'')+'--heat:'+(activity&&has?Math.min(85,21+n*12):0)+'%;--hue:'+(mood&&known?hues[mark]:240)
+  return '<button data-do="'+(has?'dayInfo':'date')+'" data-id="'+d+'" class="cell '+(d===today()?'current':'')+'" style="'+style+'" '+(d>today()?'disabled':'')+' aria-label="'+dateLabel(d)+desc+'">'+(i+1)+symbol+'</button>'
  }).join('')
+ const legend=activity?'<div class="heatKey">Меньше '+[0,21,45,69,85].map(v=>'<i style="--heat:'+v+'%"></i>').join('')+' Больше</div>'+hint('Яркость отражает число записей. Выберите дату, чтобы открыть день.'):
+ counts.size?'<div class="monthKey">'+[...counts].sort(([a],[b])=>a-b).map(([k,n])=>'<span style="--hue:'+(mood?hues[k]:240)+'">'+(mood?moodArt(k):wave(k))+(mood?moods:tension)[k]+' · '+n+'</span>').join('')+'</div>':hint('В этом месяце пока нет отметок.')
+ return '<div class="monthModes" role="group" aria-label="Вид календаря">'+options+'</div><div class="calendar '+(activity?'':'journalGrid')+'">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+grid+'</div>'+legend
+}
+function retrospect(){
+ const [first,last]=bounds(month,'month'),length=span(first,last)+1
  const rows=db.reports.filter(r=>r.period===period).sort((a,b)=>b.date.localeCompare(a.date))
  return pageHead('Ретроспектива',btn('nav',I('book')+'Хроника','log'))+'<div class="columns"><div class="stack">'+
- panel(head(monthName(month),'<div class="inline">'+ico('prev','back','Предыдущий месяц')+(month<today().slice(0,7)+'-01'?ico('next','next','Следующий месяц'):'')+'</div>')+'<div class="calendar">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<small>'+d+'</small>').join('')+grid+'</div>'+'<div class="heatKey">Меньше '+[0,21,45,69,85].map(v=>'<i style="--heat:'+v+'%"></i>').join('')+' Больше</div>'+hint('Яркость отражает число записей. Выберите дату, чтобы открыть день.'))+
+ panel(head(monthName(month),'<div class="inline">'+ico('prev','back','Предыдущий месяц')+(month<today().slice(0,7)+'-01'?ico('next','next','Следующий месяц'):'')+'</div>')+monthPanel(first,length))+
  panel(head('Интервалы',btn('interval',I('plus')+'Добавить','','quiet'))+(db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)).join('')||hint('Для командировки, отпуска или перерыва в записях.')))+'</div><div class="stack">'+
  panel(head('Итоги')+'<div class="switches">'+Object.entries(periodNames).map(([k,v])=>btn('period',v,k,period===k?'chip on':'chip')).join('')+'</div>'+
  (rows.map(r=>cardLink('report',I(r.period==='year'?'star':'chart'),r.period==='year'?'Эпоха · '+r.date.slice(0,4):dateLabel(r.date)+' — '+dateLabel(r.end),r.opened?'Открыть снова':'Новый отчёт',r.id)).join('')||hint('Итоги появятся после завершения периода. Первый день следующего периода · '+dateLabel(shift(bounds(today(),period)[1],1))+'.')))+
@@ -1956,8 +2017,8 @@ actions.spanish=()=>{
 
 function settingsPage(){
  return pageHead('Настройки')+'<div class="columns"><div class="stack">'+
- panel([2,14,12,13].map(i=>menuItem(directory[i])).join(''),'compact')+
- panel(menuItem(directory[15])+menuItem(directory[8])+menuItem(directory[16]),'compact')+
+ panel([2,14,12,13].map(i=>menuItem(directory[i])).join(''),'compact settingsMenu')+
+ panel(menuItem(directory[15])+menuItem(directory[8])+menuItem(directory[16]),'compact settingsMenu')+
  '</div><div class="stack">'+panel(head('AEON','<span id="releaseBuild">'+pill('Сборка · '+buildLabel())+'</span>')+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>')+
  panel(head('Личные данные')+hint('Журнал хранится в этом браузере. Перед очисткой данных или сменой устройства сохраните копию.')+
  btn('export','Сохранить копию AEON','','primary fill')+btn('import','Загрузить копию','','secondary fill')+
