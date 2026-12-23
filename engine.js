@@ -1,3 +1,4 @@
+import {recap} from './link-recap.js'
 import {aspects,key} from './core.js'
 import {rules as R,rankIndex,step,fun,trade} from './rules.js'
 import {id,today} from './archive.js'
@@ -217,7 +218,7 @@ function summaryScore(values,bonus=0){
  const score=clamp(Math.round(performance*.90+balance*.10-penalty+bonus),0,cap)
  return {score,performance,balance,penalty}
 }
-export const currentRules=d=>!closed(d)||d.rules==='12.0'||d.rules==='12.1'
+export const currentRules=d=>!closed(d)||d.rules==='12.0'||d.rules==='12.1'||d.rules==='12.2'
 export const mass=t=>[1,2,3,5,8][t.weight??2]
 export function surplus(t,e){
  if(!t||!e)return 0
@@ -332,7 +333,38 @@ export function reportsDue(db,rows,now){
  }
  return newReports
 }
+// One award per named result in its project on the selected AEON day.
+// Quantity counters keep their own per-day budget. Compute winners before paying
+// so a minor update cannot use up the credit for a larger result logged later.
+const normalizeResult=s=>s.normalize('NFKC').toLowerCase().replaceAll('ё','е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+export const creativeKey=e=>JSON.stringify([e.parent||'',e.kind==='project'?'project':'result',normalizeResult(e.title)||e.title.trim()])
+function creativeAwards(events,taskIndex,projects,modern,legacySeries){
+ const best=new Map(),peaks=new Map()
+ for(const e of events){
+  if(e.aspects[0]!=='art'||e.kind==='topic'||e.retroCount||taskIndex.get(e.task)?.microCount)continue
+  if(e.kind==='project'){
+   const k=key(e)
+   if(e.ongoing||!e.progress||e.progress<=(peaks.get(k)??projects.get(k)?.peak??0))continue
+   peaks.set(k,e.progress)
+  }
+  const w=legacySeries.has(e.id)&&e.weight===3?4:e.weight??({record:3,achievement:3}[e.kind]||2)
+  const base=R.xp[w]
+  if(!base)continue
+  const score=base+(modern?Math.round(base*.2*surplus(taskIndex.get(e.task),e)):0)
+  const result=creativeKey(e),old=best.get(result)
+  if(!old||score>old.score||score===old.score&&e.kind==='project'&&e.progress>old.progress)
+   best.set(result,{id:e.id,weight:w,score,progress:e.progress})
+ }
+ return new Map([...best.values()].map(x=>[x.id,x.weight]))
+}
+
+const seriesCodes=new Set(recap.filter(i=>i.models>1).map(i=>i.code))
 export function build(db,now=today()){
+ // LINK used to cap the scale at 3. Upgrade only untouched, pre-12.2 series
+ // in the calculation. The original journal and undo stamps stay intact.
+ const legacySeries=new Set()
+ const legacyOps=new Map((db.linkOps||[]).filter(o=>o.kind==='retro'&&!o.undone&&!o.scale&&seriesCodes.has(o.code)).map(o=>[o.event,o]))
+ if(legacyOps.size)for(const e of db.events)if(legacyOps.has(e.id)&&e.source==='aeon-link'&&legacyOps.get(e.id).stamp===JSON.stringify(e))legacySeries.add(e.id)
  const rows=[],byDate=new Map(),ledger=[],paid=new Map(),skills=new Map(),gap={},growth=new Map(),achievements=[],achieved=new Set(),projects=new Map()
  // A baseline sets the initial high-water mark without consuming any daily credit.
  const active=db.events.filter(e=>!e.baseline&&!(e.kind==='topic'&&e.structure))
@@ -357,6 +389,7 @@ export function build(db,now=today()){
   const modern=currentRules(day),taskIndex=new Map(ts.map(t=>[t.id,t]))
   const hp=energy(day,es),seen=new Map(),routines=new Map()
   const counterXP=new Map()
+  const creative=creativeAwards(es,taskIndex,projects,modern,legacySeries)
   const impact={points:0,reason:'',base:new Map()}
   let gained=0,small=0,recordReward=0
   for(const e of es){
@@ -367,7 +400,8 @@ export function build(db,now=today()){
    if(['rest','money'].includes(a)||['morning','stats','contact'].includes(e.type))w=0
    if(e.type==='routine')w=Math.min(w,modern?3:1)
    if(e.kind==='topic')w=0
-   let credit=Math.round(R.xp[w]*(R.repeat[times]||0))
+   if(a==='art')w=creative.get(e.id)??0
+   let credit=a==='art'?R.xp[w]:Math.round(R.xp[w]*(R.repeat[times]||0))
    const counter=taskIndex.get(e.task)
    const micro=counter?.microCount===true&&counter.countGoal&&counter.a==='art'&&a==='art'
    if(micro||e.retroCount===true&&e.source==='aeon-link'&&e.parent){
@@ -410,7 +444,7 @@ export function build(db,now=today()){
    }
   }
   const finished=closed(day),isPast=date<=now
-  const gradeResult=finished?(day.rules==='12.1'?revisedGrade(db,day,ts,es,impact.base,impact):(modern?revisedGrade:grade)(db,day,ts,es,paid)):{score:null,scores:{}}
+  const gradeResult=finished?(['12.1','12.2'].includes(day.rules)?revisedGrade(db,day,ts,es,impact.base,impact):(modern?revisedGrade:grade)(db,day,ts,es,paid)):{score:null,scores:{}}
   const reward=payout(gradeResult.score,'day')
   const over=extra(db,date,es)
   const penalty=finished&&day.breach&&day.severity===0&&hp>=60&&day.tension<4?5:0

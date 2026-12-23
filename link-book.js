@@ -40,7 +40,7 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='
   db.notes.push(n)
   return record(db,'note',date,title,{code,note:n.id,stamp:JSON.stringify(n),rows})
  }
- if(mode!=='credit'||![1,2,3].includes(weight))throw Error('Проверьте вид записи.')
+ if(mode!=='credit'||![1,2,3,4].includes(weight))throw Error('Проверьте вид записи.')
  if(!Object.hasOwn(A,aspect)||aspect!=='art'&&(!parent||item.rows))throw Error('Проверьте выбранный Аспект.')
  const target=db.events.findLast(e=>['topic','project'].includes(e.kind)&&key(e)===parent&&e.aspects.includes(aspect))
  const secondary=aspect==='art'?target?.aspects.find(a=>a!=='art'):aspect
@@ -57,7 +57,7 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='
   Object.assign(event,{retroCount:true,weight:0,skill:'Хронология',count:rows.length,timelineIds:rows.map(r=>r.id)})
  }
  db.events.push(event)
- return record(db,'retro',date,title,{code,event:event.id,stamp:JSON.stringify(event),rows})
+ return record(db,'retro',date,title,{code,event:event.id,scale:weight,stamp:JSON.stringify(event),rows})
 }
 export function undoOperation(db,k){
  preserve(db)

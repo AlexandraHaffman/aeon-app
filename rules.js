@@ -1,6 +1,6 @@
 // Numeric values are kept together so the calibration can change independently of the facts.
 export const rules={
- version:'12.1', ranks:[0,40,60,75,85,95,99],multipliers:[0,.4,1,1.5,2,2.25,2.5],
+ version:'12.2', ranks:[0,40,60,75,85,95,99],multipliers:[0,.4,1,1.5,2,2.25,2.5],
  sleep:[[0,2],[60,8],[120,15],[180,25],[240,40],[300,55],[360,72],[390,82],[420,88],[450,94],[480,100]],
  nap:[[0,0],[30,5],[60,10],[90,15],[120,20],[180,28]],
  load:[0,3,6,10,20,30],cap:[100,80,55,30],

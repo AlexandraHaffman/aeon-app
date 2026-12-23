@@ -1035,6 +1035,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   })
   if(nova)try{sessionStorage.setItem('aeon.nova',v.id)}catch{}
   const xp=model.paid.get(v.id)
+  if(a==='art'&&v.kind==='activity'&&v.weight>0&&xp===0&&!v.retroCount)return toast('Записано без XP · повтор работы или дневной лимит')
   if(v.baseline)return toast('Начальное состояние сохранено · 0 XP')
   toast((event?'Итог обновлён':'Записано')+(!event&&xp?' · +'+xp+' XP':'')+(sportMarkText(v)?' · '+sportMarkText(v):''))
  },event?'Сохранить изменения':'Записать')
@@ -1089,11 +1090,11 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    if(activity)identity.prepend(kindField)
    else specific.before(kindField)
   }
-  if(compact&&!(a==='art'&&!t&&ty!=='write'))identity.prepend(titleField)
+  if(compact&&!(a==='art'&&!t))identity.prepend(titleField)
   else specific.before(titleField)
   $('optionsLabel').textContent=parentBlock?'Проект и детали':'Подробности'
   if(choices)updateTasks()
-  if(form.elements.title)form.elements.title.placeholder=k==='activity'?(a==='money'?'По операции и категории':'По виду занятия'):kinds[k]
+  if(form.elements.title)form.elements.title.placeholder=k==='activity'&&a==='art'?'Например, название главы или модели':k==='activity'?(a==='money'?'По операции и категории':'По виду занятия'):kinds[k]
   const minutes=num('Минуты','minutes',e.minutes,1440,0)
   if(k==='topic'&&a==='learn')html+=check('language','Языковой профиль · словарь и практика',!!e.language)
   if(k==='project'){
@@ -1718,7 +1719,7 @@ function profilePage(){
  return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
  condition(!needed,needed?'Осталось '+fmt(needed)+' XP':'Опыт набран')+
  condition(model.growth.size>=2,'Рост навыков · '+model.growth.size+' (минимум 2)')+condition(!model.blocked.length,model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+condition(!model.critical,model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
- '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. Повторы одного навыка за день дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
+ '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. В Творчестве разные работы с одним навыком получают полную базу. За одинаковое название в одном проекте за день учитывается максимальная награда. Небольшие работы вместе дают до 30 XP в день, у счётчиков свой лимит. В остальных Аспектах повторы навыка дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
  panel(head('Мастерство')+([...model.skills.values()].map(skillLine).join('')||hint('Первая тренировка или учебная практика откроет навык.')))+'</div><div class="stack">'+panel(head('Серии')+[...db.habits,{id:'morning',title:'Утренняя зарядка'}].map(h=>{const x=streak(db,h.id);return hint(E(planLabel(h))+' · '+x.current+' / лучшая '+x.best)}).join('')+btn('habits','Расписание'))+panel(head('Достижения',btn('nav','Витрина','vault','link'))+badgeList())+'</div></div>'
 }
 function awards(){
@@ -2221,7 +2222,7 @@ function reviewPanel(){
    hint('Очередь пуста. Здесь появятся события, для которых нужно уточнить дату или исключить повтор.'))+
    cardLink('linkRetro',I('chart'),'Работы с запуска','Отдельный разбор за 15–23 декабря'))
 }
-const linkName=s=>normalizeQuery(s).replace(/[«»"“”]/g,'').replace(/\s+/gu,' ').trim()
+const linkName=s=>normalizeQuery(s).replace(/[«»"“”]/g,'').replace(/[‐‑–—]/g,'-').replace(/\s+/gu,' ').trim()
 function proposal(item){
  const all=containers().filter(e=>e.aspects.includes('art'))
  const category=linkName(item.category)
@@ -2237,7 +2238,7 @@ function proposal(item){
   'тенебрион':['фракции']
  }
  // Exact names keep the world, its website and the contest distinct.
- const candidates=category==='сайт'?[site,category]:[category,...(aliases[category]||[])]
+ const candidates=item.models?['3d-модели фракций','3d модели фракций',category]:category==='сайт'?[site,category]:[category,...(aliases[category]||[])]
  if(category!=='мисс 2061')candidates.push(world)
  let match
  for(const name of candidates){
@@ -2246,7 +2247,7 @@ function proposal(item){
   if(hits.length===1)match=hits[0]
   break
  }
- const weight=['Фракции','Белая зона','Япония','Тенебрион'].includes(item.category)?3:2
+ const weight=item.models>1?4:['Фракции','Белая зона','Япония','Тенебрион'].includes(item.category)?3:2
  return {mode:'credit',date:item.date,parent:match?key(match):'',weight}
 }
 function queueItems(){
@@ -2276,7 +2277,7 @@ function linkQueue(){
  const same=proposalsForDay(i.date).filter(item=>!db.events.some(e=>e.date===i.date&&e.title===item.title.slice(0,90))),prior=db.events.filter(e=>e.date===i.date&&!e.baseline&&!e.structure&&e.aspects.includes('art'))
  const preview=i.rows?null:previewBatch([i])
  const duplicate=prior.some(e=>e.title===i.title.slice(0,90))
- const decision=preview?'<div class="offerMeta"><span>'+E(preview.names[0][1])+'</span><strong>'+(preview.delta>0?'+':'')+fmt(preview.delta)+' XP</strong></div>'+
+ const decision=preview?(i.models?hint('Серия из '+i.models+' моделей · Крупный результат'):'')+'<div class="offerMeta"><span>'+E(preview.names[0][1])+'</span><strong>'+(preview.delta>0?'+':'')+fmt(preview.delta)+' XP</strong></div>'+
   (prior.length?fold('Проверить записи за день · '+prior.length,prior.map(e=>hint(E(e.title))).join(''),duplicate):'')+
   (closed(getDay(db,i.date))?hint('Зачёт пересчитает итоги закрытого дня.'):'')+
   (duplicate?hint('Такая запись уже есть. Проверьте дату или пропустите работу.'):btn('linkAccept','Зачесть',i.code,'primary fill'))+
@@ -2363,7 +2364,7 @@ function editLink(code,previous={}){
    remaining.map((r,i)=>check('row'+i,r.title,previous.ids?.includes(r.id))).join(''):
    '<div class="attach">'+inp('destination',selectedParent,'hidden')+inp('linkAspect',selectedAspect,'hidden')+
     '<span id="linkDestLabel">Аспект и проект</span><button type="button" id="linkDestination" aria-haspopup="dialog" aria-labelledby="linkDestLabel linkDestText"><span id="linkDestText"></span>'+I('down')+'</button><small id="linkCross"></small></div>'+
-   select('Объём работы','effort',[[1,'Небольшой'],[2,'Обычный'],[3,'Сложный']],previous.weight??suggested.weight))+
+   select('Объём работы','effort',[[1,'Небольшой · 10 XP'],[2,'Обычный · 30 XP'],[3,'Сложный · 70 XP'],[4,'Крупный · 160 XP']],previous.weight??suggested.weight))+
   hint('Проверьте итог на следующем шаге. Заметка сохранится в Хронике без XP.')+
   (can?btn('linkProposal','Предпросмотр зачёта',code,'primary fill'):'')+
   btn('linkMemo','Сохранить заметкой',code,'secondary fill')+
