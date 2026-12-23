@@ -24,6 +24,13 @@ export function verify(db){
   if(!m||typeof m!=='object'||Array.isArray(m))bad()
   for(const [k,v] of Object.entries(m))if(!/^(text|topic|project):/.test(k)||k.length>320||!Number.isSafeInteger(v)||v<0||v>999999999)bad()
  }
+ if(db.timelineLink!==undefined){
+  const l=db.timelineLink,ids=a=>Array.isArray(a)&&a.every(s=>text(s,100)&&/^[a-zA-Z0-9_-]+$/.test(s))&&new Set(a).size===a.length
+  if(!l||!text(l.parent,240)||typeof l.enabled!=='boolean'||l.date!==''&&!okDate(l.date)||!Number.isSafeInteger(l.checked)||l.checked<0||l.checked>8640000000000000||!ids(l.seen)||!ids(l.visible)||!Array.isArray(l.pending)||l.pending.some(r=>!r||!text(r.title,180))||!ids(l.pending.map(r=>r.id)))bad()
+  const seen=new Set(l.seen)
+  if(l.visible.some(k=>!seen.has(k))||l.pending.some(r=>!seen.has(r.id)))bad()
+  if(l.last&&(!okDate(l.last.date)||!Number.isSafeInteger(l.last.n)))bad()
+ }
  if(!index(db.settings.morningTier,2))bad()
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
@@ -107,6 +114,21 @@ export function combine(left,right){
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
+ if(right.timelineLink){
+  if(!db.timelineLink)db.timelineLink=structuredClone(right.timelineLink)
+  else{
+   const a=db.timelineLink,b=right.timelineLink
+   const pending=new Map([...a.pending,...b.pending].map(x=>[x.id,x]))
+   const done=new Set()
+   for(const l of [a,b]){
+    const queue=new Set(l.pending.map(e=>e.id))
+    for(const k of l.seen)if(!queue.has(k))done.add(k)
+   }
+   a.pending=[...pending.values()].filter(e=>!done.has(e.id))
+   a.seen=[...new Set([...a.seen,...b.seen])]
+   a.date=''
+  }
+ }
  if(right.since<db.since)db.since=right.since
  return verify(db)
 }

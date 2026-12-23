@@ -1,4 +1,4 @@
-const version = "20261223-history-4"
+const version = "20261223-link-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -9,6 +9,7 @@ const resources = [
   "celestial.css",
   "aeon.js",
   "archive.js",
+  "timeline-link.js",
   "core.js",
   "guide.js",
   "hints.js",
