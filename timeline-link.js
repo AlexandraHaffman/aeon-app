@@ -1,5 +1,5 @@
 // AEON LINK: read public data only. No account, journal or query parameters.
-import {record,preserve} from './link-book.js'
+import {record,preserve,relatedWork} from './link-book.js'
 import {key} from './core.js'
 import {id} from './archive.js'
 import {available,addScheduled,getDay} from './engine.js'
@@ -106,7 +106,7 @@ export function reconcile(db,items,date){
   !db.events.some(e=>e.date===date&&e.parent===l.parent&&e.count&&e.task!==t.id)
  l.visible=[...now];l.date=date;l.checked=Date.now()
  l.seen=[...new Set([...seen,...now])]
- if(fresh.length&&safe){credit(db,date,fresh,true);return fresh.length}
+ if(fresh.length&&safe&&!relatedWork(db,{rows:fresh},date).length){credit(db,date,fresh,true);return fresh.length}
  l.pending.push(...fresh)
  return 0
 }

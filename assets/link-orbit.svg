@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 130" fill="none">
+ <defs>
+  <radialGradient id="halo">
+   <stop stop-color="#857cfb" stop-opacity=".45"/>
+   <stop offset=".42" stop-color="#9187ff" stop-opacity=".24"/>
+   <stop offset="1" stop-color="#7670dc" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sphere" cx=".72" cy=".77" r=".91">
+   <stop stop-color="#0e132b"/><stop offset=".65" stop-color="#181f45"/>
+   <stop offset=".83" stop-color="#43497c"/><stop offset=".93" stop-color="#9499dc"/>
+   <stop offset="1" stop-color="#e0e1ff"/>
+  </radialGradient>
+  <linearGradient id="arc"><stop stop-color="#8797eb" stop-opacity="0"/><stop offset=".58" stop-color="#c5caff"/><stop offset="1" stop-color="#ccc6fe" stop-opacity=".25"/></linearGradient>
+  <path id="glint" fill="#eeeaff" d="M-9 0Q-1-1 0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0"/>
+ </defs>
+ <circle cx="127" cy="61" r="61" fill="url(#halo)"/>
+ <g stroke="url(#arc)" stroke-width=".65">
+  <path d="M0 114Q84 102 216 4M19 11Q120 28 222 115" opacity=".27"/>
+  <path d="M11 68Q78 10 198 47" stroke-dasharray="1 4" opacity=".64"/>
+  <g transform="rotate(-25 127 61)">
+   <ellipse cx="127" cy="61" rx="112" ry="27" opacity=".48"/>
+   <ellipse cx="127" cy="61" rx="76" ry="16" opacity=".68"/>
+   <circle cx="127" cy="61" r="48" opacity=".55"/>
+   <circle cx="127" cy="61" r="44" stroke-dasharray="1 3" opacity=".69"/>
+  </g>
+ </g>
+ <circle cx="127" cy="61" r="27" fill="url(#sphere)" stroke="#d7ddff" stroke-width=".6" stroke-opacity=".62"/>
+ <path d="M51 61a76 16 0 0 0 152 0" transform="rotate(-25 127 61)" stroke="url(#arc)" stroke-width=".9"/>
+ <g fill="#e1e4ff">
+  <circle cx="87" cy="87.5" r="1.7"/><circle cx="171" cy="42" r="2.4"/><circle cx="136" cy="14" r="1.2"/>
+  <circle cx="62" cy="39" r="1"/><circle cx="44" cy="84" r=".8"/><circle cx="182" cy="81" r="1"/>
+ </g>
+ <use href="#glint" x="102" y="46"/>
+ <use href="#glint" transform="translate(154 94) scale(.5)"/>
+ <use href="#glint" transform="translate(71 68) scale(.36)"/>
+</svg>

@@ -94,3 +94,47 @@ export function undoOperation(db,k){
  }
  op.undone=new Date().toISOString()
 }
+
+// Compare on the device. A shared project, date, skill or category alone is not evidence.
+const clean=s=>String(s||'').normalize('NFKC').toLowerCase().replaceAll('ё','е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const stop=new Set('для над при под про или как был это что еще без после через между работа работы сайте сайт сайта проект проекта проекту разделенного мир мира модели модель фракции фракций хронология хронологии новые новых новый новая правка правки правок обновление обновления добавление доработка доработки aeon link'.split(' '))
+function stem(word){
+ const root=word.replace(/(иями|ями|ами|ого|его|ому|ему|ыми|ими|ах|ях|ов|ев|ам|ям|ом|ем|ии|ия|ию|ие|ую|ой|ая|ые|ый|ых|ий|их|ей|а|я|ы|и|у|е|о|ю|ь)$/u,'')
+ return root.length>=4?root:word
+}
+const words=s=>new Set(clean(s).split(' ').filter(w=>w.length>=3&&!stop.has(w)).map(stem))
+function signature(title){
+ const terms=words(title)
+ const names=new Set(Array.from(title.matchAll(/(?:[«"“]|\s)([А-ЯЁA-Z][а-яёa-zА-ЯЁA-Z]{3,})/gu),m=>stem(clean(m[1]))))
+ return {terms,names}
+}
+function similarity({terms,names},other){
+ const common=[...terms].filter(t=>other.has(t))
+ // A distinctive proper name can be the only detail in a short manual entry.
+ if(common.some(t=>names.has(t)&&t.length>=5)&&Math.min(terms.size,other.size)<=3)return 1
+ return common.length>=2&&(common.length>=3||common.length/Math.min(terms.size,other.size)>=.5)?common.length:0
+}
+export function relatedWork(db,item,date){
+ const rows=item.rows||[item],specs=rows.map(r=>signature(r.title))
+ const title=clean(item.title?.slice(0,90)),matches=[]
+ for(const event of db.events){
+  if(event.baseline||event.structure||!event.aspects.includes('art'))continue
+  const exact=!item.rows&&title&&clean(event.title)===title
+  // A night session may have been logged on either of the two selectable days.
+  if(event.date!==date&&!(exact&&(event.date===item.date||Date.parse(item.date)-Date.parse(event.date)===86400000)))continue
+  if(exact){matches.push({event,exact:true,score:100});continue}
+  const heading=words(event.title),detail=words(event.note)
+  const combined=new Set([...heading,...detail])
+  let score=0,viaNote=false
+  for(const spec of specs){
+   const byTitle=similarity(spec,heading)
+   const byNote=detail.size?Math.max(similarity(spec,detail),similarity(spec,combined)):0
+   if(Math.max(byTitle,byNote)>score){
+    viaNote=!byTitle&&byNote>0
+    score=Math.max(byTitle,byNote)
+   }
+  }
+  if(score)matches.push({event,score,viaNote})
+ }
+ return matches.sort((a,b)=>b.score-a.score)
+}
