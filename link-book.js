@@ -1,6 +1,6 @@
 // The journal stays authoritative. Each operation records only its own contribution.
 import {id,today} from './archive.js'
-import {key} from './core.js'
+import {key,A} from './core.js'
 import {recap} from './link-recap.js'
 
 export function operations(db){
@@ -26,7 +26,7 @@ export function record(db,kind,date,title,extra={}){
 export function handled(db,code){
  return db.linkOps?.find(o=>o.code===code&&!o.undone)
 }
-export function retrospective(db,code,{mode,date,parent,ids=[],weight=1}){
+export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='art'}){
  const item=recap.find(r=>r.code===code)
  if(!item||handled(db,code))throw Error('Этот результат уже разобран.')
  if(mode==='skip')return record(db,'skip',item.date,item.title,{code})
@@ -41,11 +41,13 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1}){
   return record(db,'note',date,title,{code,note:n.id,stamp:JSON.stringify(n),rows})
  }
  if(mode!=='credit'||![1,2,3].includes(weight))throw Error('Проверьте вид записи.')
- const target=db.events.find(e=>['topic','project'].includes(e.kind)&&key(e)===parent&&e.aspects.includes('art'))
+ if(!Object.hasOwn(A,aspect)||aspect!=='art'&&(!parent||item.rows))throw Error('Проверьте выбранный Аспект.')
+ const target=db.events.findLast(e=>['topic','project'].includes(e.kind)&&key(e)===parent&&e.aspects.includes(aspect))
+ const secondary=aspect==='art'?target?.aspects.find(a=>a!=='art'):aspect
  if(parent&&!target)throw Error('Выберите существующее направление.')
  const site=['Сайт','Главное меню','Карта'].includes(item.category)
  const event={id:id(),date,kind:'activity',title:title.slice(0,90),note,source:'aeon-link',created:new Date().toISOString(),
-  type:site?'site':'world',skill:site?'Разработка сайта':'Миростроение',weight,aspects:['art',...(target?.aspects||[]).filter(a=>a!=='art')]}
+  type:site?'site':'world',skill:site?'Разработка сайта':'Миростроение',weight,aspects:secondary?['art',secondary]:['art']}
  if(parent)event.parent=parent
  if(item.rows){
   const used=new Set(db.events.flatMap(e=>e.timelineIds||[]))

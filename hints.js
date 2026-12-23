@@ -1,5 +1,5 @@
-import {A,key} from './core.js'
-import {icon,esc} from './ui.js'
+import {A,key,aspects} from './core.js'
+import {icon,esc,glyph} from './ui.js'
 
 function popup(name,html){
  const d=document.createElement('dialog')
@@ -16,6 +16,80 @@ function popup(name,html){
  d.onclose=()=>d.remove()
  d.showModal()
  return d
+}
+
+// Browse a local copy. Only a final selection changes the underlying form.
+export function destinationPath(nodes,aspect,id){
+ const index=new Map(nodes.filter(x=>x.aspects.includes(aspect)).map(x=>[key(x),x]))
+ const names=[],seen=new Set()
+ while(index.has(id)&&!seen.has(id)){
+  seen.add(id)
+  const x=index.get(id)
+  names.unshift(x.title)
+  id=x.parent
+ }
+ return [A[aspect].name,...(names.length?names:['Без проекта'])].join(' › ')
+}
+export function pickDestination(nodes,aspect,current,choose){
+ const d=popup('Выберите Аспект','<div class="destNav"></div><div class="destRows"></div>')
+ d.classList.add('destPicker')
+ const title=d.querySelector('h2'),nav=d.querySelector('.destNav'),list=d.querySelector('.destRows')
+ const finish=(a,id)=>{choose(a,id);d.close()}
+ const group=a=>nodes.filter(x=>x.aspects.includes(a))
+ const norm=s=>s.toLowerCase().replaceAll('ё','е').trim()
+ const arrow='<span class="destArrow">'+icon('back')+'</span>'
+ function reset(name){
+  nav.replaceChildren();list.replaceChildren();list.scrollTop=0
+  title.textContent=name
+  title.tabIndex=-1;title.focus({preventScroll:true})
+ }
+ function first(){
+  reset('Выберите Аспект')
+  const rows=aspects.filter(a=>a.id==='art'||group(a.id).length)
+  rows.sort((a,b)=>Number(b.id===aspect)-Number(a.id===aspect))
+  list.innerHTML=rows.map(({id,name})=>'<button type="button" data-aspect="'+id+'">'+glyph(id)+'<span>'+name+'</span><small>'+group(id).length+'</small>'+arrow+'</button>').join('')
+  list.onclick=e=>{
+   const b=e.target.closest('[data-aspect]')
+   if(b)projects(b.dataset.aspect,[])
+  }
+ }
+ function projects(a,trail){
+  const entries=group(a).sort((x,y)=>x.title.localeCompare(y.title,'ru'))
+  const here=trail.at(-1),ids=new Set(entries.map(key)),seen=new Set(trail.map(key))
+  const children=x=>entries.filter(y=>!seen.has(key(y))&&(y.parent===key(x)||y.alsoUnder?.includes(key(x))))
+  const local=here?children(here):entries.filter(x=>!ids.has(x.parent))
+  reset(here?.title||A[a].name)
+  const back=trail.length>1?trail.at(-2).title:here?A[a].name:'Аспекты'
+  nav.innerHTML='<button type="button" class="destBack">'+icon('back')+'<span>'+esc(back)+'</span></button>'+
+   (!here&&entries.length?'<input type="search" aria-label="Поиск внутри Аспекта" placeholder="Поиск в Аспекте" autocomplete="off">':'')
+  nav.querySelector('button').onclick=()=>here?projects(a,trail.slice(0,-1)):first()
+  const input=nav.querySelector('input')
+  function render(){
+   const q=norm(input?.value||'')
+   const rows=q?entries.filter(x=>norm(x.title).includes(q)):local
+   const self=here?'<button type="button" class="destSelf" data-pick-here>'+icon('check')+'<span>Выбрать '+(here.kind==='topic'?'это направление':'этот проект')+'</span></button>':''
+   list.innerHTML=self+rows.map(x=>{
+    const id=key(x),count=q?0:children(x).length
+    const info=q?destinationPath(entries,a,id).split(' › ').slice(0,-1).join(' › '):(x.kind==='topic'?'Направление':'Проект')+(count?' · Внутри '+count:'')
+    return '<button type="button" data-target="'+esc(id)+'" aria-current="'+(a===aspect&&id===current)+'"><span>'+esc(x.title)+'<small>'+esc(info)+'</small></span>'+(a===aspect&&id===current?icon('check'):'')+(count?arrow:'')+'</button>'
+   }).join('')+(!rows.length?'<p>'+(q?'Ничего не найдено':'Здесь пока нет проектов и направлений.')+'</p>':'')+
+    (!q&&!here&&a==='art'?'<button type="button" class="destSelf" data-clear>Творчество без проекта</button>':'')
+   list.scrollTop=0
+   list.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    if(b.hasAttribute('data-clear'))return finish('art','')
+    if(b.hasAttribute('data-pick-here'))return finish(a,key(here))
+    const x=rows.find(y=>key(y)===b.dataset.target)
+    if(!x)return
+    if(!q&&children(x).length)projects(a,[...trail,x])
+    else finish(a,key(x))
+   }
+  }
+  if(input)input.oninput=render
+  render()
+ }
+ first()
 }
 
 // Keep the real value in the form. Browsing, changing filters and cancelling never modify it.
@@ -318,6 +392,7 @@ function explain(el){
  if(name==='remove')tip=actions.deleteEvent
  if(action==='area')tip=A[id]?.desc+'. Откройте Аспект, чтобы увидеть статистику и последние записи.'
  if(pick!==undefined)tip='Кнопка этого Аспекта на Горизонте. Выберите четыре часто используемых Аспекта.'
+ if(el.id==='linkDestination')tip='Выберите Аспект и откройте нужную ветку. Поиск показывает только проекты и направления этого Аспекта.'
  if(el.matches('[data-parent]'))tip=fieldTips.parent
  if(name==='kind')tip=el.selectedOptions[0].textContent+' — '+kindTips[el.value]+'\n\n'+Object.entries(kindTips).filter(([k])=>k!==el.value).map(([k])=>({activity:'Дело',project:'Проект',topic:'Направление',achievement:'Достижение',record:'Рекорд'})[k]+' — '+({activity:'разовое занятие',project:'общая готовность',topic:'группа записей',achievement:'отдельная звезда',record:'лучший показатель'})[k]).join('\n')
  if(name==='type'){

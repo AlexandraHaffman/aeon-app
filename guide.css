@@ -142,3 +142,21 @@ dialog.aidBox::backdrop{background:#020618ac;backdrop-filter:blur(5px)}
 .twig[aria-expanded=false] svg{transform:rotate(-90deg)}
 .treeLine i{width:5px;height:5px;border-radius:50%;background:#a699d9;justify-self:center}
 .treeLine:has([aria-pressed=true]){background:#a689ff12;border-radius:12px}
+
+#linkCross:not(:empty){margin-top:7px}
+.destPicker .aidHead h2:focus{outline:none}
+.destPicker .destNav{padding-inline:16px;flex:none}
+.destPicker .destNav input{margin:0 0 10px;font-size:16px}
+.destPicker .destBack{color:#cdbbff;font-size:14px;gap:6px;max-width:100%}
+.destBack span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.destPicker .destRows{padding:0 16px 12px;overflow:auto;overscroll-behavior:contain}
+.destPicker .destRows button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 4px;min-height:56px;border-radius:0;text-align:left;border-bottom:1px solid #c5d2ff1c}
+.destRows button:last-child{border-bottom:0}
+.destRows button>span:first-of-type:not(.destArrow){flex:1;overflow-wrap:anywhere}
+.destRows small,.destRows p{color:#afb9da;font:13px/1.5 Manrope,system-ui,sans-serif}
+.destRows button small{display:block}
+.destRows .glyph{width:31px;height:31px}
+.destRows .destArrow{display:flex;transform:rotate(180deg);color:#b4a3e6;flex:none}
+.destRows .destArrow svg{width:17px}
+.destRows button[aria-current=true],.destRows button.destSelf{color:#cec0ff}
+.destRows button:active{background:#a288ff24}

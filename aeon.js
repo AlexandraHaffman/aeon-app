@@ -3,7 +3,7 @@ import {recap,days} from './link-recap.js'
 import {operations,undoOperation,retrospective,handled} from './link-book.js'
 import {fetchTimeline,isTimeline,connect,linkTarget,taskFor,reconcile,resolve} from './timeline-link.js'
 import {startRotation,moveStart,manuscriptId,templates,templateHabit,spanishOffer,planSpanish,linkWriting,dailyPair,setDailyPair,isThreads,volumes,applyWeek,setPeriod,diagnostic} from './rhythm.js'
-import {parentField,bindParent} from './hints.js'
+import {parentField,bindParent,pickDestination,destinationPath} from './hints.js'
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
@@ -2105,7 +2105,7 @@ const linkRow=()=>{
 const linkNotice=()=>db.timelineLink?.enabled&&(db.timelineLink.pending.length||!linkTarget(db))?panel(cardLink('linkTab',I('orbit'),'AEON LINK',db.timelineLink.pending.length?'На проверке · '+db.timelineLink.pending.length:'Проверить связь',db.timelineLink.pending.length?'review':'sources'),'compact'):''
 function linkChoices(){
  const all=containers().filter(e=>e.aspects.includes('art'))
- const roots=all.filter(x=>/раздел[её]нный мир/i.test(x.title))
+ const roots=all.filter(x=>linkName(x.title)==='разделенный мир')
  const topics=all.filter(isTimeline)
  const path=x=>{
   const parts=[],seen=new Set()
@@ -2221,11 +2221,31 @@ function reviewPanel(){
    hint('Очередь пуста. Здесь появятся события, для которых нужно уточнить дату или исключить повтор.'))+
    cardLink('linkRetro',I('chart'),'Работы с запуска','Отдельный разбор за 15–23 декабря'))
 }
+const linkName=s=>normalizeQuery(s).replace(/[«»"“”]/g,'').replace(/\s+/gu,' ').trim()
 function proposal(item){
  const all=containers().filter(e=>e.aspects.includes('art'))
- const match=all.find(e=>e.title.toLowerCase()===item.category.toLowerCase())||
-  all.find(e=>(item.category==='Мисс 2061'?/(мисс|miss).*2061/i:/япония|тенебрион|белая зона|фракци/i.test(item.category)?/фракци/i:/раздел[её]нный мир/i).test(e.title))||
-  all.find(e=>/раздел[её]нный мир/i.test(e.title))
+ const category=linkName(item.category)
+ const site='сайт разделенного мира',world='разделенный мир'
+ const aliases={
+  'главное меню':[site,'сайт'],
+  'карта':[site,'сайт'],
+  'сайт':[site],
+  'мисс 2061':['мисс разделенный мир','miss 2061','miss разделенный мир'],
+  'персонажи':['персонажи разделенного мира'],
+  'белая зона':['3d-модели фракций','фракции'],
+  'япония':['3d-модели фракций','фракции'],
+  'тенебрион':['фракции']
+ }
+ // Exact names keep the world, its website and the contest distinct.
+ const candidates=category==='сайт'?[site,category]:[category,...(aliases[category]||[])]
+ if(category!=='мисс 2061')candidates.push(world)
+ let match
+ for(const name of candidates){
+  const hits=all.filter(x=>linkName(x.title)===name)
+  if(!hits.length)continue
+  if(hits.length===1)match=hits[0]
+  break
+ }
  const weight=['Фракции','Белая зона','Япония','Тенебрион'].includes(item.category)?3:2
  return {mode:'credit',date:item.date,parent:match?key(match):'',weight}
 }
@@ -2322,34 +2342,49 @@ actions.linkUndo=k=>{
  modal('Отменить операцию?',head(E(o.title))+hint(o.code?'Работу можно будет разобрать повторно.':db.timelineLink?'События вернутся на проверку. Автоматического повторного зачёта не будет.':'Связь отключена. Очередь проверки недоступна.')+
   linkDelta(draft,o.date)+btn('linkDetail','Назад',k,'link'),()=>save(v=>undoOperation(v,k),'Операция отменена'),'Подтвердить отмену')
 }
-actions.linkPick=code=>{
+actions.linkPick=code=>editLink(code)
+function editLink(code,previous={}){
  const item=recap.find(i=>i.code===code),timeline=!!item.rows
- const all=containers().filter(e=>e.aspects.includes('art'))
+ const all=containers()
  const suggested=proposal(item)
- const match=all.find(e=>key(e)===suggested.parent)
+ const selectedParent=previous.parent??suggested.parent
+ const selectedAspect=previous.aspect||'art'
  const dates=[item.date,shift(item.date,-1)].filter(d=>d>='2026-12-15'&&d<=today())
  const used=new Set(db.events.flatMap(e=>e.timelineIds||[]))
  const can=!timeline||db.timelineLink&&linkTarget(db)
  const remaining=item.rows?.filter(r=>!used.has(r.id))||[]
  modal(item.category,head(E(item.title))+
-  select('День работы','when',dates.map(d=>[d,dateLabel(d)]),item.date)+
+  select('День работы','when',dates.map(d=>[d,dateLabel(d)]),previous.date||item.date)+
   (timeline&&can?hint('Творчество › '+E(linkTarget(db).title)):'')+
   '<div id="priorWork"></div>'+
   (timeline?hint('Выберите только новые для журнала события. Они уже в исходном числе на сайте, поэтому общий счётчик не вырастет. До 5 XP за день.')+
    (!can?hint('Для зачёта подключите хронологию. Сохранить заметку можно и без связи.'):'')+
    btn('linkAll','Выбрать все','','link')+
-   remaining.map((r,i)=>check('row'+i,r.title)).join(''):
-   select('Проект или направление','destination',[['','Творчество · без привязки'],...all.map(e=>[key(e),e.title])],match?key(match):'')+
-   select('Объём работы','effort',[[1,'Небольшой'],[2,'Обычный'],[3,'Сложный']],suggested.weight))+
+   remaining.map((r,i)=>check('row'+i,r.title,previous.ids?.includes(r.id))).join(''):
+   '<div class="attach">'+inp('destination',selectedParent,'hidden')+inp('linkAspect',selectedAspect,'hidden')+
+    '<span id="linkDestLabel">Аспект и проект</span><button type="button" id="linkDestination" aria-haspopup="dialog" aria-labelledby="linkDestLabel linkDestText"><span id="linkDestText"></span>'+I('down')+'</button><small id="linkCross"></small></div>'+
+   select('Объём работы','effort',[[1,'Небольшой'],[2,'Обычный'],[3,'Сложный']],previous.weight??suggested.weight))+
   hint('Проверьте итог на следующем шаге. Заметка сохранится в Хронике без XP.')+
   (can?btn('linkProposal','Предпросмотр зачёта',code,'primary fill'):'')+
   btn('linkMemo','Сохранить заметкой',code,'secondary fill')+
   btn('linkIgnore','Уже учтено или пропустить',code,'link'))
  const form=$('form')
+ if(!timeline){
+  const f=form.elements
+  const setDestination=(aspect,id)=>{
+   f.destination.value=id
+   f.linkAspect.value=aspect
+   $('linkDestText').textContent=destinationPath(all,aspect,id)
+   const extra=aspect!=='art'?aspect:all.find(x=>key(x)===id)?.aspects.find(k=>k!=='art')
+   $('linkCross').textContent=extra?'Творчество + '+A[extra].name+' · один зачёт XP':''
+  }
+  setDestination(selectedAspect,selectedParent)
+  $('linkDestination').onclick=()=>pickDestination(all,f.linkAspect.value,f.destination.value,setDestination)
+ }
  function prior(){
   const date=form.elements.when.value
   const existing=db.events.filter(e=>e.date===date&&!e.baseline&&!e.structure&&e.aspects.includes('art'))
-  $('priorWork').innerHTML=existing.length?'<details open><summary>Уже в Творчестве · '+existing.length+'</summary>'+
+  $('priorWork').innerHTML=existing.length?'<details><summary>Уже в Творчестве · '+existing.length+'</summary>'+
     existing.map(e=>hint(E(e.title)+(e.count?' · '+fmt(e.count):''))).join('')+'</details>':hint('В Творчестве за этот день пока нет записей.')
  }
  form.elements.when.onchange=prior;prior()
@@ -2357,14 +2392,16 @@ actions.linkPick=code=>{
 }
 function decideRetro(code,mode){
  const item=recap.find(i=>i.code===code),form=$('form'),f=form.elements
- const params={mode,date:mode==='skip'?item.date:f.when.value,parent:item.rows?db.timelineLink?.parent:f.destination?.value,
+ const params={mode,aspect:f.linkAspect?.value||'art',date:mode==='skip'?item.date:f.when.value,parent:item.rows?db.timelineLink?.parent:f.destination?.value,
   weight:Number(f.effort?.value||1),ids:JSON.parse(form.dataset.ids).filter((k,i)=>f['row'+i].checked)}
  const draft=structuredClone(db),op=retrospective(draft,code,params)
  const skipped=(item.rows?.length||0)-params.ids.length
  modal(({credit:'Зачесть работу?',skip:'Пропустить работу?',note:'Сохранить заметку?'})[mode],head(E(op.title))+hint(dateLabel(op.date))+
   (mode!=='skip'&&skipped?hint('Не выбрано · '+skipped+'. После подтверждения вся группа закроется. Решение можно отменить в истории.'):'')+
-  (mode==='credit'?hint('Результат добавится в Творчество без новой задачи. Если работа уже есть в журнале, вернитесь и пропустите её.'):'')+
-  linkDelta(draft,op.date)+btn('linkPick','Назад',code,'link'),()=>save(v=>retrospective(v,code,params),'Решение сохранено'),'Подтвердить')
+  (mode==='credit'?hint(E(destinationPath(containers(),params.aspect,params.parent)))+
+   hint(draft.events.at(-1).aspects.map(a=>A[a].name).join(' + ')+' · без новой задачи'):'')+
+  linkDelta(draft,op.date)+'<button type="button" class="link" id="backToOffer">Назад</button>',()=>save(v=>retrospective(v,code,params),'Решение сохранено'),'Подтвердить')
+ $('backToOffer').onclick=()=>editLink(code,{...params,date:f.when.value})
 }
 actions.linkProposal=code=>decideRetro(code,'credit')
 actions.linkMemo=code=>decideRetro(code,'note')
