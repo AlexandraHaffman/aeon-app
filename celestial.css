@@ -436,3 +436,61 @@ dialog.levelFilm.landmark{--beam:#ffe0a2;--halo:#ffae38}
 @media(max-width:360px){.trackHero{padding:15px;min-height:193px}.trackName h1{font-size:24px}.trackStatus b{font-size:17px}}
 .areaCard[data-id=sport] .legend small{max-width:18ch;line-height:1.28}
 @media(min-width:480px){.areaCard[data-id=sport]{background-size:auto,auto 138%,auto,auto}}
+
+/* Aspect panoramas share the original athletics framing. */
+.areaCard[data-id=work],.scenePage[data-scene=work]{--scene:url(assets/work.webp)}
+.areaCard[data-id=learn],.scenePage[data-scene=learn]{--scene:url(assets/learn.webp)}
+.areaCard[data-id=art],.scenePage[data-scene=art]{--scene:url(assets/art.webp)}
+.areaCard[data-id=money],.scenePage[data-scene=money]{--scene:url(assets/money.webp)}
+.areaCard[data-id=media],.scenePage[data-scene=media]{--scene:url(assets/media.webp)}
+.areaCard[data-id=home],.scenePage[data-scene=home]{--scene:url(assets/home.webp)}
+.areaCard[data-id=rest],.scenePage[data-scene=rest]{--scene:url(assets/rest.webp)}
+.areaCard:not([data-id=sport]){
+ background:linear-gradient(90deg,#090e1e 0%,#090f1deb 36%,#090c1bba 56%,transparent 84%) padding-box,
+ var(--scene) right 50%/85% auto no-repeat padding-box,
+ linear-gradient(120deg,#151b30,#090d1e) padding-box,
+ linear-gradient(135deg,var(--lit),#383b51 48%,var(--shine)) border-box
+}
+.areaCard:not([data-id=sport]):before{display:none}
+.areaCard:not([data-id=sport]) .legend{ text-shadow:0 1px 5px #020514 }
+.areaCard:not([data-id=sport]) small{max-width:18ch;line-height:1.28;color:#d4dbeb}
+.areaCard:not([data-id=sport]) .meta{color:color-mix(in srgb,var(--c) 47%,white);text-shadow:0 1px 4px #020413}
+.areaCard:not([data-id=sport])>svg{filter:drop-shadow(0 1px 3px #010416)}
+@media(min-width:480px){.areaCard:not([data-id=sport]){background-size:auto,auto 138%,auto,auto}}
+.scenePage{
+ --accent:color-mix(in srgb,var(--tone) 55%,white);
+ --rich:color-mix(in srgb,var(--tone) 75%,#151c38)
+}
+.scenePage .trackHero{
+ background-image:linear-gradient(90deg,#050918bb,#05091775 39%,transparent 64%),var(--scene);
+ border-color:color-mix(in srgb,var(--tone) 38%,#131831);
+ box-shadow:inset 0 -18px 34px #060b1959,0 12px 35px color-mix(in srgb,var(--tone) 6%,transparent)
+}
+.scenePage .trackName{color:white;text-shadow:0 2px 8px #000b}
+.scenePage .trackName .glyph{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--tone) 40%,transparent))}
+.scenePage .trackStatus small{color:var(--accent);letter-spacing:.1em}
+.scenePage .trackHero .primary{
+ background:linear-gradient(115deg,color-mix(in srgb,var(--tone) 53%,#121a33),color-mix(in srgb,var(--tone) 26%,#101834));
+ border-color:color-mix(in srgb,var(--tone) 65%,#25314b);
+ box-shadow:0 4px 18px color-mix(in srgb,var(--tone) 19%,transparent),inset 0 1px #fff3
+}
+.scenePage:is([data-scene=art],[data-scene=learn],[data-scene=home],[data-scene=work],[data-scene=media]) .trackHero .primary{
+ background:linear-gradient(115deg,var(--accent),var(--tone));color:#060d20
+}
+.scenePage .panel:is(.focusArea,.volumePanel){
+ background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--tone) 14%,transparent),transparent 74%) padding-box,linear-gradient(135deg,#10162c,#0c1020) padding-box,linear-gradient(140deg,color-mix(in srgb,var(--tone) 58%,#0e1224),#272c44 70%) border-box
+}
+.scenePage :is(.focusArea,.volumePanel) .stat{background:color-mix(in srgb,var(--tone) 4%,#0d1327);border-color:color-mix(in srgb,var(--tone) 18%,#161d32)}
+.scenePage .cashFocus{color:var(--accent)}
+.scenePage[data-scene=art] .trackHero{background-position:66% 48%}
+@media(max-width:500px){
+ .scenePage:is([data-scene=home],[data-scene=media],[data-scene=art]) .trackName h1{font-size:clamp(19px,5.75vw,27px)}
+ .scenePage .trackName{gap:6px}
+ .scenePage .trackStatus small{font-size:10px;letter-spacing:.08em}
+ .scenePage .trackStatus{max-width:55%}
+}
+@media(max-width:500px){
+ .scenePage .trackHero{background-position:76% 50%}
+ .scenePage[data-scene=work] .trackHero{background-position:82% 50%}
+ .scenePage[data-scene=art] .trackHero{background-position:69% 50%}
+}
