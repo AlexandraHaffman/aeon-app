@@ -193,14 +193,21 @@ export function medal(a){
  }
  return '<img class="medal" alt="" style="--stone:'+tint(a)+'" src="'+previews.get(key)+'">'
 }
-export function inspect(canvas,a){
+export function inspect(canvas,a,reveal=false){
  const draw=renderer(canvas,a),wrap=canvas.parentElement
  let matrix=initial(),finger=null,frame=0,vx=0,vy=0,last=0
  const still=matchMedia('(prefers-reduced-motion: reduce)')
+ let unveiling=reveal&&!still.matches,start=performance.now()
  function paint(){
   frame=0
   if(!canvas.isConnected||!canvas.closest('dialog[open]'))return
-  const moving=finger||Math.hypot(vx,vy)>.002
+  if(unveiling){
+   const f=Math.min(1,(performance.now()-start)/2350)
+   matrix=spin(initial(),-2.65*(1-f)**3,.28*(1-f))
+   unveiling=f<1
+   if(unveiling)request()
+  }
+  const moving=unveiling||finger||Math.hypot(vx,vy)>.002
   const size=moving?352:640
   if(canvas.width!==size)canvas.width=canvas.height=size
   draw(matrix)
@@ -211,7 +218,7 @@ export function inspect(canvas,a){
  function request(){if(!frame)frame=requestAnimationFrame(paint)}
  canvas.onpointerdown=e=>{
   if(finger||e.button!==0)return
-  canvas.setPointerCapture(e.pointerId);finger=e;vx=vy=0
+  unveiling=false;canvas.setPointerCapture(e.pointerId);finger=e;vx=vy=0
  }
  canvas.onpointermove=e=>{
   if(e.pointerId!==finger?.pointerId)return
@@ -232,7 +239,7 @@ export function inspect(canvas,a){
   else if(key==='End')matrix=spin(identity(),pi,0)
   else if(angles[key])matrix=spin(matrix,...angles[key])
   else return false
-  request();return true
+  unveiling=false;request();return true
  }
  canvas.onkeydown=e=>{if(command(e.key))e.preventDefault()}
  wrap.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>command(b.dataset.turn))

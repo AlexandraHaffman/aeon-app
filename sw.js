@@ -1,4 +1,4 @@
-const version = "20261224-dawn-2"
+const version = "20261224-zenith-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -10,6 +10,7 @@ const resources = [
   "aeon.js",
   "dawn.js",
   "medals.js",
+  "film.js",
   "archive.js",
   "timeline-link.js",
   "link-book.js",

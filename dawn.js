@@ -26,8 +26,8 @@ export function sunrise(date){
  setTimeout(finish,duration)
 }
 
-export function changes(facts,date){
- const before=derive(facts.filter(e=>e.date<date))
+export function changes(facts,date,start=date){
+ const before=derive(facts.filter(e=>e.date<start))
  const graph=derive(facts.filter(e=>e.date<=date))
  const stars=new Map(),edges=new Set()
  let added=0

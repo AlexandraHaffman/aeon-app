@@ -774,3 +774,65 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 #sunrise em{width:1px;height:1px;position:absolute;top:0;left:0;background:white;pointer-events:none}
 #sunrise.dawn em{animation:mist 2.48s both}
 @media(prefers-reduced-motion:no-preference){#page{animation:enterPage .33s ease-out}@keyframes enterPage{from{opacity:.15}to{opacity:1}}}
+.dayPath{height:80px;margin-inline:6px}
+.dayPath .gate{font-size:clamp(10px,2.88vw,12px)}
+.dayPath .gate:first-of-type svg{scale:.68}
+.dayPath .gate:nth-of-type(2) svg{scale:.85}
+.dayPath .gate:nth-of-type(4) svg{scale:1.16}
+dialog.cinema{--tone:#c6bbff;inset:0;margin:auto;background:#070a18;color:#f5f6ff;border:1px solid #cad6ff38;width:min(460px,100vw);height:min(820px,94dvh);max-height:100dvh;border-radius:26px;overflow:hidden;padding:0;isolation:isolate;box-shadow:0 12px 64px #010316aa}
+.cinema::backdrop{background:#010413ec;backdrop-filter:blur(14px)}
+.cinema[open]{display:flex;flex-direction:column}
+.cinema button{min-height:44px}
+.filmRail,.filmTop,.filmNav{display:flex;align-items:center;justify-content:space-between;padding:0 6%;gap:5px}
+.filmRail{padding-top:20px}
+.filmRail i{height:2px;flex:1;background:#ffffff30}
+.filmRail .passed{background:var(--tone);box-shadow:0 0 6px var(--tone)}
+.filmTop{padding-top:10px;font-size:13px;color:#cbd1ed}
+.filmTop img{width:85px}
+.filmNav{padding-block:12px 22px}
+.filmNav button:first-child{width:50px;border-radius:30px;font-size:22px;border:1px solid #d5dfff44}
+.filmNav button:disabled{opacity:.28}
+.filmNav small{color:#ccd6f5;letter-spacing:.15em}
+.filmScene{position:relative;flex:1;min-height:0;overflow:auto;touch-action:pan-y;display:flex;flex-direction:column;isolation:isolate}
+.filmArt{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:76% 50%;mask-image:linear-gradient(transparent,#000 17%,#000 46%,transparent 94%)}
+.cinemaText{margin-top:auto;padding:35px 7% 18px;position:relative;overflow-wrap:anywhere;background:linear-gradient(transparent,#070a18bc 35%,#070a18);text-shadow:0 1px 9px #080918}
+.filmKicker{font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.17em;line-height:1.6;color:color-mix(in srgb,var(--tone) 70%,white)}
+.cinema h2{margin:10px 0;font-size:clamp(26px,8.2vw,40px);font-weight:500;line-height:1.17;letter-spacing:-.04em;text-wrap:balance}
+.cinema p{font-size:14px;color:#d4dbf2;line-height:1.7;white-space:pre-line;margin:0}
+.filmMedals,.filmGalaxy,.cinema .starPrint{width:96%;margin:auto;flex:none;display:flex;justify-content:center;align-items:center}
+.cinema .starPrint{height:min(36dvh,300px);filter:drop-shadow(0 0 10px #9caaff88)}
+.filmGalaxy svg{width:100%;height:auto}
+.filmMedals .medal{width:32%;height:auto;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--stone) 44%,transparent))}
+.filmMedals .medal:only-child{width:65%}
+dialog.presentation{height:fit-content;max-height:95dvh;overflow:auto;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--tone) 17%,transparent),transparent 52%),linear-gradient(#05091e44,#060919ee),url(assets/veil.webp) center/cover}
+.relicScene{flex:none;padding:30px 6% 22px;text-align:center;overflow-wrap:anywhere}
+.relicStage{width:min(100%,44dvh);margin:14px auto;aspect-ratio:1;position:relative}
+.relicStage canvas,.cinema .haloFrame{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.relicStage canvas{cursor:grab;filter:drop-shadow(0 0 17px color-mix(in srgb,var(--tone) 30%,transparent))}
+.relicCaption{margin-bottom:20px}
+.relicCaption h2{font-size:clamp(24px,6.7vw,32px)}
+.relicCaption p{max-height:16dvh;overflow:auto}
+@media(max-width:500px){
+ dialog.cinema:not(.presentation){height:100dvh;border-radius:0;border:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ dialog.presentation{width:94vw}
+}
+@media(prefers-reduced-motion:no-preference){
+ .cinemaText,.filmMedals,.filmGalaxy,.starPrint{animation:sceneRise .65s ease-out both}
+ .filmArt{animation:filmLight 1s ease-out both}
+ .relicStage canvas{animation:castLight 2.4s both}
+ .relicStage .haloFrame{animation:formHalo 2.15s ease-out both}
+ .relicCaption{animation:sceneRise .7s .78s both}
+ .filmGalaxy g{animation:filmLight 1.25s both}
+ .filmGalaxy g:nth-of-type(3n){animation-delay:.45s}
+ .filmGalaxy g:nth-of-type(3n+1){animation-delay:.22s}
+}
+@keyframes filmLight{from{opacity:0}to{opacity:1}}
+@keyframes sceneRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes formHalo{from{opacity:0;transform:rotate(-30deg) scale(.8)}to{opacity:1;transform:none}}
+@keyframes castLight{0%{opacity:0;filter:brightness(.1)}40%{opacity:1;filter:brightness(1.33) drop-shadow(0 0 14px var(--tone))}100%{opacity:1}}
+.filmMonths{display:flex;align-items:end;justify-content:space-evenly;width:93%;margin:auto;color:#b5c3de;font-size:12px}
+.filmMonths span{display:grid;justify-items:center;gap:8px;flex:1}
+.filmMonths i{width:3px;background:linear-gradient(#c0d0ff,#7261ff50);border-radius:8px}
+.filmMonths .peak{color:#fff}
+.filmMonths .peak i{background:linear-gradient(white,var(--tone));box-shadow:0 0 11px var(--tone)}
+@media(prefers-reduced-motion:no-preference){.filmMonths i{transform-origin:bottom;animation:stretchMonth .85s ease-out both}@keyframes stretchMonth{from{transform:scaleY(0)}to{transform:none}}}

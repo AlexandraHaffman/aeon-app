@@ -1,3 +1,4 @@
+import {playPeriod,present} from './film.js'
 import {sunrise,calm,changes,fragment} from './dawn.js'
 import {projected} from './engine.js'
 import {medal,collection,tint,inspect} from './medals.js'
@@ -9,7 +10,7 @@ import {parentField,bindParent,pickDestination,destinationPath} from './hints.js
 import {openGuide} from './guide.js'
 import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
-import {act,ico,I,sigil} from './visual.js'
+import {act,ico,I,sigil,cosmos} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {ranks,rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
 import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
@@ -61,11 +62,32 @@ function levelReward(n){
 function levelReplay(n){
  return btn('showLevel','✧　Повторить повышение · '+n,String(n),'levelReplay')
 }
+const ceremonyKey='aeon.ceremonies.1'
+let witnessed=null
+const awardKey=a=>JSON.stringify([a.design,a.name])
+function remember(list){
+ if(!witnessed)witnessed=new Set()
+ for(const a of list)witnessed.add(awardKey(a))
+ try{localStorage.setItem(ceremonyKey,JSON.stringify([...witnessed]))}catch{}
+}
+function initCeremonies(){
+ try{
+  const existing=JSON.parse(localStorage.getItem(ceremonyKey))
+  if(Array.isArray(existing))witnessed=new Set(existing)
+ }catch{}
+ if(!witnessed)remember(awards())
+}
+actions.replayAward=i=>{
+ const a=awards()[Number(i)]
+ if(a){present(a);remember([a])}
+}
 function queueLevel(){
  clearTimeout(levelTimer)
  levelTimer=setTimeout(()=>{
-  if(!model||errLoad||document.hidden||model.level<=levelSeen()||document.querySelector('dialog[open]'))return
-  actions.showLevel(model.level)
+  if(!model||errLoad||document.hidden||document.querySelector('dialog[open]'))return
+  if(model.level>levelSeen()&&levelReward(model.level))return actions.showLevel(model.level)
+  const fresh=witnessed&&awards().find(a=>!witnessed.has(awardKey(a)))
+  if(fresh){present(fresh);remember([fresh])}
  },350)
 }
 document.addEventListener('close',queueLevel,true)
@@ -182,15 +204,15 @@ function areaButtons(){
 const quickLabels={sport:'Тренировка',learn:'Обучение',art:'Творчество',money:'Финансы',work:'Работа',media:'Присутствие',home:'Быт',rest:'Отдых'}
 const weightNames=['Рутина','Небольшая','Обычная','Сложная','Крупная']
 function compactPlan(r){return progressView(r,true)}
-function dayArc(p,gates){
+function dayArc(p,gates,stage){
  const y=x=>17+27*(1-x)**2
  const spark='<path d="M0 -9Q.8 -.9 7 0Q.8 .9 0 9Q-.8 .9 -7 0Q-.8 -.9 0 -9Z" fill="currentColor"/>'
  const rays='<path d="M-5 -5L-2 -2M5 -5L2 -2M5 5L2 2M-5 5L-2 2" stroke="currentColor"/>'
  const crown='<circle r="11" fill="none" stroke="currentColor" stroke-dasharray="1 2.45"/><path d="M0 -14v4M0 10v4M-14 0h5M9 0h5" stroke="currentColor"/>'
  const marks=tiers.map((t,i)=>{
   const at=gates[i]/100
-  return '<span class="gate '+(i<p.level?'lit':'')+'" style="left:'+gates[i]+'%;top:'+y(at)+'px">'+
-  '<svg viewBox="-16 -16 32 32"><circle r="8" fill="#121833"/>'+spark+(i?rays:'')+(i===2?crown:'')+'</svg>'+t+'</span>'
+  return '<span class="gate '+(i<stage?'lit':'')+'" style="left:'+gates[i]+'%;top:'+y(at)+'px">'+
+  '<svg viewBox="-16 -16 32 32"><circle r="8" fill="#121833"/>'+spark+(i>1?rays:'')+(i===4?crown:'')+'</svg>'+t+'</span>'
  }).join('')
  const onGate=gates.some(g=>Math.abs(p.ratio-g/100)<.04)
  const line='<path d="M0 44Q150 17 300 17" vector-effect="non-scaling-stroke" fill="none"/>'
@@ -205,22 +227,24 @@ function progressView(r,compact=false){
  if(!p.total)return compact?'':hint(closed(r.day)?'Без задач в расчёте плана.':'В расчёте пока нет задач.')
  const done=p.active.filter(t=>p.part(t)===1).length
  const partial=p.active.filter(t=>p.part(t)>0&&p.part(t)<1).length
- const gates=[50,70,90],reached=p.level?tiers[p.level-1]:''
+ const gates=[10,30,50,70,90]
+ const stage=p.ok?gates.filter(g=>p.ratio*100+1e-8>=g).length:0
+ const reached=stage?tiers[stage-1]:''
  const quest=p.ok?'Квест выполнен':p.missed?'Квест не выполнен':'Квест не выбран'
  const earned=p.ratio*p.total
- const distance=p.level<3?Math.max(0,p.total*gates[p.level]/100-earned):0
- const next=closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):p.level<3?'До уровня «'+tiers[p.level]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
+ const distance=stage<tiers.length?Math.max(0,p.total*gates[stage]/100-earned):0
+ const next=closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):stage<tiers.length?'До уровня «'+tiers[stage]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
  const percent=Math.floor(p.ratio*100+1e-8)
- const sky=dayArc(p,gates)
+ const sky=dayArc(p,gates,stage)
  const face='<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
- '<span class="routeCaption">'+(!p.ok&&p.ratio>=.5?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершите главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
+ '<span class="routeCaption">'+(!p.ok&&p.ratio>=.1?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершите главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
  '<span class="srRoute">Выполнение с учётом сложности '+percent+'%. '+(reached?'Уровень '+reached:'Уровень пока не открыт')+'</span></span>'
  return '<details class="dayRoute"><summary>'+face+'</summary><div class="routeInfo">'+
  '<div class="planPart"><strong>С учётом сложности</strong><b>'+fmt(earned)+' / '+p.total+' · '+percent+'%</b></div>'+
  (next?hint(next):'')+
  p.active.map(t=>'<div class="planPart"><span>'+E(planLabel(t))+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
- hint('Вес задачи зависит от сложности — 1, 2, 3, 5 или 8. Частичное выполнение даёт часть веса. Для уровней нужны главный квест и 50%, 70% или 90% веса плана.')+
- hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны «Сияние» и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</div></details>'
+ hint('Вес задачи зависит от сложности — 1, 2, 3, 5 или 8. Частичное выполнение даёт часть веса. Для всех этапов нужен выполненный главный квест. Пороги по весу плана — '+tiers.map((t,i)=>t+' '+gates[i]+'%').join(', ')+'.')+
+ hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны «Зенит» и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</div></details>'
 }
 function dueText(t){
  if(!t.due||t.due===t.date)return ''
@@ -1856,7 +1880,7 @@ actions.inspectMedal=value=>{
   <canvas tabindex="0" id="artifact" role="img" aria-label="Трёхмерная награда. Вращайте пальцем или клавишами со стрелками."></canvas>
   <div class="artifactTools"><button type="button" data-turn="Home">Лицевая</button><button type="button" data-turn="End">Оборот</button></div>
   <div class="dragTip">Проведите по награде, чтобы повернуть</div>
-  <small>${E(note)}</small><p>${E(a.label)}</p></div>`+(sample?'':btn('dayInfo','Открыть день',a.date,'secondary fill')))
+  <small>${E(note)}</small><p>${E(a.label)}</p></div>`+(sample?'':btn('replayAward','Повторить вручение',value,'primary fill')+btn('dayInfo','Открыть день',a.date,'secondary fill')))
  inspect($('artifact'),a)
 }
 const logKeys={
@@ -2014,6 +2038,7 @@ function retrospect(){
  panel(head(monthName(month),'<div class="inline">'+ico('prev','back','Предыдущий месяц')+(month<today().slice(0,7)+'-01'?ico('next','next','Следующий месяц'):'')+'</div>')+monthPanel(first,length))+
  panel(head('Интервалы',btn('interval',I('plus')+'Добавить','','quiet'))+(db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)).join('')||hint('Для командировки, отпуска или перерыва в записях.')))+'</div><div class="stack">'+
  panel(head('Итоги')+'<div class="switches">'+Object.entries(periodNames).map(([k,v])=>btn('period',v,k,period===k?'chip on':'chip')).join('')+'</div>'+
+ btn('previewFilm',I('star')+'Предпросмотр · '+periodNames[period],period,'secondary fill')+
  (rows.map(r=>cardLink('report',I(r.period==='year'?'star':'chart'),r.period==='year'?'Эпоха · '+r.date.slice(0,4):dateLabel(r.date)+' — '+dateLabel(r.end),r.opened?'Открыть снова':'Новый отчёт',r.id)).join('')||hint('Итоги появятся после завершения периода. Первый день следующего периода · '+dateLabel(shift(bounds(today(),period)[1],1))+'.')))+
  panel(fold('Показатели за месяц',summaryBody(statistics(db,model.rows,'month',month),false)),'compact')+'</div></div>'
 }
@@ -2028,9 +2053,19 @@ function summaryBody(s,full){
 actions.prev=()=>{month=shift(month,-1).slice(0,7)+'-01';draw()}
 actions.next=()=>{month=shift(bounds(month,'month')[1],1);draw()}
 actions.period=p=>{period=p;draw()}
+function screenPeriod(p,date,preview){
+ const summary=statistics(db,model.rows,p,date)
+ playPeriod({p,summary,preview,rows:model.rows,events:db.events,awards:awards(),today:today()})
+}
+actions.previewFilm=p=>screenPeriod(p,today(),true)
+actions.repeatFilm=k=>{
+ const r=db.reports.find(x=>x.id===k)
+ if(r)screenPeriod(r.period,r.date,false)
+}
 actions.report=(k,original=false)=>{
  const report=db.reports.find(r=>r.id===k)
- if(!report.opened&&report.period==='year'&&!original){
+ const first=!report.opened
+ if(first&&report.period==='year'&&!original){
   return modal('Эпоха · '+report.date.slice(0,4),'<div class="epoch">'+cosmos(null)+'<b>ЭПОХА</b></div>'+hint('Год завершён. Внутри — итоги Аспектов, достижения и награды за год.')+btn('openEpoch','Открыть Эпоху',k,'primary fill'))
  }
  if(!report.opened)save(v=>v.reports.find(r=>r.id===k).opened=true)
@@ -2038,12 +2073,14 @@ actions.report=(k,original=false)=>{
  const prev=statistics(db,model.rows,p,shift(report.date,-1))
  modal(periodNames[p]+' · '+report.date.slice(0,4),
  (p==='year'?'<div class="epoch">'+cosmos(null)+'<b>ЭПОХА</b></div>':'')+
+ btn('repeatFilm',I('star')+'Смотреть снова',k,'secondary fill')+
  sub(dateLabel(report.date)+' — '+dateLabel(report.end))+summaryBody({...s,reward:report.summary.reward},true)+hint('Зафиксированная награда начислена один раз при закрытии периода.')+
  (prev.observed?hint('Предыдущий период · '+fmt(prev.xp)+' XP за '+prev.observed+' дн.'): '')+
  (s.moments.length?head('Запомнилось')+s.moments.map(m=>cardLink('dayInfo',I('star'),E(m.title),dateLabel(m.date),m.date)).join(''):'')+
  btn(original?'report':'original',original?'Показать пересчёт':'Итоги на момент закрытия',k,'secondary fill'))
+ if(first)actions.repeatFilm(k)
 }
-actions.openEpoch=k=>{save(v=>v.reports.find(r=>r.id===k).opened=true);actions.report(k,true)}
+actions.openEpoch=k=>actions.report(k,true)
 actions.original=k=>actions.report(k,true)
 function storePage(){
  const goods=Object.entries(trade)
@@ -2327,7 +2364,7 @@ function restore(data){
  db=write(db,v=>{delete v.timelineLink;delete v.linkOps;Object.assign(v,data)})
  linkChecked=0;linkError=''
  selected=db.days.find(d=>d.status==='open')?.date||today()
- restoreData=null;refresh();nav('home');toast('Журнал загружен')
+ restoreData=null;refresh();remember(awards());nav('home');toast('Журнал загружен')
 }
 actions.merge=()=>restore(combine(db,restoreData))
 actions.replace=()=>modal('Заменить журнал?',hint('Текущий журнал будет заменён целиком. Перед заменой начнётся скачивание копии текущих данных.')+btn('close','Отмена','','secondary fill'),()=>{download(db);restore(restoreData)},'Заменить журнал')
@@ -2812,6 +2849,7 @@ try{
  db=read()
  selected=db.days.find(d=>d.status==='open')?.date||today()
  refresh()
+ initCeremonies()
  const p=url.searchParams.get('page')
  if(p==='link'&&url.searchParams.get('view')==='recap'){linkTab='history';linkView='recap'}
  if(p==='areas'&&Object.hasOwn(A,url.searchParams.get('aspect')))nav('area',url.searchParams.get('aspect'))
