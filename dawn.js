@@ -19,18 +19,8 @@ export function sunrise(date){
   cover.append(dust)
  }
  const duration=short?320:2480
- const land=()=>{
-  const r=coast.getBoundingClientRect(),mobile=innerWidth<=660
-  const w=Math.max(r.width,r.height*2),h=w/2
-  const x=r.left+(r.width-w)*(mobile?.76:.72)+w*.781
-  const y=r.top+(r.height-h)*(mobile?.45:.43)+h*.438
-  cover.style.setProperty('--dx',x-cover.clientWidth/2-cover.querySelector('img').width*27/210+'px')
-  cover.style.setProperty('--dy',y-cover.clientHeight/2+'px')
- }
- land()
  cover.className=short?'brief':'dawn'
- const finish=()=>{cover.remove();window.removeEventListener('resize',land)}
- window.addEventListener('resize',land)
+ const finish=()=>cover.remove()
  cover.onclick=finish
  cover.onkeydown=e=>{if(e.key==='Escape')finish()}
  setTimeout(finish,duration)

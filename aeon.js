@@ -182,6 +182,23 @@ function areaButtons(){
 const quickLabels={sport:'Тренировка',learn:'Обучение',art:'Творчество',money:'Финансы',work:'Работа',media:'Присутствие',home:'Быт',rest:'Отдых'}
 const weightNames=['Рутина','Небольшая','Обычная','Сложная','Крупная']
 function compactPlan(r){return progressView(r,true)}
+function dayArc(p,gates){
+ const y=x=>17+27*(1-x)**2
+ const spark='<path d="M0 -9Q.8 -.9 7 0Q.8 .9 0 9Q-.8 .9 -7 0Q-.8 -.9 0 -9Z" fill="currentColor"/>'
+ const rays='<path d="M-5 -5L-2 -2M5 -5L2 -2M5 5L2 2M-5 5L-2 2" stroke="currentColor"/>'
+ const crown='<circle r="11" fill="none" stroke="currentColor" stroke-dasharray="1 2.45"/><path d="M0 -14v4M0 10v4M-14 0h5M9 0h5" stroke="currentColor"/>'
+ const marks=tiers.map((t,i)=>{
+  const at=gates[i]/100
+  return '<span class="gate '+(i<p.level?'lit':'')+'" style="left:'+gates[i]+'%;top:'+y(at)+'px">'+
+  '<svg viewBox="-16 -16 32 32"><circle r="8" fill="#121833"/>'+spark+(i?rays:'')+(i===2?crown:'')+'</svg>'+t+'</span>'
+ }).join('')
+ const onGate=gates.some(g=>Math.abs(p.ratio-g/100)<.04)
+ const line='<path d="M0 44Q150 17 300 17" vector-effect="non-scaling-stroke" fill="none"/>'
+ return '<span class="dayPath" aria-hidden="true"><svg class="orbitTrack" viewBox="0 0 300 50" preserveAspectRatio="none">'+line+
+ '<path d="M0 49Q150 22 300 22" fill="none" stroke-dasharray="1 5" stroke-opacity=".42"/>'+
+ '<g class="travel" style="clip-path:inset(0 '+(100-100*p.ratio)+'% 0 0)">'+line+'</g></svg>'+marks+
+ '<i style="left:'+100*p.ratio+'%;top:'+(y(p.ratio)-(onGate?16:0))+'px"></i></span>'
+}
 function progressView(r,compact=false){
  if(!r.day||!currentRules(r.day))return ''
  const p=planStatus(db,r.day,r.tasks,r.events)
@@ -194,17 +211,16 @@ function progressView(r,compact=false){
  const distance=p.level<3?Math.max(0,p.total*gates[p.level]/100-earned):0
  const next=closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):p.level<3?'До уровня «'+tiers[p.level]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
  const percent=Math.floor(p.ratio*100+1e-8)
- const sky='<span class="dayPath" aria-hidden="true"><i class="pathLine"><i style="width:'+100*p.ratio+'%"></i></i>'+
- tiers.map((t,i)=>'<span style="left:'+gates[i]+'%" class="gate '+(i<p.level?'lit':'')+'"><i></i>'+t+'</span>').join('')+'</span>'
+ const sky=dayArc(p,gates)
  const face='<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
- '<span class="routeCaption">'+(partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
+ '<span class="routeCaption">'+(!p.ok&&p.ratio>=.5?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершите главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
  '<span class="srRoute">Выполнение с учётом сложности '+percent+'%. '+(reached?'Уровень '+reached:'Уровень пока не открыт')+'</span></span>'
  return '<details class="dayRoute"><summary>'+face+'</summary><div class="routeInfo">'+
  '<div class="planPart"><strong>С учётом сложности</strong><b>'+fmt(earned)+' / '+p.total+' · '+percent+'%</b></div>'+
  (next?hint(next):'')+
  p.active.map(t=>'<div class="planPart"><span>'+E(planLabel(t))+'</span><b>'+fmt(mass(t)*p.part(t))+' / '+mass(t)+'</b></div>').join('')+
  hint('Вес задачи зависит от сложности — 1, 2, 3, 5 или 8. Частичное выполнение даёт часть веса. Для уровней нужны главный квест и 50%, 70% или 90% веса плана.')+
- hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны Пик и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</div></details>'
+ hint('За перевыполнение · +'+p.bonus+' к рейтингу. '+(r.day?.rules==='12.0'&&closed(r.day)?'': 'Максимум за дополнительный объём · 4. Для MYTHIC нужны «Сияние» и значимый результат. Для DIVINE нужны полный план с главным квестом, крупный результат и минимум 99 баллов.'))+'</div></details>'
 }
 function dueText(t){
  if(!t.due||t.due===t.date)return ''

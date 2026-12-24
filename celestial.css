@@ -608,7 +608,7 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 .dayRoute{margin:0 0 12px;border:1px solid #bdcaff26;border-radius:17px;background:linear-gradient(112deg,#23315277,#1617336b),#0b1124bd;box-shadow:inset 0 1px #ffffff08}
 .dayRoute>summary{list-style:none;padding:12px 15px;cursor:pointer}
 .dayRoute>summary::-webkit-details-marker{display:none}
-.routeFace,.routeCaption,.dayPath,.pathLine,.pathLine i,.gate i,.partTrace{display:block}
+.routeFace,.routeCaption,.dayPath,.partTrace{display:block}
 .routeHead,.routeQuest{display:flex;align-items:center;gap:6px}
 .routeHead{font-size:13px;font-weight:400;color:#dbe0f2;font-variant-numeric:tabular-nums}
 .routeHead b{font-size:24px;color:#fafaff;line-height:1.15;letter-spacing:-.04em}
@@ -617,15 +617,14 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 .dayRoute[open] .routeHead>svg{transform:rotate(180deg)}
 .routeQuest{margin-left:auto;font-size:12px;color:#d1cee7}
 .routeCaption{font-weight:400;font-size:12px;color:#b9c3dd;margin:3px 0}
-.dayPath{position:relative;height:45px;padding-top:13px;margin:0 4px}
-.pathLine{height:3px;background:#8596ba54;border-radius:3px;position:relative}
-.pathLine:before{content:"";position:absolute;inset:-5px 0;background:repeating-linear-gradient(90deg,#c7d7ff40 0 1px,transparent 1px 2%);mask-image:linear-gradient(#000 18%,transparent 18% 82%,#000 82%)}
-.pathLine i{height:100%;position:relative;background:linear-gradient(90deg,#7a99cf,var(--accent),#efeaff);box-shadow:0 0 10px #ac9aff66;border-radius:2px}
-.pathLine i:after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:white;box-shadow:0 0 5px 2px var(--accent)}
-.gate{position:absolute;top:10px;transform:translateX(-50%);color:#afb9d1;font-size:11px;font-weight:500;line-height:1.2}
-.gate i{width:9px;height:9px;border:1px solid #aeb8d4;transform:rotate(45deg);background:#172039;margin:0 auto 9px;border-radius:2px}
+.dayPath{position:relative;height:66px;margin:1px 5px 0;background:radial-gradient(ellipse at 70% 36%,#826fe317,transparent 65%)}
+.dayPath .orbitTrack{width:100%;height:50px;display:block;stroke:#9bafd48f;stroke-width:1}
+.orbitTrack .travel{stroke:var(--accent);stroke-width:2;filter:drop-shadow(0 0 3px var(--accent))}
+.dayPath i{position:absolute;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 4px white,0 0 9px 2px var(--accent)}
+.gate{position:absolute;width:max-content;white-space:nowrap;transform:translate(-50%,-16px);text-align:center;color:#adb8d1;font-size:12px;font-weight:500;line-height:1.2}
+.dayPath .gate svg{display:block;width:32px;height:32px;margin:0 auto 3px;color:#899abb}
 .gate.lit{color:#f6f1ff;font-weight:700}
-.gate.lit i{background:#eee9ff;box-shadow:0 0 8px 2px #b19cf985,inset 0 0 0 1px #9187cb;border-color:white}
+.dayPath .gate.lit svg{color:#fff;filter:drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 6px var(--accent))}
 .routeInfo{border-top:1px solid var(--border);padding:10px 14px}
 .routeInfo .planPart{gap:12px;font-variant-numeric:tabular-nums}
 .routeInfo .planPart span{overflow-wrap:anywhere}
@@ -751,7 +750,7 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 #sunrise.dawn:before{animation:mist 2.48s both}
 #sunrise.brief{animation:reveal .32s both}
 @keyframes signature{0%,12%{opacity:0;filter:blur(6px)}38%,49%{opacity:1;filter:none}65%,100%{opacity:0}}
-@keyframes guideLight{0%,32%{opacity:0;transform:scale(.3)}52%{opacity:1;transform:scale(1.45)}76%{transform:translate(var(--dx),var(--dy)) scale(.78);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.22);opacity:0}}
+@keyframes guideLight{0%,32%{opacity:0;transform:scale(.3)}52%{opacity:1;transform:scale(1.45)}76%{transform:scale(.78);opacity:1}100%{transform:scale(.22);opacity:0}}
 @keyframes mist{0%,53%{opacity:1}88%,100%{opacity:0}}
 @keyframes reveal{from{opacity:1}to{opacity:0}}
 .nightMap{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:15px;margin:15px 0;border:1px solid #aebffc42;border-radius:19px;color:#eff4ff;text-decoration:none;background:linear-gradient(#0b11244d,#080c1d77),url(assets/veil.webp) center/cover;overflow:hidden}
