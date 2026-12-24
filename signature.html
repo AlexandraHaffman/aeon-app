@@ -1,52 +1,8 @@
 <!doctype html>
-<html lang="ru">
-<head>
+<html lang="ru"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070a17">
-<meta name="robots" content="noindex,nofollow">
-<title>AEON · Примеры сигнатур</title>
-<link rel="stylesheet" href="aeon.css">
-<link rel="stylesheet" href="celestial.css">
-<style>
-main{width:min(440px,92vw);margin:7vh auto;text-align:center}main button{width:100%;margin:7px 0}main a{margin-top:20px}
-</style>
-</head>
-<body>
-<main><img src="assets/aeon.svg" alt="AEON" width="115"><h1>Сигнатуры</h1>
-<p>Две вымышленные истории за пять лет. 11 ступеней от GENESIS до AEON. Закройте модель, чтобы выбрать другую.</p>
-<button class="secondary" id="creative">Творчество и Атлетика</button>
-<button class="secondary" id="study">Познание и Работа</button>
-<a class="primary fill" href="./?page=profile&amp;signature=1">Открыть свою в AEON</a>
-</main>
-<script type="module">
-import {explore,signature} from './signature.js'
-import {aspects} from './core.js'
-function preview(first){
- // Cumulative simulated journal. No writes to the personal database.
- const rows=[],paid=new Map()
- const rates=first?[.19,.49,.12,.61,.04,.16,.09,.13]:[.55,.14,.59,.05,.14,.04,.12,.19]
- let seed=first?573:107
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const frames=[0,2,5,9,14,20,27,34,42,51,60].map((months,i)=>{
-  const end=Date.UTC(2027,months,1)
-  for(let day=rows.length;Date.UTC(2027,0,1+day)<end;day++){
-   const date=new Date(Date.UTC(2027,0,1+day)).toISOString().slice(0,10)
-   const events=[]
-   rates.forEach((base,n)=>{
-    const chance=base*(1+.38*Math.cos(day/170+n*2))*(day<120?(n===(first?1:0)?1.6:.62):1)*(.6+.4*Math.min(1,day/660))
-    if(random()<chance)events.push({aspects:[aspects[n].id],kind:random()<.028?'achievement':'activity'})
-   })
-   rows.push({date,events})
-  }
-  const awards=Array.from({length:Math.floor(months*.72)},()=>({name:''}))
-  const snapshot=signature({rows,paid,level:i*10||1},awards,'2032-01-01')
-  return {...snapshot,example:first?'Творчество':'Познание',elapsed:!months?'Старт':months===60?'5 лет':months+' мес.'}
- })
- explore(frames.pop(),null,Object.fromEntries(frames.entries()),'0')
-}
-document.getElementById('creative').onclick=()=>preview(true)
-document.getElementById('study').onclick=()=>preview(false)
-preview(true)
-</script>
-</body></html>
+<meta http-equiv="refresh" content="0;url=./evolution.html">
+<title>AEON · Эволюция Сигнатуры</title>
+</head><body style="background:#070a17"><a style="color:#dedaff" href="./evolution.html">Открыть эволюцию Сигнатуры</a></body></html>

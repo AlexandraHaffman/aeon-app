@@ -1,4 +1,4 @@
-const version = "20261224-evolution-11"
+const version = "20261224-flow-100"
 const resources = [
   "index.html",
   "nexus.html",
@@ -12,6 +12,8 @@ const resources = [
   "medals.js",
   "signature.js",
   "signature.html",
+  "signature-flow.js",
+  "evolution.html",
   "film.js",
   "archive.js",
   "timeline-link.js",

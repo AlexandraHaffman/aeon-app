@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a17">
+<meta name="robots" content="noindex,nofollow">
+<title>AEON · Примеры сигнатур</title>
+<link rel="stylesheet" href="aeon.css">
+<link rel="stylesheet" href="celestial.css">
+<style>
+main{width:min(440px,92vw);margin:7vh auto;text-align:center}main button{width:100%;margin:7px 0}main a{margin-top:20px}
+.levelStrip{display:flex;align-items:center;gap:12px;width:min(100%,330px);margin:0 auto;font-size:12px;color:#c5cfef}
+.levelStrip span{white-space:nowrap;flex:none}
+.levelStrip input[type=range]{flex:1;min-width:0;width:0;height:38px;min-height:0;accent-color:#b29afa;background:none;box-shadow:none;border:0;touch-action:pan-y}
+.sealRoom .sealHistory{margin:0;min-height:36px}
+@media(max-height:740px){.sealRoom .sealTime~.sealStage canvas{width:min(100%,29dvh)}}
+</style>
+</head>
+<body>
+<main><img src="assets/aeon.svg" alt="AEON" width="115"><h1>Сигнатуры</h1>
+<p>Две вымышленные истории за пять лет. 100 уровней и 11 эпох от GENESIS до AEON. Закройте модель, чтобы выбрать другую.</p>
+<button class="secondary" id="creative">Творчество и Атлетика</button>
+<button class="secondary" id="study">Познание и Работа</button>
+<a class="primary fill" href="./?page=profile&amp;signature=1">Открыть свою в AEON</a>
+</main>
+<script type="module">
+import {explore,signature} from './signature-flow.js'
+import {aspects} from './core.js'
+function preview(first){
+ // Cumulative simulated journal. No writes to the personal database.
+ const rows=[],paid=new Map()
+ const rates=first?[.19,.49,.12,.61,.04,.16,.09,.13]:[.55,.14,.59,.05,.14,.04,.12,.19]
+ let seed=first?573:107
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const frames=Array.from({length:100},(_,i)=>{
+  const days=Math.round(1826*(i/99)**1.39)
+  const months=Math.floor(days*60/1826)
+  const end=Date.UTC(2027,0,1+days)
+  for(let day=rows.length;Date.UTC(2027,0,1+day)<end;day++){
+   const date=new Date(Date.UTC(2027,0,1+day)).toISOString().slice(0,10)
+   const events=[]
+   rates.forEach((base,n)=>{
+    const chance=base*(1+.38*Math.cos(day/170+n*2))*(day<120?(n===(first?1:0)?1.6:.62):1)*(.6+.4*Math.min(1,day/660))
+    if(random()<chance)events.push({aspects:[aspects[n].id],kind:random()<.028?'achievement':'activity'})
+   })
+   rows.push({date,events})
+  }
+  const awards=Array.from({length:Math.floor(months*.72)},()=>({name:''}))
+  const snapshot=signature({rows,paid,level:i+1},awards,'2032-01-01')
+  return {...snapshot,example:first?'Творчество':'Познание',elapsed:!i?'Старт':!months?'День '+days:months===60?'5 лет':months+' мес.'}
+ })
+ explore(frames.pop(),null,Object.fromEntries(frames.entries()),'0')
+}
+document.getElementById('creative').onclick=()=>preview(true)
+document.getElementById('study').onclick=()=>preview(false)
+preview(true)
+</script>
+</body></html>
