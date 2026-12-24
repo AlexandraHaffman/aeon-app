@@ -1,3 +1,4 @@
+import {signature,sealCard,drawSeal,explore} from './signature.js'
 import {playPeriod,present} from './film.js'
 import {sunrise,calm,changes,fragment} from './dawn.js'
 import {projected} from './engine.js'
@@ -180,6 +181,7 @@ function draw(){
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map'].map(k=>navItem(k,current)).join('')+btn('quick',I('plus')+'Добавить','','quiet')+btn('more',I('menu')+'Ещё','','link')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile','link'].includes(current)?'selected':''))
  P.innerHTML=({link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ if(page==='profile')drawSeal(currentSeal,P.querySelector('.sealCard canvas'))
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
  updateStatus()
  queueLevel()
@@ -511,7 +513,7 @@ const directory=[
  ['nav','book','Хроника','Записи и события','log','журнал исправить изменить удалить'],
  ['weekPlan','calendar','План недели','Расписание занятий','','график планировать тренировки'],
  ['nav','chart','Ретроспектива','Календарь и отчёты','history','итоги месяц год неделя'],
- ['nav','xp','Развитие','Уровень и мастерство','profile','навыки опыт рейтинг правила xp'],
+ ['nav','xp','Развитие','Уровень и мастерство','profile','сигнатура герб навыки опыт рейтинг правила xp'],
  ['nav','cup','Сокровищница','Награды и инвентарь','vault','медали достижения артефакты'],
  ['nav','store','Атриум','Магазин и баланс','shop','кванты сферы лицензии купить'],
  ['nav','settings','Настройки','Цели, копии и обновления','settings','бэкап экспорт импорт восстановить резервная копия скачать версия'],
@@ -1850,10 +1852,17 @@ function aspectPage(){
  '</div></div></div>'
 }
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
+let currentSeal
+actions.signature=()=>{
+ const dialog=explore(currentSeal,date=>actions.dayInfo(date))
+ history.replaceState(null,'','./?page=profile&signature=1')
+ dialog.addEventListener('close',()=>{if(page==='profile')history.replaceState(null,'','./?page=profile')},{once:true})
+}
 function profilePage(){
+ currentSeal=signature(model,awards(),today())
  const needed=Math.max(0,step(model.level)+model.earned-model.xp)
  const condition=(pass,label)=>'<div class="requirement '+(pass?'met':'')+'"><b aria-label="'+(pass?'Выполнено':'В процессе')+'">'+(pass?I('check'):'')+'</b><span>'+label+'</span></div>'
- return pageHead('Развитие')+'<div class="columns"><div class="stack">'+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
+ return pageHead('Развитие')+'<div class="columns"><div class="stack">'+sealCard(currentSeal)+panel(profileLine()+(model.level>1?levelReplay(model.level):'')+head('Условия следующего уровня')+
  condition(!needed,needed?'Осталось '+fmt(needed)+' XP':'Опыт набран')+
  condition(model.growth.size>=2,'Рост навыков · '+model.growth.size+' (минимум 2)')+condition(!model.blocked.length,model.blocked.length?'Требуют внимания · '+model.blocked.map(a=>A[a].name).join(', '):'Нет критического отставания Аспектов.')+condition(!model.critical,model.critical?'Нужно погасить критический игровой долг.':'Критической задолженности нет.')+
  '<details><summary>Правила начисления</summary>'+hint('Один результат приносит опыт один раз. Шкала от небольшого до крупного результата · 10, 30, 70 и 160 XP. За завершение крупного проекта можно получить ещё 500 XP. В Творчестве разные работы с одним навыком получают полную базу. За одинаковое название в одном проекте за день учитывается максимальная награда. Небольшие работы вместе дают до 30 XP в день, у счётчиков свой лимит. В остальных Аспектах повторы навыка дают 100%, 55%, 25%, 10%, затем 0%. Зарядка, развлечения и денежные операции опыта не дают.')+hint('Мастерство растёт с практикой. После двух недель без практики оно может постепенно снижаться. Уровень сохраняется. Коэффициенты версии '+rules.version+' проходят калибровку.')+'</details>')+
@@ -2855,6 +2864,7 @@ try{
  if(p==='areas'&&Object.hasOwn(A,url.searchParams.get('aspect')))nav('area',url.searchParams.get('aspect'))
  else nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
  sunrise(selected)
+ if(page==='profile'&&url.searchParams.get('signature')==='1')actions.signature()
  const returnDate=url.searchParams.get('summary')
  if(returnDate&&closed(model.byDate.get(returnDate)?.day))actions.dayInfo(returnDate)
  if(url.searchParams.has('setup'))actions.setup()

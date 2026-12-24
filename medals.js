@@ -14,6 +14,7 @@ const plus=(a,b)=>a.map((v,i)=>v+b[i])
 const rot=(p,t)=>[p[0]*Math.cos(t)+p[1]*Math.sin(t),p[1]*Math.cos(t)-p[0]*Math.sin(t),p[2]]
 const gold=[252,180,79],silver=[186,214,249],steel=[73,89,129],onyx=[22,29,53],ice=[238,246,255]
 function sculpture(a){
+ if(a.mesh)return a.mesh
  const gem=tint(a).slice(1).match(/../g).map(x=>parseInt(x,16))
  const kind=a.design,metal=['project','epoch','level'].includes(kind)?gold:silver
  const faces=[]
@@ -144,17 +145,19 @@ const studio=Float32Array.from({length:4096},(_,i)=>{
 })
 function renderer(canvas,a){
  const mesh=sculpture(a),ctx=canvas.getContext('2d')
- let depth,img
+ let depth,img,picks
+ if(a.mesh)canvas.pickPart=(x,y)=>picks?.[Math.floor(y*canvas.height)*canvas.width+Math.floor(x*canvas.width)]||0
  return matrix=>{
   const N=canvas.width,C=N/2
-  if(img?.width!==N){depth=new Float32Array(N*N);img=ctx.createImageData(N,N)}
+  if(img?.width!==N){depth=new Float32Array(N*N);img=ctx.createImageData(N,N);if(a.mesh)picks=new Uint8Array(N*N)}
+  picks?.fill(0)
   depth.fill(-20);const buf=img.data;buf.fill(0)
   const project=([x,y,z])=>{
    const [u,v,w]=matrix,[X,Y,Z]=u.map((e,i)=>e*x+v[i]*y+w[i]*z)
    const f=C*.90*5/(5-Z)
    return [C+f*X,C-f*Y,Z*5/(5-Z)]
   }
-  for(const [a,b,c,mat] of mesh){
+  for(const [a,b,c,mat,part] of mesh){
    const [x,y,z]=project(a),[u,v,w]=project(b),[i,j,k]=project(c)
    const dx=u-x,dy=v-y,ex=i-x,ey=j-y,det=dx*ey-dy*ex
    if(Math.abs(det)<.01)continue
@@ -173,6 +176,7 @@ function renderer(canvas,a){
     if(l<0||m<0||l+m>1.000001)continue
     const D=z+sx*dzx+sy*dzy,p=py*N+px
     if(D<depth[p])continue
+    if(picks)picks[p]=part
     depth[p]=D;const q=4*p
     const f=studio[(h+((px-C)*.22+(py-C)*.26)*inv)|0]
     const lit=base+.76*f
@@ -193,9 +197,13 @@ export function medal(a){
  }
  return '<img class="medal" alt="" style="--stone:'+tint(a)+'" src="'+previews.get(key)+'">'
 }
+export function stillModel(canvas,mesh){
+ canvas.width=canvas.height=720
+ renderer(canvas,{mesh})(spin(identity(),-.2,.17))
+}
 export function inspect(canvas,a,reveal=false){
  const draw=renderer(canvas,a),wrap=canvas.parentElement
- let matrix=initial(),finger=null,frame=0,vx=0,vy=0,last=0
+ let matrix=a.mesh?spin(identity(),-.2,.17):initial(),finger=null,frame=0,vx=0,vy=0,last=0
  const still=matchMedia('(prefers-reduced-motion: reduce)')
  let unveiling=reveal&&!still.matches,start=performance.now()
  function paint(){
@@ -208,7 +216,7 @@ export function inspect(canvas,a,reveal=false){
    if(unveiling)request()
   }
   const moving=unveiling||finger||Math.hypot(vx,vy)>.002
-  const size=moving?352:640
+  const size=moving?352:a.mesh?820:640
   if(canvas.width!==size)canvas.width=canvas.height=size
   draw(matrix)
   if(!finger&&moving){
@@ -216,19 +224,25 @@ export function inspect(canvas,a,reveal=false){
   }
  }
  function request(){if(!frame)frame=requestAnimationFrame(paint)}
+ let down=null
  canvas.onpointerdown=e=>{
   if(finger||e.button!==0)return
-  unveiling=false;canvas.setPointerCapture(e.pointerId);finger=e;vx=vy=0
+  down=e;unveiling=false;canvas.setPointerCapture(e.pointerId);finger=e;vx=vy=0
  }
  canvas.onpointermove=e=>{
   if(e.pointerId!==finger?.pointerId)return
+  if(a.mesh&&finger===down&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<5)return
   const k=Math.PI*1.5/canvas.clientWidth,dx=(e.clientX-finger.clientX)*k,dy=(finger.clientY-e.clientY)*k
   matrix=spin(matrix,dx,dy);finger=e;last=performance.now()
   vx=Math.min(.09,Math.max(-.09,dx));vy=Math.min(.09,Math.max(-.09,dy));request()
  }
  canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{
   if(e.pointerId!==finger?.pointerId)return
-  finger=null
+  if(a.onPick&&finger===down&&e.type==='pointerup'){
+   const r=canvas.getBoundingClientRect()
+   a.onPick(canvas.pickPart((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height))
+  }
+  finger=down=null
   if(still.matches||e.type!=='pointerup'||performance.now()-last>65)vx=vy=0
   request()
  }
@@ -244,4 +258,5 @@ export function inspect(canvas,a,reveal=false){
  canvas.onkeydown=e=>{if(command(e.key))e.preventDefault()}
  wrap.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>command(b.dataset.turn))
  paint()
+ return request
 }

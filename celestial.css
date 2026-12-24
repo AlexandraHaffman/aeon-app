@@ -836,3 +836,40 @@ dialog.presentation{height:fit-content;max-height:95dvh;overflow:auto;background
 .filmMonths .peak{color:#fff}
 .filmMonths .peak i{background:linear-gradient(white,var(--tone));box-shadow:0 0 11px var(--tone)}
 @media(prefers-reduced-motion:no-preference){.filmMonths i{transform-origin:bottom;animation:stretchMonth .85s ease-out both}@keyframes stretchMonth{from{transform:scaleY(0)}to{transform:none}}}
+.sealCard,dialog.sealRoom{position:relative;isolation:isolate;border:1px solid #afc7ff40;background:radial-gradient(ellipse at 42% 34%,color-mix(in srgb,var(--beam) 12%,transparent),transparent 52%),radial-gradient(ellipse at 66% 60%,color-mix(in srgb,var(--echo) 14%,transparent),transparent 54%),linear-gradient(140deg,#121932aa,#050917a6),url(assets/veil.webp) center/cover,#06091a;color:#ecf0ff;overflow:hidden;border-radius:var(--rad)}
+.sealCard{display:flex;flex-direction:column;align-items:center;width:100%;padding:16px 18px 22px;gap:4px;box-shadow:var(--edge)}
+.sealHeading,.sealRoom header{display:flex;width:100%;justify-content:space-between;align-items:center;font-size:17px;font-weight:bold}
+.sealHeading svg{width:18px;color:#c4c6de}
+.sealTitle,.sealRead>b{font-size:13px;font-weight:bold;letter-spacing:.16em;color:#e3e7ff}
+.sealCard small,.sealRead small{font-size:12px;color:#b1bfdb}
+.sealCard canvas,.sealStage canvas{width:min(100%,32dvh,310px);display:block;aspect-ratio:1;filter:drop-shadow(0 5px 10px #020413bf)}
+dialog.sealRoom{position:fixed;inset:0;width:min(470px,100%);height:fit-content;max-height:96dvh;margin:auto;overflow:auto;overscroll-behavior:contain;padding:12px 20px 20px}
+.sealRoom::backdrop{background:#02040eea;backdrop-filter:blur(14px)}
+.sealRoom>*,.sealStage>*{flex:none}
+.sealRoom header{position:static;background:none}
+.sealRoom button{min-height:44px}
+.sealRoom header button{width:44px;border-radius:50%;background:#c9d2ff0f}
+.sealStage{display:grid;place-items:center}
+.sealStage canvas{touch-action:none;width:min(100%,44dvh,390px);cursor:grab}
+.sealTurn,.sealParts,.sealPicker{display:flex;align-items:center;justify-content:center;gap:4px}
+.sealTurn button,.sealParts button{font-size:13px;padding:0 12px;color:#ccd4f4;border-radius:16px}
+.sealTurn button{font-size:12px;min-height:38px;color:#acb9d8}
+.sealPicker{display:grid;grid-template-columns:repeat(8,1fr);margin:7px 0;gap:1px}
+.sealPicker button{padding:0;border-radius:13px}
+.sealPicker .glyph{width:min(31px,8vw);height:min(31px,8vw)}
+.sealRoom [aria-pressed=true]{color:white;background:color-mix(in srgb,var(--ray,#bca9ff) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ray,#bca9ff) 42%,transparent)}
+.sealRead{margin-top:11px;padding:17px 3px 0;border-top:1px solid #b3c9ff26;text-align:center;min-height:134px}
+.sealRead p{font-size:13px;line-height:1.55;color:#c2cce7;margin:8px 0}
+.sealLast{width:100%;font-size:13px;color:#cdc4ff}
+@media(max-width:500px){
+ dialog.sealRoom{border-radius:0;height:100dvh;max-height:100dvh;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+ .sealRoom header{margin-bottom:auto}
+ .sealRead{margin-bottom:auto}
+}
+@media(max-width:365px){.sealPicker{grid-template-columns:repeat(4,1fr)}.sealStage canvas{width:min(100%,36dvh)}}
+.sealStage{position:relative;isolation:isolate}
+.sealStage .sealDust,.sealCard .sealDust{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;z-index:-1;mask-image:radial-gradient(closest-side,#000 74%,transparent)}
+.sealStage:before,.sealCard:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--beam) 18%,transparent) 1%,transparent 42%),radial-gradient(ellipse at center,#a4acfc11,transparent 58%)}
+.sealStage canvas,.sealCard canvas{filter:drop-shadow(0 4px 5px #000b) drop-shadow(0 0 12px color-mix(in srgb,var(--beam) 17%,transparent))}
+.sealRoom .sealLast{color:#d7cfff}
+.sealStage canvas:active{cursor:grabbing}
