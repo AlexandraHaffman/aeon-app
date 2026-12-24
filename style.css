@@ -216,3 +216,7 @@ body{position:fixed;inset:0}
 #content details>summary{cursor:pointer;color:#c5b4ff;line-height:1.45;padding:14px 0;min-height:44px}
 #content details{margin-block:10px;border-block:1px solid #bcaeff22}
 #content details[open]{padding-bottom:10px}
+@media(prefers-reduced-motion:no-preference){
+ #sky,#space,#labels{animation:mapArrival .52s ease-out}
+ @keyframes mapArrival{from{opacity:0}to{opacity:1}}
+}

@@ -1,3 +1,4 @@
+export const edge=(a,b)=>JSON.stringify([a,b].sort())
 import {glyph} from './emblems.js'
 import {aspects,A} from './core.js'
 const pi=Math.PI, tau=2*pi, clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
@@ -372,7 +373,7 @@ export class Space{
   this.draw(t)
   clearTimeout(this.pulse)
   if(!moving&&this.active&&this.opts.motion&&!document.hidden)this.pulse=setTimeout(()=>this.wake(),66)
-  if(moving||(this.flash&&t-this.flash.start<1600&&this.opts.motion))this.wake()
+  if(moving||(this.delta&&t<this.delta.end)||(this.flash&&t-this.flash.start<1600&&this.opts.motion))this.wake()
  }
  draw(t){
   const ctx=this.ctx,cam=this.cam,l=this.l,opts=this.opts,near=this.graph.nodes.get(this.active)?.near,active=this.active
@@ -397,6 +398,16 @@ export class Space{
    p.focus=n.aspects.includes(this.group)
    p.alpha=active&&!p.lit?.11:this.group&&!p.focus&&!p.hot?.17:1
    p.size=n.scale
+   if(this.delta&&!active&&!this.group){
+    const index=this.delta.stars.get(n.id)
+    if(index==null)p.alpha=.13
+    else{
+     const age=t-this.delta.start-index*this.delta.delay
+     const f=clamp(age/970,0,1)
+     p.alpha=.16+.84*Math.min(1,f*4)
+     p.size*=1.24+.85*Math.sin(pi*f)
+    }
+   }
    byId.set(n.id,p);if(visible(p,125))items.push(p)
   }
   ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
@@ -426,6 +437,9 @@ export class Space{
    if(type==='topic'&&(p.n.aspects.length===2||q.n.aspects.length===2))alpha=.19
    if(!selected&&!opts.lines)alpha*=Math.min(1,86*l.scale*(big?.68:1)*z/Math.max(1,dist))
    ctx.globalAlpha=selected?.91:opts.lines?(type==='time'?.43:.27)*Math.max(.32,Math.min(p.alpha,q.alpha)):(alpha+.14*detail)*Math.min(p.alpha,q.alpha)
+   if(this.delta&&!active&&!this.group){
+    ctx.globalAlpha=this.delta.edges.has(edge(a.id,b.id))?.85*Math.min(p.alpha,q.alpha):.055
+   }
    let stroke=col
    if(col!==other){
     stroke=ctx.createLinearGradient(p.x,p.y,q.x,q.y);stroke.addColorStop(0,col);stroke.addColorStop(1,other)

@@ -21,6 +21,18 @@
 <link rel="stylesheet" href="guide.css">
 </head>
 <body>
+<script>
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!location.hash&&
+ (!location.search||location.search==='?page=home')&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward'){
+ const screen=document.createElement('button')
+ screen.id='sunrise'
+ screen.setAttribute('aria-label','Пропустить заставку')
+ screen.innerHTML='<img src="assets/aeon.svg" alt="AEON"><i></i>'
+ screen.onclick=()=>screen.remove()
+ document.body.append(screen)
+ setTimeout(()=>{if(!screen.className)screen.remove()},3200)
+}
+</script>
 <header id="top"></header>
 <main id="page"></main>
 <nav id="dock" aria-label="Основная навигация"></nav>

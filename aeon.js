@@ -1,3 +1,5 @@
+import {sunrise,calm,changes,fragment} from './dawn.js'
+import {projected} from './engine.js'
 import {medal,collection,tint,inspect} from './medals.js'
 import {recap,days} from './link-recap.js'
 import {operations,undoOperation,retrospective,handled,relatedWork} from './link-book.js'
@@ -139,11 +141,16 @@ function save(fn,feedback='',remain=false){
 }
 function nav(p,a=''){
  if(p==='map'){location.href=mapLink();return}
+ const animate=P.childElementCount>0&&(page!==p||p==='area'&&area!==a)
  close();page=p
  if(p==='area')area=a
  document.title='AEON · '+(pages[p]||A[area]?.name)
  history.replaceState(null,'','./?page='+(page==='area'?'areas&aspect='+area:page))
  draw();window.scrollTo(0,0)
+ if(animate&&!calm()&&P.animate){
+  P.getAnimations().filter(a=>a.id==='route').forEach(a=>a.cancel())
+  P.animate([{opacity:.18,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{id:'route',duration:350,easing:'cubic-bezier(.16,.76,.22,1)'})
+ }
 }
 function draw(){
  document.body.dataset.theme=db.settings.theme
@@ -906,6 +913,17 @@ function rankScene(score,play){
   '<svg viewBox="0 0 280 116" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="140" cy="58" r="44" opacity=".35"/><circle cx="140" cy="58" r="51" stroke-dasharray="1 5" opacity=".55"/><ellipse cx="140" cy="58" rx="114" ry="19" transform="rotate(-12 140 58)" opacity=".6"/><path d="M4 58h98m76 0h98M140 25l9 24 24 9-24 9-9 24-9-24-24-9 24-9z"/></g><path fill="white" d="M140 19l4 35 21 4-21 4-4 35-4-35-21-4 21-4z"/><g fill="currentColor"><circle cx="58" cy="62" r="3"/><circle cx="221" cy="54" r="2"/><circle cx="184" cy="58" r="3"/></g></svg>'+
   '<small>Итог дня</small><strong>'+rank(score)+'</strong><span><b>'+score+'</b> / 100</span></button>'
 }
+function mapSummary(date){
+ const delta=changes(projected(db.events),date)
+ const n=delta.stars.size
+ if(!n)return ''
+ const list=[...delta.stars.keys()].map(id=>delta.graph.nodes.get(id))
+ const titles=list.filter(n=>n.kind!=='month').map(n=>n.title)
+ const names=titles.length?titles:[...new Set(list.map(n=>A[n.aspects[0]].name))]
+ return '<a class="nightMap" href="./nexus.html?day='+date+'"><span>Изменения в Нексусе'+I('next')+'</span>'+
+ fragment(delta)+'<b>'+E(names.slice(0,2).join(' · '))+(names.length>2?' +'+(names.length-2):'')+'</b>'+
+ '<small>Новых звёзд · '+delta.added+'　Обновлено · '+(n-delta.added)+'　Связей +'+delta.edges.size+'</small></a>'
+}
 actions.dayInfo=(date,play=false)=>{
  const r=model.byDate.get(date),d=r?.day
  if(!r)return actions.date(date)
@@ -914,7 +932,7 @@ actions.dayInfo=(date,play=false)=>{
  (closed(d)?rankScene(r.score,play):'')+
  model.ledger.filter(x=>x.date===date&&/^Уровень [0-9]+$/.test(x.label)).map(x=>levelReplay(Number(x.label.split(' ')[1]))).join('')+
  metrics(stat('Опыт','+'+fmt(r.xp)+' XP')+stat('Энергия',r.hp==null?'—':r.hp+' HP')+stat('План',r.completed+' / '+r.planned))+
- (closed(d)?progressView(r):'')+
+ (closed(d)?progressView(r)+mapSummary(date):'')+
  (q?hint('Главный квест · '+E(planLabel(q))):'')+
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
  (closed(d)?imprint(d)+(d.mood==null?hint('Атмосфера · Без отметки'):'')+(!d.tension?hint('Напряжение · Без отметки'):'')+(d.sweet?hint('Сладкое · '+(d.sweet-1)+' из 4'):'')+hint(E(d.note||''))+
@@ -1313,7 +1331,7 @@ actions.note=k=>{
   else v.notes.push({...f,id:id()})
   if(page==='log'){
    if(logRange!=='all'&&f.date<shift(today(),1-Number(logRange)))logRange='all'
-   logFilter=-1
+   logFilter=-1;pairMode=''
   }
  },'Хроника обновлена'))
 }
@@ -1835,7 +1853,7 @@ let logRange='30',logMode='rank',logFilter=-1,logLimit=20
 function logChange(mode,range,filter=-1){
  logMode=mode;logRange=range;logFilter=filter;logLimit=20;draw()
 }
-actions.logPeriod=k=>logChange(logMode,k)
+actions.logPeriod=k=>{pairPick='';pairExpanded=false;logChange(logMode,k)}
 actions.logMode=k=>logChange(k,logRange)
 actions.logPick=k=>logChange(logMode,logRange,logFilter===+k?-1:+k)
 actions.logMore=()=>{logLimit+=30;draw()}
@@ -1882,22 +1900,62 @@ function logDay(r){
  (d?.note?'<p class="logMemo">'+E(d.note)+'</p>':'')+
  (count?fold(count+' '+plural(count,'запись','записи','записей')+(r.xp?'　+'+fmt(r.xp)+' XP':''),r.notes.map(noteLine).join('')+r.events.map(eventLine).join('')):'')+'</article>'
 }
+const pairNames={rank_mood:'Ранг и атмосфера',rank_tension:'Ранг и напряжение',mood_tension:'Атмосфера и напряжение'}
+let pairMode='',pairPick='',pairExpanded=false
+actions.compare=k=>{
+ pairMode=k;pairPick='';pairExpanded=false;logFilter=-1;logLimit=20;draw()
+}
+actions.choosePair=k=>{pairPick=k===pairPick?'':k;logLimit=20;draw()}
+actions.expandPairs=()=>{pairExpanded=!pairExpanded;draw()}
+function compareDays(rows){
+ if(!pairMode)return {html:btn('compare',I('orbit')+'Сопоставить показатели','rank_mood','secondary fill matchOpen')}
+ const [left,right]=pairMode.split('_').map(k=>logKeys[k])
+ const pairs=new Map()
+ let total=0
+ for(const r of rows){
+  if(!closed(r.day))continue
+  const a=left.value(r),b=right.value(r)
+  if(a<0||b<0)continue
+  const id=a+'_'+b
+  if(!pairs.has(id))pairs.set(id,{id,a,b,days:[]})
+  pairs.get(id).days.push(r)
+  total++
+ }
+ if(!pairs.has(pairPick))pairPick=''
+ const sorted=[...pairs.values()].sort((a,b)=>b.days.length-a.days.length)
+ const choices=Object.entries(pairNames).map(([k,name])=>'<option value="'+k+'" '+(k===pairMode?'selected':'')+'>'+name+'</option>').join('')
+ const body=sorted.slice(0,pairExpanded?undefined:4).map(({a,b,id,days})=>{
+  const col=left.colors[a],halo=right.colors[b]
+  return '<button class="pairLine" data-do="choosePair" data-id="'+id+'" aria-pressed="'+(pairPick===id)+'" style="--star:'+col+';--halo:'+halo+';--portion:'+100*days.length/total+'%">'+
+  '<i aria-hidden="true">'+I('star')+'</i><span>'+left.labels[a]+' · '+right.labels[b]+'</span><b>'+days.length+'</b></button>'
+ }).join('')
+ const selected=pairs.get(pairPick)
+ return {html:'<div class="compareHead"><select aria-label="Сопоставить показатели" id="compareMode">'+choices+'</select>'+ico('compare','close','Закрыть сравнение','')+'</div>'+
+ (total?'<small>Обе отметки есть за '+total+' '+plural(total,'день','дня','дней')+'</small>'+body+
+ (sorted.length>4?btn('expandPairs',pairExpanded?'Свернуть':'Все сочетания · '+sorted.length,'','link'):'')+
+ (selected?'<div class="pairDates">'+selected.days.slice(0,logLimit).map(r=>act('dayInfo',r.date.slice(8)+'.'+r.date.slice(5,7),'',r.date,dateLabel(r.date))).join('')+'</div>':''):
+ hint('За этот период нет завершённых дней с обеими отметками.'))+btn('compare','К общему обзору','','link fill'),
+ list:selected?.days||rows.filter(r=>closed(r.day)&&left.value(r)>=0&&right.value(r)>=0),
+ reset:selected?btn('choosePair',left.labels[selected.a]+' · '+right.labels[selected.b]+I('close'),pairPick,'quiet logReset'):''}
+}
+document.addEventListener('change',e=>{if(e.target.id==='compareMode')actions.compare(e.target.value)})
 function chronicle(){
  const now=today(),start=logRange==='all'?'':shift(now,1-Number(logRange))
  const rows=model.rows.filter(r=>(r.events.length||r.notes.length||r.day)&&r.date>=start&&r.date<=now).reverse()
  const spec=logKeys[logMode],stats=logStats(rows,logMode)
  if(!stats.parts.some(x=>x.i===logFilter))logFilter=-1
- const list=logFilter<0?rows:rows.filter(r=>closed(r.day)&&spec.value(r)===logFilter)
+ const compare=compareDays(rows)
+ const list=compare.list||(logFilter<0?rows:rows.filter(r=>closed(r.day)&&spec.value(r)===logFilter))
  const ranges=Object.entries(logRanges).map(([v,label])=>'<button type="button" data-do="logPeriod" data-id="'+v+'" aria-pressed="'+(v===logRange)+'">'+label+'</button>').join('')
  const legend=stats.parts.map(x=>'<button type="button" data-do="logPick" data-id="'+x.i+'" aria-pressed="'+(x.i===logFilter)+'" style="--shine:'+x.color+'"><i></i><span>'+x.label+'</span><b>'+x.n+'</b></button>')
  const more=legend.length>5?fold('Ещё · '+(legend.length-4),legend.slice(4).join(''),stats.parts.slice(4).some(x=>x.i===logFilter)):''
  const entries=more?legend.slice(0,4).join('')+more:legend.join('')
  const summary=Object.keys(logKeys).map(k=>logSummary(k,k===logMode?stats:logStats(rows,k))).join('')
  const overview='<section class="logSky"><div class="monthModes" role="group" aria-label="Период">'+ranges+'</div>'+
- '<div class="logRange">'+spec.title+'<small>'+(start||rows.length?dateLabel(start||rows.at(-1).date)+' — '+dateLabel(now):'Всё время')+'</small></div>'+
+ (pairMode?compare.html:'<div class="logRange">'+spec.title+'<small>'+(start||rows.length?dateLabel(start||rows.at(-1).date)+' — '+dateLabel(now):'Всё время')+'</small></div>'+
  '<div class="logChart" role="group" aria-label="'+spec.title+'"><span class="srRoute">'+stats.total+' '+plural(stats.total,'день','дня','дней')+'</span>'+logDial(stats)+
  '<div class="logLegend">'+(entries||hint(logMode==='rank'?'Здесь появятся ранги после завершения дней с оценкой.':'Отметки можно добавить при завершении дня.'))+'</div></div>'+
- '<div class="logFrequent">Чаще всего</div><div class="logTabs">'+summary+'</div></section>'
+ '<div class="logFrequent">Чаще всего</div><div class="logTabs">'+summary+'</div>'+compare.html)+'</section>'
  let logMonthKey=''
  const feed=list.slice(0,logLimit).map(r=>{
   const heading=logMonthKey===r.date.slice(0,7)?'':'<h2 class="logMonth">'+monthName(r.date)+'</h2>'
@@ -1905,8 +1963,8 @@ function chronicle(){
  }).join('')
  const intervals=db.intervals.length?panel(fold('Интервалы · '+db.intervals.length,db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+(i.end!==i.date?' — '+dateLabel(i.end):''),i.id)+hint(E(i.note))).join('')),'compact'):''
  return pageHead('Хроника',btn('note',I('plus')+'Событие','','primary'))+'<div class="logLayout"><div class="stack">'+overview+intervals+'</div><div class="logTrail">'+
- (logFilter<0?'':btn('logPick',spec.labels[logFilter]+' · '+list.length+I('close'),String(logFilter),'quiet logReset'))+
- (feed||panel(hint('За этот период записей пока нет.')+(logRange==='all'?'':btn('logPeriod','Показать всё время','all','link'))))+
+ (pairMode?compare.reset:logFilter<0?'':btn('logPick',spec.labels[logFilter]+' · '+list.length+I('close'),String(logFilter),'quiet logReset'))+
+ (feed||(pairMode?'':panel(hint('За этот период записей пока нет.')+(logRange==='all'?'':btn('logPeriod','Показать всё время','all','link')))))+
  (list.length>logLimit?btn('logMore','Показать ещё','','secondary fill'):'')+'</div></div>'
 }
 const periodNames={week:'Неделя',month:'Месяц',quarter:'Квартал',year:'Эпоха'}
@@ -2130,11 +2188,16 @@ actions.spanish=()=>{
  eventEditor(null,'learn',task)
 }
 
+actions.dawnReplay=()=>{
+ if(calm())return toast('Включено уменьшение движения')
+ try{localStorage.removeItem('aeon.dawn')}catch{}
+ location.href='./'
+}
 function settingsPage(){
  return pageHead('Настройки')+'<div class="columns"><div class="stack">'+
  panel([2,14,12,13].map(i=>menuItem(directory[i])).join(''),'compact settingsMenu')+
  panel(menuItem(directory[15])+menuItem(directory[8])+menuItem(directory[16]),'compact settingsMenu')+
- '</div><div class="stack">'+panel(head('AEON','<span id="releaseBuild">'+pill('Сборка · '+buildLabel())+'</span>')+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>')+
+ '</div><div class="stack">'+panel(btn('dawnReplay','Повторить заставку','','secondary fill'))+panel(head('AEON','<span id="releaseBuild">'+pill('Сборка · '+buildLabel())+'</span>')+'<p class="hint" id="releaseText" role="status"></p><div id="release"></div>')+
  panel(head('Личные данные')+hint('Журнал хранится в этом браузере. Перед очисткой данных или сменой устройства сохраните копию.')+
  btn('export','Сохранить копию AEON','','primary fill')+btn('import','Загрузить копию','','secondary fill')+
  '<input hidden id="file" type="file" accept="application/json,.json">'+fold('Объём журнала',metrics(stat('Дни',db.days.length)+stat('Задачи',db.tasks.length)+stat('Записи',db.events.length))))+
@@ -2737,6 +2800,9 @@ try{
  if(p==='link'&&url.searchParams.get('view')==='recap'){linkTab='history';linkView='recap'}
  if(p==='areas'&&Object.hasOwn(A,url.searchParams.get('aspect')))nav('area',url.searchParams.get('aspect'))
  else nav(Object.hasOwn(pages,p)&&p!=='map'?p:'home')
+ sunrise(selected)
+ const returnDate=url.searchParams.get('summary')
+ if(returnDate&&closed(model.byDate.get(returnDate)?.day))actions.dayInfo(returnDate)
  if(url.searchParams.has('setup'))actions.setup()
  else if(url.searchParams.has('guide'))openGuide(url.searchParams.get('guide'))
  const edit=db.events.find(e=>e.id===url.searchParams.get('edit'))

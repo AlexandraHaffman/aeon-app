@@ -1,3 +1,4 @@
+import {changes,calm} from './dawn.js'
 import {parentField,bindParent} from './hints.js'
 import {read,write,download,checkTree} from './archive.js'
 import {projected} from './engine.js'
@@ -34,11 +35,22 @@ function buttons(){
  $('add').hidden=!personal.length
  $('time').querySelector('span').textContent=until?'до '+until.slice(5)+'.'+until.slice(2,4):year||'Всё время'
  $('time').classList.toggle('current',!!(year||until))
+ if(highlight){
+  $('time').querySelector('span').textContent='Вся карта'
+  $('time').classList.add('current')
+  $('add').hidden=true
+  $('brand').setAttribute('aria-label','Вернуться к итогам дня')
+ }else $('brand').setAttribute('aria-label','Вернуться на Горизонт')
  const a=space.group
  $('heading').innerHTML=a?icon('back')+A[a].name:'Галактика'
  $('heading').title=a?'К галактике':'Показать Аспекты'
  const n=a?graph.groups.get(a).length:graph.nodes.size
  $('count').innerHTML=(a?'':graph.groups.size+' '+plural(graph.groups.size,'Аспект','Аспекта','Аспектов')+'<span>·</span>')+stars(n)
+ if(highlight&&!a){
+  $('heading').textContent=dateLabel(highlight)
+  $('count').textContent='Изменения · '+stars(space.delta.stars.size)
+  $('heading').title='Изменения в Нексусе'
+ }
  $('empty').hidden=!!graph.nodes.size
  if(!graph.nodes.size){
   if(loadFailed){
@@ -50,7 +62,27 @@ function buttons(){
   click('start',()=>{if(filtered){year='';until='';reload()}else form()})
  }
 }
+const dayParam=new URL(location.href).searchParams.get('day')
+let highlight=db?.days.some(d=>d.date===dayParam&&['closed','recovered'].includes(d.status))?dayParam:''
+function exitDay(){
+ highlight=''
+ history.replaceState(null,'','./nexus.html')
+ reload()
+}
 function reload(){
+ space.delta=null
+ if(highlight){
+  const delta=changes(journal(),highlight)
+  if(delta.stars.size){
+   const delay=Math.min(300,1900/delta.stars.size)
+   const start=performance.now()+(space.opts.motion&&!calm()?120:-4000)
+   space.delta={...delta,start,delay,end:start+delay*delta.stars.size+1000}
+   graph=delta.graph
+   space.resetCam();space.set(graph,graph);buttons()
+   return
+  }
+  highlight=''
+ }
  graph=derive(journal(),year,until)
  space.resetCam();space.set(graph,year||until?derive(journal()):graph);buttons()
 }
@@ -85,13 +117,17 @@ function immersive(on){
  $('restore').hidden=!on
 }
 click('hide',()=>immersive(true));click('restore',()=>immersive(false))
-click('brand',()=>location.href='./');click('reset',home)
-click('heading',()=>space.group?home():aspectList())
+click('brand',()=>location.href=highlight?'./?summary='+highlight:'./?page=home');click('reset',home)
+function dayStars(){
+ show('Изменения · '+dateLabel(highlight),[...space.delta.stars.keys()].map(id=>entryRow(graph.nodes.get(id))).join(''))
+ bindStars(content,dayStars)
+}
+click('heading',()=>space.group?home():highlight?dayStars():aspectList())
 click('plus',()=>space.zoom(1.36));click('minus',()=>space.zoom(1/1.36))
 click('lines',()=>{space.opts.lines=!space.opts.lines;savePrefs();buttons();space.wake()})
 click('aspects',aspectList);click('search',()=>search())
 click('settings',()=>settings())
-click('help',()=>openGuide('map'));click('time',period);click('add',()=>form())
+click('help',()=>openGuide('map'));click('time',()=>highlight?exitDay():period());click('add',()=>form())
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
  const cmd={ArrowLeft:()=>space.rotate(-22,0),ArrowRight:()=>space.rotate(22,0),ArrowUp:()=>space.rotate(0,-22),ArrowDown:()=>space.rotate(0,22),'+':()=>space.zoom(1.33),'=':()=>space.zoom(1.33),'-':()=>space.zoom(.75),'0':home,Escape:()=>{immersive(false);home()},'/':()=>search()}
@@ -105,6 +141,7 @@ function aspectList(){
  content.querySelectorAll('[data-a]').forEach(el=>el.onclick=()=>{
   const a=el.dataset.a
   if(graph.groups.has(a))goTo(a)
+  else if(highlight)toast('На эту дату в Аспекте нет звёзд')
   else form(null,null,aspectList,a)
  })
  click('allStars',()=>search('',aspectList))
@@ -154,6 +191,7 @@ function openStar(id,back=null){
  show(kinds[n.kind],html,{back,detail:true})
  content.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>goTo(el.dataset.g))
  const again=()=>openStar(id,back)
+ if(highlight)content.querySelectorAll('#update,[data-edit]').forEach(el=>el.remove())
  if($('update'))click('update',()=>form(null,n,again))
  content.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>form(personal.find(e=>e.id===el.dataset.edit),null,again))
  bindStars(content,again)
@@ -305,7 +343,7 @@ function form(edit=null,update=null,back=null,aspect=null){
 }
 reload()
 // A completion recorded on the Horizon can be celebrated once on the next map visit.
-if(!loadFailed)try{
+if(!loadFailed&&!highlight)try{
  const pending=sessionStorage.getItem('aeon.nova')
  if(pending){
   sessionStorage.removeItem('aeon.nova')

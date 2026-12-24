@@ -736,3 +736,42 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 .logLegend .fold[open]{padding-bottom:0}
 .logLegend .fold button{letter-spacing:0}
 @media(min-width:371px) and (max-width:410px){.logLegend button{font-size:11.5px;gap:6px;letter-spacing:0}}
+
+/* A single point of light carries the wordmark into the seasonal coast. */
+#sunrise{position:fixed;inset:0;display:grid;place-items:center;z-index:5000;width:100%;height:100%;border:0;border-radius:0;padding:0;background:transparent;overflow:hidden;isolation:isolate;--logo:min(58vw,324px)}
+#sunrise:before,#sunrise:after{content:'';position:absolute;inset:0;z-index:-1;background:#040714}
+#sunrise:after{background:radial-gradient(ellipse at 53% 54%,#36356845,transparent 55%),linear-gradient(#05071838,#05071897),url(assets/veil.webp) center/cover}
+#sunrise img{width:var(--logo);opacity:0}
+#sunrise i{position:absolute;left:calc(50% + var(--logo)*.12857);top:50%;width:140px;height:140px;margin:-70px;opacity:0;background:radial-gradient(circle,#fff 1%,#cbdeff 2%,#90caff70 6%,#9786fb2e 23%,transparent 68%)}
+#sunrise i:before,#sunrise i:after{content:'';position:absolute;inset:49.5% 0;background:linear-gradient(90deg,transparent,#a4d6ff80,white,#a4d6ff80,transparent)}
+#sunrise i:after{transform:rotate(97deg) scaleX(.55)}
+#sunrise.dawn img{animation:signature 2.48s both}
+#sunrise.dawn i{animation:guideLight 2.48s both}
+#sunrise.dawn:after{animation:mist 2.48s both}
+#sunrise.dawn:before{animation:mist 2.48s both}
+#sunrise.brief{animation:reveal .32s both}
+@keyframes signature{0%,12%{opacity:0;filter:blur(6px)}38%,49%{opacity:1;filter:none}65%,100%{opacity:0}}
+@keyframes guideLight{0%,32%{opacity:0;transform:scale(.3)}52%{opacity:1;transform:scale(1.45)}76%{transform:translate(var(--dx),var(--dy)) scale(.78);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.22);opacity:0}}
+@keyframes mist{0%,53%{opacity:1}88%,100%{opacity:0}}
+@keyframes reveal{from{opacity:1}to{opacity:0}}
+.nightMap{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:15px;margin:15px 0;border:1px solid #aebffc42;border-radius:19px;color:#eff4ff;text-decoration:none;background:linear-gradient(#0b11244d,#080c1d77),url(assets/veil.webp) center/cover;overflow:hidden}
+.nightMap span{display:flex;align-items:center;justify-content:space-between;font-weight:bold}
+.nightMap>svg{width:100%;height:auto;max-height:138px}
+.nightMap b,.nightMap small{font-size:13px;overflow-wrap:anywhere}
+.nightMap small{color:#c1cae3;font-size:12px}
+@media(prefers-reduced-motion:reduce){#sunrise{display:none}}
+.matchOpen{margin-top:14px}
+.compareHead,.pairDates{display:flex;align-items:center;gap:6px;margin:12px 0}
+.compareHead select{min-width:0;flex:1;font-size:15px}
+.pairDates{flex-wrap:wrap}
+.pairDates button{font-size:13px;border:1px solid #b1b8ff38;border-radius:12px;padding:10px;min-height:44px}
+.pairLine{display:grid;grid-template-columns:38px 1fr auto;align-items:center;position:relative;gap:9px;padding:8px 11px 8px 4px;min-height:56px;width:100%;text-align:left;font-size:13px;border:1px solid transparent;border-radius:14px;margin:5px 0}
+.pairLine[aria-pressed=true]{background:#aba4ff12;border-color:#b7caff55}
+.pairLine i{display:grid;place-items:center;aspect-ratio:1;color:var(--star);background:radial-gradient(circle,color-mix(in srgb,var(--halo) 36%,transparent),transparent 70%)}
+.pairLine svg{width:21px;height:21px;filter:drop-shadow(0 0 5px var(--halo))}
+.pairLine span{overflow-wrap:anywhere}
+.pairLine span:after{content:'';display:block;margin-top:6px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--star),var(--halo)) left/var(--portion) 100% no-repeat,#bbcaff14}
+.pairLine b{font-size:16px}
+#sunrise em{width:1px;height:1px;position:absolute;top:0;left:0;background:white;pointer-events:none}
+#sunrise.dawn em{animation:mist 2.48s both}
+@media(prefers-reduced-motion:no-preference){#page{animation:enterPage .33s ease-out}@keyframes enterPage{from{opacity:.15}to{opacity:1}}}
