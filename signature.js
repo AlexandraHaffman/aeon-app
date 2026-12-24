@@ -16,10 +16,16 @@ function addRow(rays,row,paid){
   }
  }
 }
+function pace(dates){
+ if(dates.length<2)return 0
+ const span=(Date.parse(dates.at(-1))-Date.parse(dates[0]))/86400000
+ return Math.min(1,(dates.length-1)/Math.max(1,span))
+}
 const blankRays=()=>aspects.map(a=>({...a,dates:[],xp:0,results:0}))
 export function signature(model,awards,now){
  const rays=blankRays()
  for(const row of model.rows)if(row.date<=now)addRow(rays,row,model.paid)
+ for(const a of rays)a.pace=pace(a.dates)
  const ordered=rays.filter(a=>a.dates.length).sort((a,b)=>b.dates.length-a.dates.length)
  const leaders=ordered.filter(a=>a.dates.length===ordered[0].dates.length)
  return {rays,leaders,level:model.level,stage:Math.min(10,Math.floor(model.level/10)),awards}
@@ -45,7 +51,7 @@ export function missingSeals(db,model,now){
    if(db.reports.some(r=>r.period==='year'&&r.opened&&r.summary.score>=60&&r.openedOn&&r.openedOn<cutoff))
     earned.push({name:'Первая Эпоха'})
    while(cursor<model.rows.length&&model.rows[cursor].date<cutoff)addRow(rays,model.rows[cursor++],model.paid)
-   result[m]={v:1,level,count:earned.length,names:earned.slice(-3).map(a=>a.name),
+   result[m]={v:1,level,pace:rays.map(a=>pace(a.dates)),count:earned.length,names:earned.slice(-3).map(a=>a.name),
     rays:rays.map(a=>[a.dates.length,a.xp,a.results,a.dates.at(-1)||null])}
   }
   m=next
@@ -55,51 +61,103 @@ export function missingSeals(db,model,now){
 function thaw(key,s){
  const rays=aspects.map((a,i)=>{
   const [length,xp,results,last]=s.rays[i]
-  return {...a,xp,results,dates:{length,at:()=>last}}
+  return {...a,xp,results,pace:Number.isFinite(s.pace?.[i])?Math.min(1,Math.max(0,s.pace[i])):.5,dates:{length,at:()=>last}}
  })
  const high=Math.max(...rays.map(a=>a.dates.length))
  return {month:key,rays,level:s.level,stage:Math.min(10,Math.floor(s.level/10)),leaders:rays.filter(a=>high&&a.dates.length===high),
   awards:{length:s.count,slice:()=>s.names.map(name=>({name}))}}
 }
 
-// Fixed samples on folded plasma sheets. No clock or random seed in the shape.
+const forms=[
+ 'Звёздная пыль собирается в светящийся сгусток.',
+ 'Из пыли вытягиваются первые тонкие нити.',
+ 'Цветные потоки сплетаются в ленты.',
+ 'Потоки закручиваются в водоворот.',
+ 'Разворачивается объёмная вуаль из складок плазмы.',
+ 'В глубине туманности загорается ядро.',
+ 'Вокруг ядра расходятся полупрозрачные оболочки.',
+ 'Из полюсов вырываются длинные струи плазмы.',
+ 'Между тремя центрами свечения тянутся световые мосты.',
+ 'Потоки расходятся по широким спиральным рукавам.',
+ 'Два крыла туманности раскрываются вокруг сияющей звезды.'
+]
+// Keep the sampling deterministic so saved months reproduce the same 3D form.
 function clouds(d){
- const {sin,cos,sqrt,log1p}=Math
- const weights=d.rays.map(a=>log1p(a.dates.length))
+ const {sin,cos,sqrt,log1p,PI}=Math
+ const stage=d.stage
+ const weights=d.rays.map(a=>a.dates.length**.6)
  const peak=Math.max(...weights)
- const phase=weights.reduce((v,w,i)=>v+w*sin(2+i*4)*.21,0)
- const scale=.91+.09*d.level/(d.level+16)
- const sheets=[]
+ const phase=weights.reduce((v,w,i)=>v+log1p(w)*sin(2+i*4)*.26,0)
+ const scale=[.19,.41,.54,.66,.74,.78,.85,.93,.94,.98,1.04][stage]+(d.level%10)*.004
+ const sheets=[],stars=[]
+ const axis=-.38+.18*sin(phase)
+ const main=rgb(d.leaders[0]?.color||'#a6baff')
+ const node=(x,y,z,sz,color)=>stars.push([x*cos(axis)-y*sin(axis),x*sin(axis)+y*cos(axis),z,sz,color])
+ if(stage>=5)node(0,0,0,stage===10?.23:.15,main)
+ if(stage>=8)for(const side of [-1,1])node(side*.36*scale,0,side*.12*scale,.087,side<0?[176,201,255]:[255,206,152])
  for(let i=0;i<8;i++){
   const a=d.rays[i], power=peak?weights[i]/peak:0
-  const p=i*2.39+phase, bend=.24+.055*weights[i]+.024*d.stage
-  const extent=scale*(.78+.22*power)
-  const angle=-.49+.29*sin(p)+.1*phase, ca=cos(angle),sa=sin(angle)
-  const color=blend([143,152,251],rgb(a.color),power*.77)
-  const density=(peak?.09+.91*power:.36)
-  const lines=72,steps=192
+  const p=i*2.39+phase+.19*log1p(a.results)
+  const color=blend([143,152,251],rgb(a.color),power*.84)
+  const density=([.9,.26,.45,.54,.73,.75,.9,1,1,1.1,1.2][stage])*(peak?.08+.92*power:.56)
+  const lines=[5,12,25,38,48,50,59,64,68,72,78][stage],steps=stage===0?95:192
   const points=new Float32Array(lines*steps*4)
+  const side=i%2?1:-1
   let k=0
   for(let j=0;j<lines;j++){
    const v=j/(lines-1), f=v*2-1
    const strand=.57+.34*cos(j*2.37)+.19*sin(j*4.5)+(j%19===0?1.8:0)
    for(let h=0;h<steps;h++){
-    const u=(h+.48*sin(j*79+h*42))/(steps-1), x=2*u-1
-    const taper=sin(u*Math.PI)
-    const t=x*3.4+p+.65*f
+    const u=(h+.48*sin(j*79+h*42))/(steps-1), l=2*u-1
+    const taper=Math.max(0,sin(u*PI))
+    const t=l*3.4+p+.65*f
     const wave=sin(t*1.73+.8*cos(t*2+f)+.6*phase)
     const ripple=.032*sin(7*t+sin(t*5)+f*3)+.006*cos(21*t+f*5)
-    const y=taper*(bend*sin(t)+.21*wave+.19*f*cos(t*2)+ripple)+.14*x*sin(p)
-    const z=.5*cos(t+.43*wave)*taper+.28*x*cos(p)+.17*f*taper
-    points[k++]=extent*(x*ca-y*sa)
-    points[k++]=extent*(x*sa+y*ca)
+    let x=l,y=0,z=0,energy=1
+    if(stage===0){
+     const theta=h*13.39+j*73+p,r=u**1.8*(.75+.24*sin(5*theta))
+     x=r*cos(theta);y=r*sin(theta)*.78;z=r*cos(h*42+j)
+     energy=.5+2*sin(h*61+j)**8
+    }else if(stage<=2){
+     const q=stage===1?.016:.24
+     y=taper*((stage===1?.13:.31)*sin(t)+q*f+.07*wave)+l*(stage===1?.08:.29)*sin(p)
+     z=taper*(.33*cos(t)+q*f)+l*.22*cos(p)
+    }else if(stage===3||stage===9){
+     const theta=(stage===3?5.8:3.85)*u+(stage===3?p:i%4*PI/2+.18*sin(p))+.38*f+phase
+     const r=(.06+.9*u)*(1+.09*wave+.2*f*taper)
+     x=r*cos(theta);y=r*sin(theta)*(stage===3?.68:.89);z=taper*(.23*wave+.24*f)+r*.14*sin(p)
+    }else if(stage===10){
+     // Bipolar lobes with pleated shock fronts and a narrow equatorial waist.
+     const r=(.06+.55*sin(2.62*u)**1.4)*(.92+.26*wave+.16*f+.13*sin(p*3+u*5))
+     const theta=p+u*3.1+f*1.46+.38*wave
+     x=side*(.9*u+.19*wave*taper+.1*f+.05*sin(theta*5))
+     y=r*sin(theta);z=r*cos(theta)
+     energy=.38+1.4*cos(10*u+f+wave*.38)**8
+     if(j%6===0){x=.31*taper*sin(t)+.15*wave;y=l*.86;z=.31*taper*cos(t);energy=.48}
+    }else if(stage===8){
+     x=l*.92
+     const pinch=.1+.46*Math.abs(sin(l*PI/.36+.46*wave))
+     y=pinch*sin(t+f+wave*.5)*taper+.11*wave;z=.33*l+pinch*cos(t+f)*taper
+    }else if(stage===7&&j%3!==0){
+     y=l; x=l*(.16*cos(t)+.14*f)+.07*sin(t);z=l*.21*sin(t)+.05*f
+    }else if(stage===6&&j%3!==0){
+     const theta=l*2.42+p, r=.58+.16*(j%3)+.048*wave+.06*f
+     x=r*cos(theta);y=r*sin(theta)*cos(p*.45+f*.42);z=r*sin(theta)*sin(p*.45+f*.42)
+    }else{
+     y=taper*((.34+.16*power)*sin(t)+.21*wave+.19*f*cos(t*2)+ripple)+.14*l*sin(p)
+     z=.46*cos(t+.43*wave)*taper+.28*l*cos(p)+.17*f*taper
+     if(stage>=6){x*=.81;y*=.8;z*=.8}
+    }
+    const extent=scale*(.8+.2*power)/Math.max(1,Math.hypot(x,y,z))
+    points[k++]=extent*(x*cos(axis)-y*sin(axis))
+    points[k++]=extent*(x*sin(axis)+y*cos(axis))
     points[k++]=extent*z
-    points[k++]=strand*taper**.8*(1-.82*f*f)*(.81+.35*cos(5*t+v*4))
+    points[k++]=energy*strand*taper**.65*(1-.82*f*f)*(.81+.35*cos(5*t+v*4))
    }
   }
-  sheets.push({points,density,color,steps,lines})
+  sheets.push({points,density,color,steps,lines,pace:.65+(a.pace??.5)})
  }
- return sheets
+ return {sheets,stars}
 }
 function plasma(canvas,d,onPick,pose){
  const {sin,cos}=Math
@@ -110,7 +168,7 @@ function plasma(canvas,d,onPick,pose){
  haze.width=haze.height=Math.floor(N/5)
  const soft=haze.getContext("2d")
  const img=ctx.createImageData(N,N), pixels=img.data, light=new Float32Array(N*N*3)
- const sheets=clouds(d), targets=[]
+ const {sheets,stars}=clouds(d), targets=[]
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let [yaw,pitch,time,paused]=pose||[0,0,0,reduced]
  let selected=0,drag=null,frame=0,last=0,visible=true
@@ -119,11 +177,11 @@ function plasma(canvas,d,onPick,pose){
   const cy=cos(yaw),sy=sin(yaw),cx=cos(pitch),sx=sin(pitch)
   const size=N*(.443+.006*sin(time*.78))
   const sparks=[]
-  sheets.forEach(({points,density,color,steps,lines},i)=>{
+  sheets.forEach(({points,density,color,steps,lines,pace},i)=>{
    const focus=selected>=1&&selected<=8
    const gain=(focus?(selected===i+1?1.8:.07):1)*density*(N/540)**2
    const [r,g,b]=color
-   const shift=.033*sin(time*.58+i)
+   const shift=.033*sin(time*.58*pace+i)
    for(let k=0;k<points.length;k+=4){
     const x=points[k],y=points[k+1]+shift*x,z=points[k+2]+shift
     const zz=z*cy-x*sy,depth=y*sx+zz*cx
@@ -132,7 +190,7 @@ function plasma(canvas,d,onPick,pose){
     const ix=X|0,iy=Y|0
     if(ix<1||iy<1||ix>=N-1||iy>=N-1)continue
     const h=k/4%steps
-    const v=points[k+3]*gain*(.37+.17*depth)*(.86+.14*cos(h*.062-time*1.3+i))
+    const v=points[k+3]*gain*(.37+.17*depth)*(.86+.14*cos(h*.062-time*1.3*pace+i))
     if(k%96===0&&v>.012)targets.push([X,Y,i+1,v])
     if(k%1812===0&&v>.02)sparks.push([X,Y,v*2,false])
     const dx=X-ix,dy=Y-iy
@@ -169,6 +227,24 @@ function plasma(canvas,d,onPick,pose){
    const halo=ctx.createRadialGradient(x,y,0,x,y,radius)
    halo.addColorStop(0,'white');halo.addColorStop(.21,gold?'#ffcd79':'#d7eaff8a');halo.addColorStop(1,'#b1ceff00')
    ctx.fillStyle=halo;ctx.fillRect(x-radius,y-radius,2*radius,2*radius)
+  }
+  // Project the luminous centres through the same camera as the dust.
+  for(const [x,y,z,r,color] of stars){
+   const zz=z*cy-x*sy,s=size/(1-(y*sx+zz*cx)*.16)
+   const X=N*.5+s*(x*cy+z*sy),Y=N*.5+s*(y*cx-zz*sx)
+   const radius=2*s*r*(1+.055*sin(time*1.8))
+   ctx.globalAlpha=selected>0&&selected<9?.23:.94
+   const halo=ctx.createRadialGradient(X,Y,0,X,Y,radius)
+   halo.addColorStop(0,'white');halo.addColorStop(.065,'#fffaffef')
+   halo.addColorStop(.2,'rgba('+color+',.6)');halo.addColorStop(1,'rgba('+color+',0)')
+   ctx.fillStyle=halo;ctx.fillRect(X-radius,Y-radius,2*radius,2*radius)
+   ctx.save();ctx.translate(X,Y)
+   for(let j=0;j<4;j++){
+    ctx.rotate(Math.PI/2)
+    ctx.fillStyle='#e2edff92';ctx.beginPath();ctx.moveTo(-radius*.023,0)
+    ctx.lineTo(0,radius*(j%2?.62:1));ctx.lineTo(radius*.023,0);ctx.fill()
+   }
+   ctx.restore()
   }
   ctx.globalAlpha=1
  }
@@ -227,7 +303,7 @@ function plasma(canvas,d,onPick,pose){
  }
  canvas.onkeydown=e=>{if(turn(e.key))e.preventDefault()}
  paint();start()
- return {pose:()=>[yaw,pitch,time,paused],turn,select(k){selected=k;paint()},
+ return {pose:()=>[yaw,pitch,time,paused],turn,select(k){if(selected!==k){selected=k;paint()}},
   pause(){paused=!paused;start();return paused},
   stop(){observer.disconnect();cancelAnimationFrame(frame)}}
 }
@@ -249,7 +325,7 @@ export function explore(live,openDay,archive={},month=''){
  keys.push('')
  let current=keys.includes(month)?month:''
  const state=key=>!key?live:live.example?{...live,...archive[key]}:thaw(key,archive[key])
- const label=key=>live.example?title(state(key).level):key?monthName(key):'Сейчас'
+ const label=key=>live.example?state(key).level+' · '+title(state(key).level):key?monthName(key):'Сейчас'
  let d=state(current)
  const dialog=document.createElement('dialog')
  dialog.className='sealRoom'
@@ -263,7 +339,28 @@ export function explore(live,openDay,archive={},month=''){
  '<div class="sealParts">'+['Цвет','Форма','Награды'].map((name,i)=>'<button data-ray="'+(i+9)+'">'+name+'</button>').join('')+'</div>'+
  '<div class="sealRead" aria-live="polite"></div>'
  document.body.append(dialog)
- dialog.onclose=()=>{redraw?.stop();dialog.remove()}
+ let timer=0,play
+ function halt(){
+  clearInterval(timer);timer=0
+  if(play)play.textContent=current===''?'Повторить показ':'Показать эволюцию'
+ }
+ if(live.example){
+  play=document.createElement('button')
+  play.className='sealHistory'
+  dialog.querySelector('.sealTime').after(play)
+  play.onclick=()=>{
+   if(timer)return halt()
+   if(!current)render(keys[0])
+   play.textContent='Остановить показ'
+   timer=setInterval(()=>{
+    if(document.hidden)return
+    render(keys[keys.indexOf(current)+1])
+    if(!current)halt()
+   },3000)
+  }
+  dialog.addEventListener('pointerdown',e=>{if(e.target!==play)halt()})
+ }
+ dialog.onclose=()=>{halt();redraw?.stop();dialog.remove()}
  dialog.querySelector('header button').onclick=()=>dialog.close()
  let stage=dialog.querySelector('canvas')
  const read=dialog.querySelector('.sealRead')
@@ -285,10 +382,10 @@ export function explore(live,openDay,archive={},month=''){
     last&&!d.example?'<small>'+a.xp.toLocaleString('ru-RU')+' XP　·　Результатов '+a.results+'</small>'+(d.month?'':'<button class="sealLast">Последняя запись · '+dateLabel(last)+'　→</button>'):'')
    if(last&&!d.example&&!d.month)read.querySelector('button').onclick=()=>{dialog.close();openDay(last)}
   }else if(k===9)paint('Цвет · Уровень '+d.level,'В туманности преобладают цвета Аспектов с наибольшим числом активных дней.', '<small>'+caption(d)+'</small>')
-  else if(k===10)paint('Форма · '+title(d.level),'Изгибы зависят от сочетания Аспектов. С уровнем туманность растёт, каждые десять уровней складки становятся глубже.')
+  else if(k===10)paint('Форма · '+title(d.level),forms[d.stage]+' Частота записей задаёт скорость течения, результаты меняют изгибы.')
   else if(k===11){
    paint('Награды · '+d.awards.length,'Каждый из первых 24 артефактов добавляет золотую искру.',d.awards.length&&!d.example?'<small>'+d.awards.slice(-3).map(a=>esc(a.name)).join(' · ')+'</small>':'')
-  }else paint(title(d.level)+'　·　Уровень '+d.level,d.example?'Меняйте ступень стрелками и вращайте модель пальцем.':d.month?'Слепок на конец месяца. Выберите поток для подробностей.':keys.length===1?'Вращайте пальцем. Первый слепок появится в новом месяце, когда все начатые дни закрыты.':'Выберите месяц или коснитесь потока.','<small>'+caption(d)+'</small>')
+  }else paint(title(d.level)+'　·　Уровень '+d.level,d.example?forms[d.stage]:d.month?'Слепок на конец месяца. Выберите поток для подробностей.':keys.length===1?'Вращайте пальцем. Первый слепок появится в новом месяце, когда все начатые дни закрыты.':'Выберите месяц или коснитесь потока.','<small>'+(d.example?d.elapsed+' · ':'' )+caption(d)+'</small>')
  }
  dialog.querySelectorAll('[data-ray]').forEach(b=>b.onclick=()=>{
   const k=+b.dataset.ray
@@ -296,6 +393,7 @@ export function explore(live,openDay,archive={},month=''){
  })
  function render(key){
   current=key
+  if(!timer)halt()
   d=state(key)
   dialog.style.cssText=glow(d)
   const fresh=stage.cloneNode(false)
@@ -317,9 +415,9 @@ export function explore(live,openDay,archive={},month=''){
    const index=keys.indexOf(current)
    select.value=key
    prev.disabled=index===0;next.disabled=index===keys.length-1
-   prev.onclick=()=>render(keys[index-1])
-   next.onclick=()=>render(keys[index+1])
-   select.onchange=()=>render(select.value)
+   prev.onclick=()=>{halt();render(keys[index-1])}
+   next.onclick=()=>{halt();render(keys[index+1])}
+   select.onchange=()=>{halt();render(select.value)}
   }
  }
  dialog.showModal()
