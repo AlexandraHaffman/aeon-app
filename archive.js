@@ -1,5 +1,5 @@
 import {key as nodeKey,valid,checkBaselines,unpack,A,aspects} from './core.js'
-import {trade,types} from './rules.js'
+import {trade,types,moods} from './rules.js'
 
 export const dbKey='aeon.archive.2',oldKey='aeon.nexus.events.1'
 export const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
@@ -75,7 +75,7 @@ export function verify(db){
   if(t.recovery&&(!t.cycle||t.state!=='excused'))bad()
  }
  for(const d of db.days){
-  if(!index(d.mood,9)||!index(d.context,6)||!index(d.tension,5)||!index(d.health,3)||!index(d.severity,3)||!index(d.nap,720)||!index(d.sweet,5))bad()
+  if(!index(d.mood,moods.length-1)||!index(d.context,6)||!index(d.tension,5)||!index(d.health,3)||!index(d.severity,3)||!index(d.nap,720)||!index(d.sweet,5))bad()
   for(const t of [d.bed,d.wake])if(t&&(!text(t,5)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))bad()
  }
  for(const d of db.days)if(!['open','closed','recovered'].includes(d.status)||d.quest&&!token(d.quest)||d.charge&&!token(d.charge)||d.note&&!text(d.note,3000)||d.paused&&(!Array.isArray(d.paused)||d.paused.some(a=>!Object.hasOwn(A,a))))bad()

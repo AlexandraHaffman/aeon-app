@@ -677,3 +677,62 @@ body:has(.linkPage) #sheet #form>.line:first-child h2{font-size:18px;line-height
 .requirement b svg{width:13px;height:13px}
 .requirement.met b{background:#75cebf18;color:#a6e4de;border-color:#76d5cb75}
 .settingsMenu>.row>svg:first-child{width:35px;height:35px;padding:8px;border-radius:11px;background:linear-gradient(145deg,#a8bdf11c,#8b80e80d);box-shadow:inset 0 0 0 1px #cbd9ff24;color:#bdc6f7}
+
+/* Chronicle */
+.logLayout{display:grid;align-items:start;gap:var(--s);grid-template-columns:minmax(0,1fr)}
+.logSky{isolation:isolate;position:relative;overflow:hidden;padding:15px;border-radius:var(--rad);border:1px solid #b6c8ff36;box-shadow:var(--edge);background:linear-gradient(165deg,#0c1226db,#0d132b68 44%,#0b1026f9 84%),var(--night) 58% 47%/cover}
+.logSky:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 22% 43%,#8c93ff1f,transparent 58%);pointer-events:none}
+.logSky .monthModes{margin:0 0 15px}
+.logRange,.logChart,.logDate,.logMarks,.logMarks span,.logLegend button{display:flex;align-items:center}
+.logRange{justify-content:space-between;font-size:15px;font-weight:700;gap:5px;flex-wrap:wrap}
+.logRange small{font-size:11px;color:#c2cce3;font-weight:400}
+.logChart{gap:4%;padding:11px 0 15px}
+.logDial{flex:0 0 47%;aspect-ratio:1;display:grid;place-content:center;justify-items:center;position:relative;color:white;background:radial-gradient(closest-side,#0b1028c9,#13193366 76%,transparent)}
+.logDial svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 5px #b19dff33)}
+.logDial strong{font-size:clamp(23px,8vw,40px);font-weight:500;line-height:1.13;letter-spacing:-.04em;margin-top:8px}
+.logDial small{font-size:12px;color:#d0d5ed}
+.logLegend{flex:1}
+.logLegend button{justify-content:flex-start;gap:9px;font-size:12px;padding:8px 6px;min-height:36px;width:100%;text-align:left;color:var(--shine);font-weight:700;letter-spacing:.025em}
+.logLegend button+button{border-top:1px solid #c9caff19}
+.logLegend button i{height:6px;width:6px;transform:rotate(45deg);background:currentColor;box-shadow:0 0 8px currentColor;flex:none}
+.logLegend b{margin-left:auto;color:#f5f6ff;font-size:14px;font-variant-numeric:tabular-nums}
+.logLegend [aria-pressed=true]{border-radius:8px;background:#a9bafa24}
+.logTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:9px}
+.logStat{flex-direction:column;justify-content:flex-start;padding:9px 2px;gap:5px;color:var(--shine);border:1px solid transparent;border-radius:14px}
+.logStat small{color:#c3cae2;font-size:11px}
+.logStat b{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.logStat svg{width:30px;height:30px}
+.logStat .wave{width:78%}
+.logStat small:last-child{margin-top:auto}
+.logStat[aria-pressed=true]{background:linear-gradient(150deg,#b3baff1c,#6660a014);border-color:#b9c8ff40}
+.logMonth{margin:7px 0 13px;font-size:18px}
+.logDay{position:relative;margin:0 0 12px 19px;padding:13px 15px;border-radius:18px;background:linear-gradient(115deg,#161f39,#0c1228);border:1px solid #c2caff21;box-shadow:inset 0 1px #ffffff08}
+.logDay:before,.logDay:after{content:"";position:absolute;pointer-events:none}
+.logDay:before{left:-15px;top:-14px;bottom:-14px;width:1px;background:linear-gradient(transparent,#8494c855 25%,#8494c848)}
+.logDay:after{top:29px;left:-18px;width:7px;height:7px;transform:rotate(45deg);background:var(--shine);box-shadow:0 0 9px var(--shine)}
+.logDay:last-of-type:before{bottom:auto;height:45px}
+.logDate{width:100%;justify-content:space-between;min-height:44px;text-align:left;font-weight:700;font-size:16px}
+.logDate small{font-weight:400;font-size:12px;margin-top:2px}
+.logDate b{margin-left:auto;color:var(--shine);font-size:12px;letter-spacing:.05em}
+.logDate svg{color:#8f9bbb;width:14px;height:14px}
+.logMarks{margin-top:8px;gap:5px 16px;flex-wrap:wrap}
+.logMarks span{font-size:12px;color:#d3d9ee;gap:6px}
+.logMarks svg{width:24px;height:24px;color:var(--ink);flex:none}
+.logMarks .wave{width:45px}
+.logMemo{font-size:14px;line-height:1.6;color:#c4cce1;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
+.logDay .fold{margin:10px 0 -7px;border-top:1px solid var(--border)}
+.logDay .fold>summary{min-height:36px;font-size:12px;font-weight:400}
+.logDay .row{overflow-wrap:anywhere}
+.logReset{margin-bottom:10px}
+.moodGrid label:last-child:nth-child(odd){grid-column:1/-1}
+.moodGrid label:last-child:nth-child(odd) span{flex-direction:row;gap:9px}
+@media(min-width:790px){.logLayout{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.logMonth:first-child{margin-top:0}}
+@media(min-width:440px){.logStat b,.logLegend button{font-size:14px}.logStat small,.logRange small{font-size:12px}.logSky{padding:20px}}
+@media(max-width:370px){.logSky{padding:10px}.logStat b,.logLegend button{font-size:11px;gap:5px}.logStat small,.logRange small{font-size:10px}.logDay{padding:10px}.logRange{font-size:13px}.logDate b{font-size:11px}.logChart{gap:2%}.logSky .monthModes button{font-size:10px}}
+.logFrequent{display:flex;align-items:center;gap:12px;color:#bac4e2;letter-spacing:.13em;text-transform:uppercase;font-size:10px;font-weight:700}
+.logFrequent:before,.logFrequent:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#c4d2ff54)}
+.logFrequent:after{transform:rotate(180deg)}
+.logLegend .fold>summary{min-height:36px;font-size:12px;padding:5px;color:var(--accent)}
+.logLegend .fold[open]{padding-bottom:0}
+.logLegend .fold button{letter-spacing:0}
+@media(min-width:371px) and (max-width:410px){.logLegend button{font-size:11.5px;gap:6px;letter-spacing:0}}

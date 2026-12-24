@@ -9,7 +9,7 @@ import {A,aspects,kinds,key,monthName,plural} from './core.js'
 import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,sigil} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
-import {rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
+import {ranks,rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
 import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
@@ -847,7 +847,7 @@ actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+date
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
  check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
  f=>{Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
-const hues=[42,27,269,165,204,224,237,38,355,198]
+const hues=[42,27,269,165,204,224,237,38,355,198,252]
 function moodArt(n){
  const orbit=(r,x=0,y=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
  const star=(x,y,r)=>'<path transform="translate('+x+' '+y+') scale('+r/10+')" fill="currentColor" stroke="none" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12"/>'
@@ -862,7 +862,8 @@ function moodArt(n){
   ()=>'<path d="M-18 9H18M-11 14H11M-14 4A14 14 0 0 1 14 4M-8 4A8 8 0 0 1 8 4" opacity=".8"/>'+star(0,2,4),
   ()=>'<ellipse rx="19" ry="7" transform="rotate(-48)"/><ellipse rx="19" ry="7" transform="rotate(48)"/>'+orbit(4)+star(13,-13,5),
   ()=>'<path d="M3-19L-10 2H-1L-5 19L10-4H2ZM-14 9a17 17 0 0 1 9-25M14-9a17 17 0 0 1-9 25"/>',
-  ()=>'<path d="M0-17C-2-10-12-3-12 5a12 12 0 0 0 24 0C12-3 2-10 0-17ZM-7 5q0 6 6 7"/>'+star(13,-10,5)
+  ()=>'<path d="M0-17C-2-10-12-3-12 5a12 12 0 0 0 24 0C12-3 2-10 0-17ZM-7 5q0 6 6 7"/>'+star(13,-10,5),
+  ()=>'<path d="M-19-6Q0 14 19-6M-12 0l-4 6M-5 3l-2 7M5 3l2 7M12 0l4 6"/>'+star(6,-12,6)+star(-5,-8,3)
  ]
  return '<svg class="moodArt" viewBox="-23 -23 46 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">'+paths[n]()+'</svg>'
 }
@@ -897,9 +898,10 @@ actions.replayRank=()=>{
  void scene.offsetWidth
  scene.classList.add('reveal')
 }
+const rankPalette=['#aeb4cd','#c4d6ec','#75daff','#83f4d0','#c0a1ff','#ff9cc3','#ffdb91']
 function rankScene(score,play){
  if(score==null)return hint('Недостаточно данных для оценки')
- const color=['#aeb4cd','#c4d6ec','#75daff','#83f4d0','#c0a1ff','#ff9cc3','#ffdb91'][rankIndex(score)]
+ const color=rankPalette[rankIndex(score)]
  return '<button type="button" data-do="replayRank" aria-label="Итог дня · '+rank(score)+' · '+score+' из 100. Повторить анимацию" class="rankScene'+(play?' reveal':'')+'" style="--shine:'+color+'">'+
   '<svg viewBox="0 0 280 116" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="140" cy="58" r="44" opacity=".35"/><circle cx="140" cy="58" r="51" stroke-dasharray="1 5" opacity=".55"/><ellipse cx="140" cy="58" rx="114" ry="19" transform="rotate(-12 140 58)" opacity=".6"/><path d="M4 58h98m76 0h98M140 25l9 24 24 9-24 9-9 24-9-24-24-9 24-9z"/></g><path fill="white" d="M140 19l4 35 21 4-21 4-4 35-4-35-21-4 21-4z"/><g fill="currentColor"><circle cx="58" cy="62" r="3"/><circle cx="221" cy="54" r="2"/><circle cx="184" cy="58" r="3"/></g></svg>'+
   '<small>Итог дня</small><strong>'+rank(score)+'</strong><span><b>'+score+'</b> / 100</span></button>'
@@ -1309,6 +1311,10 @@ actions.note=k=>{
   if(!f.title.trim())throw Error('Добавьте название события.')
   if(n)Object.assign(v.notes.find(a=>a.id===k),f)
   else v.notes.push({...f,id:id()})
+  if(page==='log'){
+   if(logRange!=='all'&&f.date<shift(today(),1-Number(logRange)))logRange='all'
+   logFilter=-1
+  }
  },'Хроника обновлена'))
 }
 actions.removeNote=k=>modal('Удалить событие?',hint('Событие исчезнет из хроники.'),()=>save(v=>v.notes=v.notes.filter(n=>n.id!==k)),'Удалить')
@@ -1819,11 +1825,89 @@ actions.inspectMedal=value=>{
   <small>${E(note)}</small><p>${E(a.label)}</p></div>`+(sample?'':btn('dayInfo','Открыть день',a.date,'secondary fill')))
  inspect($('artifact'),a)
 }
+const logKeys={
+ rank:{title:'Ранги',labels:ranks,value:r=>rankIndex(r.score),colors:rankPalette},
+ mood:{title:'Атмосфера',labels:moods,value:r=>r.day?.mood??-1,colors:hues.map(h=>'hsl('+h+' 65% 78%)')},
+ tension:{title:'Напряжение',labels:tension,value:r=>r.day?.tension||-1,colors:['','#9cdee2','#90bcec','#b3acff','#cc9ff1','#ef9fca']}
+}
+const logRanges={'7':'7 дней','30':'30 дней','90':'90 дней',all:'Всё время'}
+let logRange='30',logMode='rank',logFilter=-1,logLimit=20
+function logChange(mode,range,filter=-1){
+ logMode=mode;logRange=range;logFilter=filter;logLimit=20;draw()
+}
+actions.logPeriod=k=>logChange(logMode,k)
+actions.logMode=k=>logChange(k,logRange)
+actions.logPick=k=>logChange(logMode,logRange,logFilter===+k?-1:+k)
+actions.logMore=()=>{logLimit+=30;draw()}
+function logStats(rows,key){
+ const spec=logKeys[key],counts=spec.labels.map(()=>0)
+ let total=0
+ for(const r of rows){
+  if(!closed(r.day))continue
+  const i=spec.value(r)
+  if(i>=0){counts[i]++;total++}
+ }
+ const parts=counts.map((n,i)=>({n,i,color:spec.colors[i],label:spec.labels[i]})).filter(x=>x.n).sort((a,b)=>b.n-a.n||a.i-b.i)
+ const leaders=parts.filter(x=>x.n===parts[0].n)
+ return {parts,total,leaders}
+}
+function logDial({parts,total}){
+ let offset=0
+ const arcs=parts.map(x=>{
+  const size=100*x.n/total,gap=parts.length===1?0:Math.min(size*.18,1.05)
+  const arc='<circle r="71" pathLength="100" stroke="'+x.color+'" stroke-width="8" stroke-dasharray="'+(size-gap)+' 100" stroke-dashoffset="'+(-offset-gap/2)+'" opacity="'+(logFilter<0||x.i===logFilter?1:.24)+'"/>'
+  offset+=size
+  return arc
+ }).join('')
+ const ticks=Array.from({length:72},(_,i)=>'<path d="M0 -84v'+(i%6?3:7)+'" transform="rotate('+i*5+')"/>').join('')
+ return '<div class="logDial" aria-hidden="true"><svg viewBox="-90 -90 180 180" fill="none" stroke="#d3ddff">'+
+ '<g opacity=".47">'+ticks+'</g><circle r="61" stroke-opacity=".23"/><circle r="57" stroke-dasharray="1 5" opacity=".34"/><circle r="71" stroke-width="8" opacity=".08"/><g transform="rotate(-90)">'+arcs+'</g>'+
+ '<path d="M0-51L2-44 9-42 2-40 0-33-2-40-9-42-2-44Z" fill="#e1e8ff" stroke="none"/></svg><strong>'+total+'</strong><small>'+plural(total,'день','дня','дней')+'</small></div>'
+}
+function logSummary(key,stats){
+ const {leaders,total}=stats,lead=leaders[0],spec=logKeys[key]
+ const symbol=!lead?I('next'):leaders.length>1?I('orbit'):key==='rank'?I('star'):key==='mood'?moodArt(lead.i):wave(lead.i)
+ const text=leaders.length>2?'Поровну · '+leaders.length:leaders.map(x=>x.label).join(' / ')
+ return '<button type="button" class="logStat" data-do="logMode" data-id="'+key+'" aria-pressed="'+(key===logMode)+'" style="--shine:'+(lead?.color||'#a7afc9')+'"><small>'+spec.title+'</small>'+symbol+'<b>'+(text||'Нет данных')+'</b><small>'+(lead?(leaders.length>1?'по ':'')+lead.n+' из '+total:'Без отметок')+'</small></button>'
+}
+function logDay(r){
+ const d=r.day,score=r.score,shade=rankPalette[rankIndex(score)]||'#929ec1'
+ const label=score!=null?rank(score)+' · '+score:d?.status==='open'?'Открыт':closed(d)?'Без оценки':'Записи'
+ const count=r.notes.length+r.events.length
+ const marks=(d?.mood==null?'':'<span style="--ink:'+logKeys.mood.colors[d.mood]+'">'+moodArt(d.mood)+moods[d.mood]+'</span>')+
+ (d?.tension?'<span style="--ink:'+logKeys.tension.colors[d.tension]+'">'+wave(d.tension)+tension[d.tension]+'</span>':'')
+ return '<article class="logDay" style="--shine:'+shade+'">'+
+ act('dayInfo','<span>'+todayLabel(r.date)+'<small>'+cap(weekday(r.date))+'</small></span><b>'+label+'</b>'+I('next'),'logDate',r.date)+
+ (marks?'<div class="logMarks">'+marks+'</div>':'')+
+ (d?.note?'<p class="logMemo">'+E(d.note)+'</p>':'')+
+ (count?fold(count+' '+plural(count,'запись','записи','записей')+(r.xp?'　+'+fmt(r.xp)+' XP':''),r.notes.map(noteLine).join('')+r.events.map(eventLine).join('')):'')+'</article>'
+}
 function chronicle(){
- const rows=model.rows.filter(r=>r.events.length||r.notes.length||r.day).reverse()
- return pageHead('Хроника',btn('note',I('plus')+'Событие','','primary'))+'<div class="stack">'+
- db.intervals.map(i=>panel(cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+' — '+dateLabel(i.end),i.id)+hint(E(i.note)))).join('')+
- (rows.map(r=>panel(head(dateLabel(r.date),btn('dayInfo','День',r.date,'link'))+(r.day?imprint(r.day):'')+hint(E(r.day?.note||''))+r.notes.map(noteLine).join('')+r.events.map(eventLine).join(''))).join('')||panel(hint('События и результаты появятся здесь в порядке дат.')))+'</div>'
+ const now=today(),start=logRange==='all'?'':shift(now,1-Number(logRange))
+ const rows=model.rows.filter(r=>(r.events.length||r.notes.length||r.day)&&r.date>=start&&r.date<=now).reverse()
+ const spec=logKeys[logMode],stats=logStats(rows,logMode)
+ if(!stats.parts.some(x=>x.i===logFilter))logFilter=-1
+ const list=logFilter<0?rows:rows.filter(r=>closed(r.day)&&spec.value(r)===logFilter)
+ const ranges=Object.entries(logRanges).map(([v,label])=>'<button type="button" data-do="logPeriod" data-id="'+v+'" aria-pressed="'+(v===logRange)+'">'+label+'</button>').join('')
+ const legend=stats.parts.map(x=>'<button type="button" data-do="logPick" data-id="'+x.i+'" aria-pressed="'+(x.i===logFilter)+'" style="--shine:'+x.color+'"><i></i><span>'+x.label+'</span><b>'+x.n+'</b></button>')
+ const more=legend.length>5?fold('Ещё · '+(legend.length-4),legend.slice(4).join(''),stats.parts.slice(4).some(x=>x.i===logFilter)):''
+ const entries=more?legend.slice(0,4).join('')+more:legend.join('')
+ const summary=Object.keys(logKeys).map(k=>logSummary(k,k===logMode?stats:logStats(rows,k))).join('')
+ const overview='<section class="logSky"><div class="monthModes" role="group" aria-label="Период">'+ranges+'</div>'+
+ '<div class="logRange">'+spec.title+'<small>'+(start||rows.length?dateLabel(start||rows.at(-1).date)+' — '+dateLabel(now):'Всё время')+'</small></div>'+
+ '<div class="logChart" role="group" aria-label="'+spec.title+'"><span class="srRoute">'+stats.total+' '+plural(stats.total,'день','дня','дней')+'</span>'+logDial(stats)+
+ '<div class="logLegend">'+(entries||hint(logMode==='rank'?'Здесь появятся ранги после завершения дней с оценкой.':'Отметки можно добавить при завершении дня.'))+'</div></div>'+
+ '<div class="logFrequent">Чаще всего</div><div class="logTabs">'+summary+'</div></section>'
+ let logMonthKey=''
+ const feed=list.slice(0,logLimit).map(r=>{
+  const heading=logMonthKey===r.date.slice(0,7)?'':'<h2 class="logMonth">'+monthName(r.date)+'</h2>'
+  logMonthKey=r.date.slice(0,7);return heading+logDay(r)
+ }).join('')
+ const intervals=db.intervals.length?panel(fold('Интервалы · '+db.intervals.length,db.intervals.map(i=>cardLink('interval',I('calendar'),E(i.title),dateLabel(i.date)+(i.end!==i.date?' — '+dateLabel(i.end):''),i.id)+hint(E(i.note))).join('')),'compact'):''
+ return pageHead('Хроника',btn('note',I('plus')+'Событие','','primary'))+'<div class="logLayout"><div class="stack">'+overview+intervals+'</div><div class="logTrail">'+
+ (logFilter<0?'':btn('logPick',spec.labels[logFilter]+' · '+list.length+I('close'),String(logFilter),'quiet logReset'))+
+ (feed||panel(hint('За этот период записей пока нет.')+(logRange==='all'?'':btn('logPeriod','Показать всё время','all','link'))))+
+ (list.length>logLimit?btn('logMore','Показать ещё','','secondary fill'):'')+'</div></div>'
 }
 const periodNames={week:'Неделя',month:'Месяц',quarter:'Квартал',year:'Эпоха'}
 let calendarMode='activity'

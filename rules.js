@@ -11,7 +11,7 @@ export const rules={
 }
 export const ranks=['FADED','COMMON','RARE','EPIC','LEGENDARY','MYTHIC','DIVINE']
 export const titles=['GENESIS','FORMATION','EVOLUTION','EXPANSION','HARMONY','RESONANCE','ASCENSION','APOGEE','TRANSCENDENCE','ETERNITY','AEON']
-export const moods=['Восторг','Радость','Вдохновение','Удовлетворение','Спокойствие','Скука','Апатия','Тревога','Раздражение','Печаль']
+export const moods=['Восторг','Радость','Вдохновение','Удовлетворение','Спокойствие','Скука','Апатия','Тревога','Раздражение','Печаль','Усталость']
 export const tension=['Не отмечено','Минимальное','Низкое','Умеренное','Высокое','Предельное']
 export const contexts=['Обычный режим','Дежурство','Командировка','Отпуск','Поездка','Чрезвычайные обстоятельства','Особый контекст']
 export const health=['Без ограничений','Недомогание','Болезнь','Травма']
