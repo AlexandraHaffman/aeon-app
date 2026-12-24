@@ -82,7 +82,18 @@ export function verify(db){
  for(const o of db.orders)if(!token(o.item)||!Object.hasOwn(trade,o.item)||o.unit!==trade[o.item].unit||!number(o.cost)||o.cost<0)bad()
  for(const n of db.notes)if(!text(n.title)||!text(n.text??'',3000))bad()
  for(const i of db.intervals)if(!index(i.context,6)||!okDate(i.end)||i.end<i.date||!text(i.title,90)||i.paused&&(!Array.isArray(i.paused)||i.paused.some(a=>!Object.hasOwn(A,a))))bad()
+ if(db.signatures!==undefined){
+  if(!db.signatures||typeof db.signatures!=='object'||Array.isArray(db.signatures))bad()
+  const count=x=>Number.isSafeInteger(x)&&x>=0
+  for(const [month,s] of Object.entries(db.signatures)){
+   if(!okDate(month+'-01')||!s||s.v!==1||!count(s.level)||!s.level||!count(s.count)||
+    !Array.isArray(s.names)||s.names.length>3||!s.names.every(n=>text(n,180))||
+    !Array.isArray(s.rays)||s.rays.length!==aspects.length||s.rays.some(r=>!Array.isArray(r)||r.length!==4||
+     !r.slice(0,3).every(count)||(r[0]?(!okDate(r[3])||r[3].slice(0,7)>month):r[3]!==null)))bad()
+  }
+ }
  for(const r of db.reports){
+  if(r.openedOn!==undefined&&!okDate(r.openedOn))bad()
   const s=r.summary
   if(!okDate(r.end)||r.date>r.end||!['week','month','quarter','year'].includes(r.period)||r.id!==r.period+'_'+r.date||!s||!Array.isArray(s.counts)||s.counts.length!==aspects.length||!s.counts.every(number))bad()
   if(!Array.isArray(s.moments)||s.moments.some(m=>!m||!okDate(m.date)||!text(m.title,90))||!s.money||!s.scores||!s.reward||!number(s.reward.q)||!number(s.reward.s)||!index(s.score,100))bad()
@@ -119,6 +130,7 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
+ if(right.signatures)db.signatures={...right.signatures,...db.signatures}
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
  if(right.linkOps||db.linkOps){
   const own=new Map((db.linkOps||[]).map(o=>[o.id,o]))

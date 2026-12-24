@@ -145,17 +145,21 @@ const studio=Float32Array.from({length:4096},(_,i)=>{
 })
 function renderer(canvas,a){
  const mesh=sculpture(a),ctx=canvas.getContext('2d')
+ const polished=!!a.mesh
+ const bloom=polished?document.createElement('canvas'):null
+ if(bloom)bloom.width=bloom.height=112
  let depth,img,picks
  if(a.mesh)canvas.pickPart=(x,y)=>picks?.[Math.floor(y*canvas.height)*canvas.width+Math.floor(x*canvas.width)]||0
- return matrix=>{
+ return (matrix,bob=0)=>{
   const N=canvas.width,C=N/2
   if(img?.width!==N){depth=new Float32Array(N*N);img=ctx.createImageData(N,N);if(a.mesh)picks=new Uint8Array(N*N)}
   picks?.fill(0)
   depth.fill(-20);const buf=img.data;buf.fill(0)
+  const [U,V,W]=matrix
   const project=([x,y,z])=>{
-   const [u,v,w]=matrix,[X,Y,Z]=u.map((e,i)=>e*x+v[i]*y+w[i]*z)
+   const X=U[0]*x+V[0]*y+W[0]*z,Y=U[1]*x+V[1]*y+W[1]*z,Z=U[2]*x+V[2]*y+W[2]*z
    const f=C*.90*5/(5-Z)
-   return [C+f*X,C-f*Y,Z*5/(5-Z)]
+   return [C+f*X,C-f*Y+C*bob,Z*5/(5-Z)]
   }
   for(const [a,b,c,mat,part] of mesh){
    const [x,y,z]=project(a),[u,v,w]=project(b),[i,j,k]=project(c)
@@ -168,6 +172,9 @@ function renderer(canvas,a){
    const edge=(1-Z)**3,base=.07+.17*Z+.12*Y-.10*X
    const gloss=mat===onyx?.11:mat===steel?.29:1
    const inv=1024/C
+   const chroma=Math.max(...mat)-Math.min(...mat)
+   const crystal=polished&&part<=9&&chroma>79&&Math.max(...mat)>158
+   const glow=crystal?(part===9?.31:.21):0
    const x0=Math.max(0,Math.floor(Math.min(x,u,i))),x1=Math.min(N-1,Math.ceil(Math.max(x,u,i)))
    const y0=Math.max(0,Math.floor(Math.min(y,v,j))),y1=Math.min(N-1,Math.ceil(Math.max(y,v,j)))
    for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){
@@ -179,12 +186,23 @@ function renderer(canvas,a){
     if(picks)picks[p]=part
     depth[p]=D;const q=4*p
     const f=studio[(h+((px-C)*.22+(py-C)*.26)*inv)|0]
-    const lit=base+.76*f
-    const light=(Math.max(0,f-.74)*106+edge*59)*gloss
+    const lit=polished?.23+.21*Z+.08*Y-.08*X+.55*f+glow*(1.15-Math.abs(l-m)*.55):base+.76*f
+    const light=polished?(Math.max(0,f-.67)*75+edge*45)*gloss+glow*48:(Math.max(0,f-.74)*106+edge*59)*gloss
     buf[q]=mat[0]*lit+light;buf[q+1]=mat[1]*lit+light;buf[q+2]=mat[2]*lit+light*1.14;buf[q+3]=255
    }
   }
   ctx.putImageData(img,0,0)
+  if(polished){
+   const b=bloom.getContext('2d')
+   b.clearRect(0,0,112,112)
+   b.drawImage(canvas,0,0,112,112)
+   ctx.save()
+   ctx.globalCompositeOperation='lighter'
+   ctx.globalAlpha=.09
+   ctx.filter='blur('+Math.round(N/95)+'px)'
+   ctx.drawImage(bloom,0,0,N,N)
+   ctx.restore()
+  }
  }
 }
 const previews=new Map()
@@ -203,12 +221,18 @@ export function stillModel(canvas,mesh){
 }
 export function inspect(canvas,a,reveal=false){
  const draw=renderer(canvas,a),wrap=canvas.parentElement
- let matrix=a.mesh?spin(identity(),-.2,.17):initial(),finger=null,frame=0,vx=0,vy=0,last=0
+ let matrix=a.matrix||(a.mesh?spin(identity(),-.2,.17):initial()),finger=null,frame=0,vx=0,vy=0,last=0
  const still=matchMedia('(prefers-reduced-motion: reduce)')
  let unveiling=reveal&&!still.matches,start=performance.now()
+ let displayed=matrix
+ let timer=0,visible=true,idleSince=performance.now(),pausedUntil=0
  function paint(){
   frame=0
-  if(!canvas.isConnected||!canvas.closest('dialog[open]'))return
+  clearTimeout(timer)
+  if(!canvas.isConnected||(!a.inline&&!canvas.closest('dialog[open]')))return
+  const now=performance.now()
+  const idle=a.inline&&!still.matches&&!document.hidden&&visible&&!document.querySelector('dialog[open]')&&!finger&&now>pausedUntil
+  if(a.inline&&!still.matches&&visible&&!document.hidden)timer=setTimeout(request,idle?72:420)
   if(unveiling){
    const f=Math.min(1,(performance.now()-start)/2350)
    matrix=spin(initial(),-2.65*(1-f)**3,.28*(1-f))
@@ -216,18 +240,43 @@ export function inspect(canvas,a,reveal=false){
    if(unveiling)request()
   }
   const moving=unveiling||finger||Math.hypot(vx,vy)>.002
-  const size=moving?352:a.mesh?820:640
+  const size=moving?352:a.inline?512:a.mesh?896:640
   if(canvas.width!==size)canvas.width=canvas.height=size
-  draw(matrix)
+  const t=(now-idleSince)/1000
+  displayed=idle?spin(matrix,.36*Math.sin(.53*t),.105*Math.sin(.76*t)):matrix
+  draw(displayed,idle?.022*Math.sin(.94*t):0)
   if(!finger&&moving){
    matrix=spin(matrix,vx,vy);vx*=.89;vy*=.89;request()
   }
  }
  function request(){if(!frame)frame=requestAnimationFrame(paint)}
+ if(a.inline&&typeof IntersectionObserver!=='undefined'){
+  const observer=new IntersectionObserver(([entry])=>{
+   visible=entry.isIntersecting
+   if(visible)request()
+  })
+  observer.observe(canvas)
+  const watch=new MutationObserver(()=>{
+   if(!canvas.isConnected){
+    watch.disconnect();observer.disconnect();clearTimeout(timer)
+    document.removeEventListener('visibilitychange',request)
+   }
+  })
+  watch.observe(document.body,{childList:true,subtree:true})
+  document.addEventListener('visibilitychange',request)
+ }
  let down=null
+ function pauseIdle(){
+  if(!a.inline)return
+  matrix=displayed
+  pausedUntil=performance.now()+4000
+  idleSince=pausedUntil
+ }
  canvas.onpointerdown=e=>{
   if(finger||e.button!==0)return
-  down=e;unveiling=false;canvas.setPointerCapture(e.pointerId);finger=e;vx=vy=0
+  pauseIdle()
+  down=e;unveiling=false;finger=e;vx=vy=0
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
  }
  canvas.onpointermove=e=>{
   if(e.pointerId!==finger?.pointerId)return
@@ -242,11 +291,13 @@ export function inspect(canvas,a,reveal=false){
    const r=canvas.getBoundingClientRect()
    a.onPick(canvas.pickPart((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height))
   }
+  if(a.inline)idleSince=pausedUntil=performance.now()+4000
   finger=down=null
   if(still.matches||e.type!=='pointerup'||performance.now()-last>65)vx=vy=0
   request()
  }
  function command(key){
+  pauseIdle()
   vx=vy=0
   const angles={ArrowLeft:[-.34,0],ArrowRight:[.34,0],ArrowUp:[0,.34],ArrowDown:[0,-.34]}
   if(key==='Home')matrix=identity()
@@ -257,6 +308,7 @@ export function inspect(canvas,a,reveal=false){
  }
  canvas.onkeydown=e=>{if(command(e.key))e.preventDefault()}
  wrap.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>command(b.dataset.turn))
+ request.pose=()=>matrix
  paint()
  return request
 }

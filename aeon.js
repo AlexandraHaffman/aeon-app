@@ -1,4 +1,4 @@
-import {signature,sealCard,drawSeal,explore} from './signature.js'
+import {signature,sealCard,drawSeal,explore,missingSeals} from './signature.js'
 import {playPeriod,present} from './film.js'
 import {sunrise,calm,changes,fragment} from './dawn.js'
 import {projected} from './engine.js'
@@ -153,7 +153,14 @@ function refresh(){
  }
  model=build(db,today())
  const list=reportsDue(db,model.rows,today())
- if(list.length){db=write(db,v=>v.reports.push(...list));model=build(db,today())}
+ const snapshots=missingSeals(db,model,date)
+ if(list.length||Object.keys(snapshots).length){
+  db=write(db,v=>{
+   v.reports.push(...list)
+   v.signatures={...snapshots,...v.signatures}
+  })
+  if(list.length)model=build(db,date)
+ }
  day=model.byDate.get(selected)||{date:selected,events:[],notes:[],tasks:[],hp:null,xp:0}
 }
 function save(fn,feedback='',remain=false){
@@ -1853,9 +1860,10 @@ function aspectPage(){
 }
 const skillLine=s=>'<div class="line compactLine"><span>'+E(s.name)+'</span><b>'+s.points+' <small>из '+s.peak+'</small></b></div>'
 let currentSeal
-actions.signature=()=>{
- const dialog=explore(currentSeal,date=>actions.dayInfo(date))
- history.replaceState(null,'','./?page=profile&signature=1')
+actions.signature=(month='')=>{
+ const live=signature(model,awards(),today())
+ const dialog=explore(live,date=>actions.dayInfo(date),db.signatures||{},month)
+ if(page==='profile')history.replaceState(null,'','./?page=profile&signature=1')
  dialog.addEventListener('close',()=>{if(page==='profile')history.replaceState(null,'','./?page=profile')},{once:true})
 }
 function profilePage(){
@@ -2077,11 +2085,12 @@ actions.report=(k,original=false)=>{
  if(first&&report.period==='year'&&!original){
   return modal('Эпоха · '+report.date.slice(0,4),'<div class="epoch">'+cosmos(null)+'<b>ЭПОХА</b></div>'+hint('Год завершён. Внутри — итоги Аспектов, достижения и награды за год.')+btn('openEpoch','Открыть Эпоху',k,'primary fill'))
  }
- if(!report.opened)save(v=>v.reports.find(r=>r.id===k).opened=true)
+ if(!report.opened)save(v=>Object.assign(v.reports.find(r=>r.id===k),{opened:true,openedOn:today()}))
  const p=report.period,s=original?report.summary:statistics(db,model.rows,p,report.date)
  const prev=statistics(db,model.rows,p,shift(report.date,-1))
  modal(periodNames[p]+' · '+report.date.slice(0,4),
  (p==='year'?'<div class="epoch">'+cosmos(null)+'<b>ЭПОХА</b></div>':'')+
+ (p==='month'&&db.signatures?.[report.date.slice(0,7)]?btn('signature',I('star')+'Сигнатура месяца',report.date.slice(0,7),'secondary fill'):'')+
  btn('repeatFilm',I('star')+'Смотреть снова',k,'secondary fill')+
  sub(dateLabel(report.date)+' — '+dateLabel(report.end))+summaryBody({...s,reward:report.summary.reward},true)+hint('Зафиксированная награда начислена один раз при закрытии периода.')+
  (prev.observed?hint('Предыдущий период · '+fmt(prev.xp)+' XP за '+prev.observed+' дн.'): '')+
@@ -2370,7 +2379,7 @@ actions.import=()=>{
 }
 function restore(data){
  verify(data);build(data,today())
- db=write(db,v=>{delete v.timelineLink;delete v.linkOps;Object.assign(v,data)})
+ db=write(db,v=>{delete v.timelineLink;delete v.linkOps;delete v.signatures;Object.assign(v,data)})
  linkChecked=0;linkError=''
  selected=db.days.find(d=>d.status==='open')?.date||today()
  restoreData=null;refresh();remember(awards());nav('home');toast('Журнал загружен')

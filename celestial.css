@@ -873,3 +873,15 @@ dialog.sealRoom{position:fixed;inset:0;width:min(470px,100%);height:fit-content;
 .sealStage canvas,.sealCard canvas{filter:drop-shadow(0 4px 5px #000b) drop-shadow(0 0 12px color-mix(in srgb,var(--beam) 17%,transparent))}
 .sealRoom .sealLast{color:#d7cfff}
 .sealStage canvas:active{cursor:grabbing}
+.sealCard .sealHeading{min-height:40px;padding:0;text-align:left}
+.sealCard canvas,.sealStage canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.sealCard canvas:active{cursor:grabbing}
+.sealHistory{font-size:13px;min-height:42px;color:#c7c0ff;margin-top:3px}
+.sealCard{padding-top:8px;padding-bottom:7px}
+.sealTime{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin:5px auto;width:min(100%,340px);background:#070e204d;border:1px solid #c9caff24;border-radius:20px}
+.sealTime button{font-size:25px;color:#cbd2ff}
+.sealTime button:disabled{opacity:.24}
+.sealTime select{font-size:16px;text-align:center;text-align-last:center;appearance:none;border:0;background:transparent;min-height:44px;width:100%;padding:0}
+.sealTime option{background:#121731}
+.sealTime~.sealStage canvas{width:min(100%,39dvh,390px)}
+@media(max-height:740px){.sealRoom .sealRead{padding-top:11px;min-height:102px}.sealRoom .sealPicker{margin:0}.sealTime~.sealStage canvas{width:min(100%,32dvh)}}

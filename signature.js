@@ -1,6 +1,6 @@
-import {aspects,plural} from './core.js'
+import {aspects,plural,monthName} from './core.js'
 import {esc,icon,glyph,dateLabel} from './ui.js'
-import {inspect,stillModel} from './medals.js'
+import {inspect} from './medals.js'
 import {title} from './rules.js'
 
 const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16))
@@ -9,22 +9,60 @@ const blend=(a,b,f)=>a.map((v,i)=>v*(1-f)+b[i]*f)
 const tau=2*Math.PI
 const days=n=>n+' '+plural(n,'день','дня','дней')
 
-export function signature(model,awards,now){
- const rays=aspects.map(a=>({...a,dates:[],xp:0,results:0}))
- for(const row of model.rows){
-  if(row.date>now)continue
-  for(const e of row.events){
-   if(e.kind==='topic'||e.baseline)continue
-   for(const ray of rays)if(e.aspects.includes(ray.id)){
-    if(ray.dates.at(-1)!==row.date)ray.dates.push(row.date)
-    if(e.aspects[0]===ray.id)ray.xp+=model.paid.get(e.id)||0
-    if(e.kind==='record'||e.kind==='achievement'||(e.kind==='project'&&e.progress===100))ray.results++
-   }
+function addRow(rays,row,paid){
+ for(const e of row.events){
+  if(e.kind==='topic'||e.baseline)continue
+  for(const ray of rays)if(e.aspects.includes(ray.id)){
+   if(ray.dates.at(-1)!==row.date)ray.dates.push(row.date)
+   if(e.aspects[0]===ray.id)ray.xp+=paid.get(e.id)||0
+   if(e.kind==='record'||e.kind==='achievement'||(e.kind==='project'&&e.progress===100))ray.results++
   }
  }
+}
+const blankRays=()=>aspects.map(a=>({...a,dates:[],xp:0,results:0}))
+export function signature(model,awards,now){
+ const rays=blankRays()
+ for(const row of model.rows)if(row.date<=now)addRow(rays,row,model.paid)
  const ordered=rays.filter(a=>a.dates.length).sort((a,b)=>b.dates.length-a.dates.length)
  const leaders=ordered.filter(a=>a.dates.length===ordered[0].dates.length)
  return {rays,leaders,level:model.level,stage:Math.min(10,Math.floor(model.level/10)),awards}
+}
+
+// Store compact, immutable end-of-month measurements. Never borrow today's level.
+export function missingSeals(db,model,now){
+ const saved=db.signatures||{}
+ const stop=[now,...db.days.filter(d=>d.status==='open').map(d=>d.date)].sort()[0].slice(0,7)
+ const first=model.rows.find(r=>r.day||r.events.length||r.notes.length)
+ if(!first||first.date.slice(0,7)>=stop)return {}
+ const result={}
+ const begin=first.date.slice(0,7)
+ const rays=blankRays()
+ let cursor=0
+ const levels=model.ledger.filter(l=>/^Уровень [0-9]+$/.test(l.label))
+ for(let m=begin;m<stop;){
+  const next=+m.slice(5)===12?String(+m.slice(0,4)+1).padStart(4,'0')+'-01':m.slice(0,5)+String(+m.slice(5)+1).padStart(2,'0')
+  if(!saved[m]){
+   const cutoff=next+'-01'
+   const level=1+levels.filter(l=>l.date<cutoff).length
+   const earned=model.achievements.filter(a=>a.date<cutoff)
+   if(db.reports.some(r=>r.period==='year'&&r.opened&&r.summary.score>=60&&r.openedOn&&r.openedOn<cutoff))
+    earned.push({name:'Первая Эпоха'})
+   while(cursor<model.rows.length&&model.rows[cursor].date<cutoff)addRow(rays,model.rows[cursor++],model.paid)
+   result[m]={v:1,level,count:earned.length,names:earned.slice(-3).map(a=>a.name),
+    rays:rays.map(a=>[a.dates.length,a.xp,a.results,a.dates.at(-1)||null])}
+  }
+  m=next
+ }
+ return result
+}
+function thaw(key,s){
+ const rays=aspects.map((a,i)=>{
+  const [length,xp,results,last]=s.rays[i]
+  return {...a,xp,results,dates:{length,at:()=>last}}
+ })
+ const high=Math.max(...rays.map(a=>a.dates.length))
+ return {month:key,rays,level:s.level,stage:Math.min(10,Math.floor(s.level/10)),leaders:rays.filter(a=>high&&a.dates.length===high),
+  awards:{length:s.count,slice:()=>s.names.map(name=>({name}))}}
 }
 
 // Each triangle carries a pick ID. The same depth test determines visible colour and touch targets.
@@ -74,13 +112,35 @@ export function forge(data){
   lance(t,0,.36,.47,.61,.018,-.003,.022,ink,steel)
   if(data.stage)lance(t,0,.63,.694,.71+data.stage*.017,.028,-.02,.04,gold,white)
  }
+ const phase=data.stage
+ // Openwork crown. Each promotion adds one permanent layer around the eight rays.
+ if(phase>=1)rim(.695,.009,-.058,.01,gold)
+ if(phase>=3)rim(.773,.013,-.092,.014,silver,8)
+ if(phase>=5)rim(.803,.008,-.064,.009,stone,80)
+ if(phase>=7)rim(.884,.013,-.097,.013,gold,16)
+ if(phase>=9)rim(.934,.007,-.082,.011,silver,96)
+ for(let i=0;i<8;i++){
+  const t=(i+.5)*tau/8
+  if(phase>=2)for(const side of [-1,1]){
+   lance(t+side*.083,0,.537,.653,.745,.021,-.078,.033,steel,silver)
+  }
+  if(phase>=4)lance(t,0,.63,.695,.765,.029,.064,.029,lead[i%lead.length],stone)
+  if(phase>=6)for(const side of [-1,1]){
+   lance(t+side*.114,0,.68,.783,.851,.016,-.069,.018,gold,white)
+  }
+  if(phase>=8)lance(t,0,.79,.862,.974,.042,-.067,.047,stone,gold)
+  if(phase>=10)for(const side of [-1,1]){
+   lance(t+side*.178,0,.809,.931,1.017,.024,-.06,.02,gold,white)
+   lance(t+side*.178,0,.896,.931,.966,.016,-.026,.018,stone,silver)
+  }
+ }
  data.rays.forEach((a,i)=>{
   part=i+1
   const t=tau*i/8,n=a.dates.length
   const len=n?.52+.54*Math.sqrt(n/(n+14)):.48
   const color=n?rgb(a.color):steel
-  const bright=n?blend(color,white,.28):steel
-  const dark=blend(ink,color,n?.56:.13)
+  const bright=n?blend(color,white,.2):steel
+  const dark=blend(ink,color,n?.74:.13)
   // Two split silver vanes enclose a coloured crystal.
   lance(t,0,.17,.42,len,.124,-.026,.117,ink,steel)
   for(const side of [-1,1]){
@@ -92,6 +152,12 @@ export function forge(data){
   }
   lance(t,0,.282,.431,len,.071,.089,.092,dark,bright)
   lance(t,0,.376,.438,len-.026,.019,.16,.031,color,n?white:steel)
+  if(n)for(const side of [-1,1]){
+   const ridge=turn(t,.081*side,.418,.105)
+   const tip=turn(t,.022*side,len-.047,.031)
+   tri(ridge,turn(t,.091*side,.414,.101),tip,silver)
+   tri(ridge,turn(t,.076*side,.422,.111),tip,white)
+  }
   lance(t,0,.265,.411,len-.009,.061,-.125,.037,bright,dark)
   for(let j=0;j<Math.min(3,a.results);j++){
    const y=.475+.048*j
@@ -120,8 +186,8 @@ export function forge(data){
   const u=tau*(i+1)/16
   for(const side of [1,-1]){
    const a=polar(t,R,side*.193),b=polar(u,R,side*.193),p=polar(t+.16,R*.62,side*.28),q=polar(u+.16,R*.62,side*.28)
-   tri(a,b,p,blend(ink,c,.42))
-   tri(b,q,p,i%3?c:steel)
+   tri(a,b,p,blend(ink,c,.32))
+   tri(b,q,p,i%3?blend(c,ink,.2):steel)
    tri(p,q,[0,0,side*.34],blend(c,white,i%2?.54:.19))
    tri(a,b,polar(t+.17,.257,side*.109),steel)
    tri(b,polar(u+.17,.257,side*.109),polar(t+.17,.257,side*.109),ink)
@@ -141,16 +207,25 @@ function starscape(){
 }
 const glow=d=>'--beam:'+(d.leaders[0]?.color||'#b7bfff')+';--echo:'+(d.leaders[1]?.color||'#9b86fa')
 export function sealCard(d){
- return '<button class="sealCard" data-do="signature" style="'+glow(d)+'">'+starscape()+'<span class="sealHeading">Сигнатура'+icon('expand')+'</span><canvas aria-hidden="true"></canvas><span class="sealTitle">'+title(d.level)+'　·　'+d.level+'</span><small>'+caption(d)+'</small></button>'
+ return '<section class="sealCard" style="'+glow(d)+'">'+starscape()+'<button class="sealHeading" data-do="signature">Сигнатура'+icon('expand')+'</button><canvas tabindex="0" aria-label="Вращайте сигнатуру пальцем или стрелками"></canvas><span class="sealTitle">'+title(d.level)+'　·　'+d.level+'</span><small>'+caption(d)+'</small><button class="sealHistory" data-do="signature">Эволюция по месяцам　→</button></section>'
 }
-export function drawSeal(d,canvas){stillModel(canvas,forge(d))}
+export function drawSeal(d,canvas){
+ inspect(canvas,{mesh:forge(d),inline:true,onPick:()=>canvas.parentElement.querySelector('button').click()})
+}
 
-export function explore(d,openDay){
+export function explore(live,openDay,archive={},month=''){
+ const keys=Object.keys(archive).sort()
+ keys.push('')
+ let current=keys.includes(month)?month:''
+ const state=key=>!key?live:live.example?{...live,...archive[key]}:thaw(key,archive[key])
+ const label=key=>live.example?title(state(key).level):key?monthName(key):'Сейчас'
+ let d=state(current)
  const dialog=document.createElement('dialog')
  dialog.className='sealRoom'
  dialog.setAttribute('aria-label','Персональная сигнатура')
  dialog.style.cssText=glow(d)
  dialog.innerHTML='<header><b>'+(d.example?'Пример · '+d.example:'Сигнатура')+'</b><button autofocus aria-label="Закрыть">'+icon('close')+'</button></header>'+
+ '<div class="sealTime"><button aria-label="Назад">‹</button><select aria-label="Версия сигнатуры">'+keys.map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')+'</select><button aria-label="Вперёд">›</button></div>'+
  '<div class="sealStage">'+starscape()+'<canvas tabindex="0" aria-label="Вращайте пальцем или стрелками. Выберите луч касанием или кнопкой ниже."></canvas>'+
  '<div class="sealTurn"><button data-turn="Home">Лицевая</button><button data-turn="End">Оборот</button></div></div>'+
  '<div class="sealPicker">'+d.rays.map((a,i)=>'<button aria-label="'+a.name+'" title="'+a.name+'" data-ray="'+(i+1)+'" style="--ray:'+a.color+'">'+glyph(a.id)+'</button>').join('')+'</div>'+
@@ -159,8 +234,9 @@ export function explore(d,openDay){
  document.body.append(dialog)
  dialog.onclose=()=>dialog.remove()
  dialog.querySelector('header button').onclick=()=>dialog.close()
- const stage=dialog.querySelector('canvas'),read=dialog.querySelector('.sealRead')
- const mesh=forge(d),original=mesh.map(f=>f[3])
+ let stage=dialog.querySelector('canvas')
+ const read=dialog.querySelector('.sealRead')
+ let mesh,original
  let redraw,selected=0
  function pick(k){
   if(!k||k===selected)k=0
@@ -176,13 +252,13 @@ export function explore(d,openDay){
    paint(a.name+'　·　'+days(a.dates.length),last?
     'Длина луча растёт с каждым днём активности. Золотые грани отмечают первые три результата — рекорды, достижения или завершённые проекты.':
     'Луч раскроется после первой записи в этом Аспекте.',
-    last&&!d.example?'<small>'+a.xp.toLocaleString('ru-RU')+' XP　·　Результатов '+a.results+'</small><button class="sealLast">Последняя запись · '+dateLabel(last)+'　→</button>':'')
-   if(last&&!d.example)read.querySelector('button').onclick=()=>{dialog.close();openDay(last)}
+    last&&!d.example?'<small>'+a.xp.toLocaleString('ru-RU')+' XP　·　Результатов '+a.results+'</small>'+(d.month?'':'<button class="sealLast">Последняя запись · '+dateLabel(last)+'　→</button>'):'')
+   if(last&&!d.example&&!d.month)read.querySelector('button').onclick=()=>{dialog.close();openDay(last)}
   }else if(k===9)paint('Ядро · Уровень '+d.level,'Кристалл растёт с уровнем. Цвет дают Аспекты с наибольшим числом активных дней.', '<small>'+caption(d)+'</small>')
-  else if(k===10)paint('Корона · '+title(d.level),'Каждые десять уровней золотые вершины становятся выше.'+(d.stage<10?' Следующая ступень — уровень '+(d.stage+1)*10+'.':' Достигнута высшая ступень.'))
+  else if(k===10)paint('Корона · '+title(d.level),'Каждые десять уровней у короны появляется новая деталь.'+(d.stage<10?' Следующая ступень — уровень '+(d.stage+1)*10+'.':' Достигнута высшая ступень.'))
   else if(k===11){
    paint('Награды · '+d.awards.length,'На обороте загорается по камню за каждый из первых 24 артефактов.',d.awards.length&&!d.example?'<small>'+d.awards.slice(-3).map(a=>esc(a.name)).join(' · ')+'</small>':'')
-  }else paint(title(d.level)+'　·　Уровень '+d.level,'Вращайте сигнатуру пальцем. Выберите луч или его знак, чтобы увидеть вклад Аспекта.','<small>'+caption(d)+'</small>')
+  }else paint(title(d.level)+'　·　Уровень '+d.level,d.example?'Меняйте ступень стрелками и вращайте модель пальцем.':d.month?'Слепок на конец месяца. Выберите луч для подробностей.':keys.length===1?'Первый слепок появится после завершения месяца.':'Выберите месяц или коснитесь луча.','<small>'+caption(d)+'</small>')
  }
  dialog.querySelectorAll('[data-ray]').forEach(b=>b.onclick=()=>{
   const k=+b.dataset.ray
@@ -190,8 +266,30 @@ export function explore(d,openDay){
   if(k!==11&&selected===11)dialog.querySelector('[data-turn=Home]').click()
   pick(k)
  })
- pick(0)
+ function render(key){
+  current=key
+  d=state(key)
+  dialog.style.cssText=glow(d)
+  const fresh=stage.cloneNode(false)
+  stage.replaceWith(fresh);stage=fresh
+  mesh=forge(d);original=mesh.map(f=>f[3])
+  const part=selected
+  selected=0
+  const matrix=redraw?.pose()
+  redraw=inspect(stage,{mesh,onPick:pick,matrix})
+  pick(part)
+  {
+   const [prev,next]=dialog.querySelectorAll('.sealTime button')
+   const select=dialog.querySelector('select')
+   const index=keys.indexOf(current)
+   select.value=key
+   prev.disabled=index===0;next.disabled=index===keys.length-1
+   prev.onclick=()=>render(keys[index-1])
+   next.onclick=()=>render(keys[index+1])
+   select.onchange=()=>render(select.value)
+  }
+ }
  dialog.showModal()
- redraw=inspect(stage,{mesh,onPick:pick})
+ render(current)
  return dialog
 }
