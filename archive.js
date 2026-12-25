@@ -19,6 +19,10 @@ export function verify(db){
  const index=(v,n)=>v==null||Number.isInteger(v)&&v>=0&&v<=n
  if(!db||Object.hasOwn(db,'__proto__')||db.app!=='aeon'||db.version!==2||!okDate(db.since)||!Number.isSafeInteger(db.revision)||!db.settings)bad()
  for(const k of Object.keys(defaults))if(k==='theme'?!['iris','ice','rose'].includes(db.settings[k]):!number(db.settings[k])||db.settings[k]<0)bad()
+ if(db.workDesk){
+  const w=db.workDesk
+  if(!okDate(w.start)||!['groups','week','duties','series','checks','templates'].every(k=>Array.isArray(w[k]))||!w.exceptions||w.week.length!==7||!w.week.every(x=>index(x,2))||!w.duties.every(okDate)||w.groups.some(g=>!g||!text(g.name,90))||w.series.some(r=>!r||!okDate(r.start))||w.checks.some(c=>!c||!okDate(c.date)))bad()
+ }
  if(db.manuscripts!==undefined){
   const m=db.manuscripts
   if(!m||typeof m!=='object'||Array.isArray(m))bad()
@@ -125,6 +129,8 @@ export function write(before,change,storage=localStorage){
 }
 export function combine(left,right){
  const db=structuredClone(left)
+ if(right.workDesk&&left.workDesk&&JSON.stringify(left.workDesk)!==JSON.stringify(right.workDesk))throw Error('Разные настройки Работы. Для полного восстановления выберите одну копию.')
+ if(right.workDesk&&!left.workDesk)db.workDesk=structuredClone(right.workDesk)
  for(const t of tables){
   const seen=new Set(db[t].map(t==='days'?x=>x.date:key))
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)

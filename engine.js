@@ -1,3 +1,4 @@
+import {contribution,workAwards} from './work-core.js'
 import {recap} from './link-recap.js'
 import {aspects,key} from './core.js'
 import {rules as R,rankIndex,step,fun,trade} from './rules.js'
@@ -227,17 +228,24 @@ export function surplus(t,e){
 }
 export function planStatus(db,day,tasks,events){
  const byTask=new Map(events.filter(e=>e.task).map(e=>[e.task,e]))
- const active=tasks.filter(t=>!['cancelled','excused','protected','moved'].includes(t.state)&&(available(db,t.date,t.a)||byTask.has(t.id)))
+ const active=tasks.filter(t=>!t.backlog&&(!t.wControl||t.wControl<=day?.date||t.due&&t.due<=day?.date||byTask.has(t.id))&&(t.wCarried||!['cancelled','excused','protected','moved'].includes(t.state))&&(available(db,t.date,t.a)||byTask.has(t.id)))
  const total=sum(active,mass)
- const part=t=>clamp(fraction(t,byTask.get(t.id)),0,1)
- const ratio=total?sum(active,t=>mass(t)*part(t))/total:0
+ const part=t=>t.a==='work'&&db.workDesk&&day?.date>=db.workDesk.start&&(!closed(day)||day.workSummary)&&!byTask.has(t.id)?clamp(((t.progress||0)-(t.baseProgress||0))/Math.max(1,100-(t.baseProgress||0)),0,.99):clamp(fraction(t,byTask.get(t.id)),0,1)
+ let ratio=total?sum(active,t=>mass(t)*part(t))/total:0
+ const work=contribution(db,day,active,events,part,mass)
+ if(work){
+  const personal=active.filter(t=>t.a!=='work')
+  const share=sum(personal,mass)
+  ratio=(work.points+(100-work.cap)*(share?sum(personal,t=>mass(t)*part(t))/share:0))/100
+ }
+ if(day?.workRatio!=null&&closed(day))ratio=day.workRatio
  const main=active.find(t=>t.id===day?.quest)
  const ok=!!main&&part(main)===1
  const missed=!!main&&!ok
  const level=ok?[.5,.7,.9].filter(n=>ratio>=n-1e-10).length:0
  const legacy=closed(day)&&day.rules==='12.0'
  const bonus=Math.min(legacy?10:4,Math.round(sum(active,t=>surplus(t,byTask.get(t.id)))*(legacy?3:1.5)))
- return {active,ratio,ok,missed,level,bonus,part,total}
+ return {active,work,ratio,ok,missed,level,bonus,part,total}
 }
 function revisedGrade(db,day,tasks,events,paid,impact){
  const plan=planStatus(db,day,tasks,events)
@@ -248,6 +256,7 @@ function revisedGrade(db,day,tasks,events,paid,impact){
   if(ts.length)scores[a]=Math.round(85*sum(ts,t=>mass(t)*plan.part(t))/sum(ts,mass)+Math.min(15,effort/8))
   else if(effort)scores[a]=Math.min(92,Math.round(45+Math.sqrt(effort)*4))
  }
+ if(plan.work?.cap)scores.work=Math.round(plan.work.points*100/plan.work.cap)
  const expected=plan.active.length,done=plan.active.filter(t=>plan.part(t)===1).length
  const earned=sum(events,e=>paid.get(e.id))
  if(!expected){
@@ -382,7 +391,7 @@ export function build(db,now=today()){
   if(!dq&&!ds)return
   q+=dq;s+=ds;ledger.push({date,label,q:dq,s:ds})
  }
- const badge=(date,name,label,design='personal',aspect=null)=>{if(!achieved.has(name)){achieved.add(name);achievements.push({date,name,label,design,aspect})}}
+ const badge=(date,name,label,design='personal',aspect=null,details={})=>{if(!achieved.has(name)){achieved.add(name);achievements.push({date,name,label,design,aspect,...details})}}
  const ranksBlocked=()=>keyAreas.filter(a=>(gap[a]||0)>=maxGap[a])
  for(const date of [...dates].sort()){
   const day=getDay(db,date),ts=tasks.get(date)||[],es=events.get(date)||[],notes=db.notes.filter(n=>n.date===date)
@@ -391,6 +400,7 @@ export function build(db,now=today()){
   const counterXP=new Map()
   const creative=creativeAwards(es,taskIndex,projects,modern,legacySeries)
   const impact={points:0,reason:'',base:new Map()}
+  let jobMinutes=0,jobXP=0
   let gained=0,small=0,recordReward=0
   for(const e of es){
    const a=e.aspects[0],metric=e.skill||e.title,group=a+'|'+(e.type==='strength'?'strength':metric.trim().toLowerCase())
@@ -410,9 +420,14 @@ export function build(db,now=today()){
     credit=Math.min(5-used,Math.floor(e.count||0))
     counterXP.set(ref,used+credit)
    }
+   if(a==='work'&&(e.wRef||e.wBusy)){
+    jobMinutes+=Math.max(0,e.minutes||0)
+    const target=Math.min(240,Math.round(jobMinutes*.6))
+    credit=Math.max(0,target-jobXP);jobXP+=credit
+   }
    const basic=credit
    if(modern&&credit&&!micro)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
-   if(w===1){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
+   if(w===1&&!e.wRef&&!e.wBusy){credit=Math.min(credit,R.dailyRoutineCap-(routines.get(a)||0));routines.set(a,(routines.get(a)||0)+credit)}
    if(e.kind==='project'){
     const before=projects.get(key(e))
     if(e.ongoing||e.progress===0||before&&before.peak>=e.progress)credit=0
@@ -479,6 +494,7 @@ export function build(db,now=today()){
   rows.push(row);byDate.set(date,row)
  }
  const blocked=ranksBlocked()
+ workAwards(db,active,badge)
  return {rows,byDate,ledger,paid,skills,gap,level,earned,xp,q,s,projects,complete,achievements,growth,blocked,critical:q<=-R.debt.q||s<=-R.debt.s}
 }
 // The forecast is a projection. Only an opened day gets a real task.

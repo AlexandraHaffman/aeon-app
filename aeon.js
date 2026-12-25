@@ -1,3 +1,5 @@
+import {workspace} from './work.js'
+import {carry,schedule,mode as workMode} from './work-core.js'
 import {signature,sealCard,drawSeal,explore,missingSeals} from './signature.js'
 import {playPeriod,present} from './film.js'
 import {sunrise,calm,changes,fragment} from './dawn.js'
@@ -151,6 +153,10 @@ function refresh(){
   const draft=structuredClone(db)
   if(syncCycle(draft,date))db=write(db,v=>{v.tasks=draft.tasks;v.events=draft.events})
  }
+ if(db.workDesk){
+  const draft=structuredClone(db)
+  if(schedule(draft,selected))db=write(db,v=>{v.tasks=draft.tasks})
+ }
  model=build(db,today())
  const list=reportsDue(db,model.rows,today())
  const snapshots=missingSeals(db,model,date)
@@ -170,6 +176,7 @@ function save(fn,feedback='',remain=false){
  if(feedback)toast(feedback)
 }
 function nav(p,a=''){
+ if(p!=='area'||a!=='work')desk.reset()
  if(p==='map'){location.href=mapLink();return}
  const animate=P.childElementCount>0&&(page!==p||p==='area'&&area!==a)
  close();page=p
@@ -188,6 +195,7 @@ function draw(){
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map'].map(k=>navItem(k,current)).join('')+btn('quick',I('plus')+'Добавить','','quiet')+btn('more',I('menu')+'Ещё','','link')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile','link'].includes(current)?'selected':''))
  P.innerHTML=({link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ desk.mount()
  if(page==='profile')drawSeal(currentSeal,P.querySelector('.sealCard canvas'))
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
  updateStatus()
@@ -233,7 +241,7 @@ function dayArc(p,gates,stage){
 function progressView(r,compact=false){
  if(!r.day||!currentRules(r.day))return ''
  const p=planStatus(db,r.day,r.tasks,r.events)
- if(!p.total)return compact?'':hint(closed(r.day)?'Без задач в расчёте плана.':'В расчёте пока нет задач.')
+ if(!p.total&&!p.work?.cap)return compact?'':hint(closed(r.day)?'Без задач в расчёте плана.':'В расчёте пока нет задач.')
  const done=p.active.filter(t=>p.part(t)===1).length
  const partial=p.active.filter(t=>p.part(t)>0&&p.part(t)<1).length
  const gates=[10,30,50,70,90]
@@ -242,11 +250,11 @@ function progressView(r,compact=false){
  const quest=p.ok?'Квест выполнен':p.missed?'Квест не выполнен':'Квест не выбран'
  const earned=p.ratio*p.total
  const distance=stage<tiers.length?Math.max(0,p.total*gates[stage]/100-earned):0
- const next=closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):stage<tiers.length?'До уровня «'+tiers[stage]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
+ const next=p.work?'Работа · '+fmt(p.work.points)+' из '+p.work.cap+' п. п. · '+p.work.minutes+' мин. Личное · до '+(100-p.work.cap)+' п. п.':closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершите главный квест.':'Для уровня выберите и выполните главный квест.'):stage<tiers.length?'До уровня «'+tiers[stage]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
  const percent=Math.floor(p.ratio*100+1e-8)
  const sky=dayArc(p,gates,stage)
  const face='<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
- '<span class="routeCaption">'+(!p.ok&&p.ratio>=.1?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершите главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
+ '<span class="routeCaption">'+(!p.ok&&p.ratio>=.1?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершите главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length&&p.ratio>=.9999?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
  '<span class="srRoute">Выполнение с учётом сложности '+percent+'%. '+(reached?'Уровень '+reached:'Уровень пока не открыт')+'</span></span>'
  return '<details class="dayRoute"><summary>'+face+'</summary><div class="routeInfo">'+
  '<div class="planPart"><strong>С учётом сложности</strong><b>'+fmt(earned)+' / '+p.total+' · '+percent+'%</b></div>'+
@@ -399,19 +407,20 @@ function horizon(){
  const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
  const hero='<section class="hero landscape">'+coastPanorama()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
  const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleep(d)==null?'—':mins(sleep(d)))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
- const tasks=day.tasks.filter(t=>t.state!=='cancelled')
- const pending=tasks.filter(t=>!t.state&&!model.complete.has(t.id)&&available(db,t.date,t.a))
- const reminders=db.tasks.filter(t=>t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a))
+ const workSplit=db.workDesk&&!over&&selected>=db.workDesk.start
+ const tasks=day.tasks.filter(t=>t.state!=='cancelled'&&!t.backlog&&(!workSplit||t.a!=='work'))
+ const pending=day.tasks.filter(t=>!t.backlog).filter(t=>!t.state&&!model.complete.has(t.id)&&available(db,t.date,t.a))
+ const reminders=db.tasks.filter(t=>!t.backlog&&t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a))
  const later=upcoming()
  const suggestions=d||selected<today()?[]:dueHabits(db,selected).filter(h=>!tasks.some(t=>t.habit===h.id)&&!h.covered)
  const sorted=tasks.slice().sort(taskOrder)
  const resolved=sorted.filter(t=>model.complete.has(t.id)||t.state&&!t.recovery)
  const activeTasks=sorted.filter(t=>!resolved.includes(t))
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+compactPlan(day)+
- activeTasks.map(taskLine).join('')+
+ desk.horizon(day,activeTasks.map(taskLine).join('')+
  (resolved.length?fold('Завершено · '+resolved.length,resolved.map(taskLine).join('')):'')+
  suggestions.map(h=>cardLink('start',glyph(h.a),h.recovery?'День отдыха':E(planLabel(h)),h.id==='morning'?'11 минут · План при запуске дня':'В плане при запуске дня','',I('repeat'))).join('')+
- (!tasks.length&&!suggestions.length?hint('На этот день пока нет задач.'):'')+
+ (!tasks.length&&!suggestions.length?hint(workSplit?'Личных задач пока нет.':'На этот день пока нет задач.'):''))+
  (later.length?cardLink('agenda',I('calendar'),'В планах',dateLabel(later[0].date)+(later[0].atTime?' · '+later[0].atTime:'')+' · '+E(later[0].title)+(later.length>1?' и ещё '+(later.length-1):'')):'')+
  (!over&&!open&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
  (reminders.length?cardLink('backlog',I('clock'),'Осталось с прошлых дней',reminders.length+' '+plural(reminders.length,'задача','задачи','задач')):'')+
@@ -713,7 +722,7 @@ actions.warmup=k=>{
 function dayForm(){
  const period=interval(db,selected),d=day.day||period||{},past=selected<today()
  if(!past&&!day.day&&db.days.some(t=>t.status==='open'))return modal('День ещё открыт',hint('Предыдущий день можно закончить сейчас без штрафа.')+cardLink('date',I('moon'),'Вернуться к открытому дню','',db.days.find(t=>t.status==='open').date))
- const choices=day.tasks.filter(t=>!t.state&&t.type!=='morning').map(t=>[t.id,planLabel(t)])
+ const choices=day.tasks.filter(t=>!t.state&&!t.backlog&&t.type!=='morning').map(t=>[t.id,planLabel(t)])
  modal(day.day?'Сон и состояние':past?'Восстановить день':'Начать день',
  sub(dateLabel(selected))+pair(field('Засыпание','bed',d.bed||'','time'),field('Пробуждение','wake',d.wake||'','time'))+
  check('noSleep','Без сна',d.noSleep)+'<div id="hpPreview"></div>'+
@@ -767,6 +776,8 @@ function dayForm(){
 }
 actions.start=dayForm;actions.health=dayForm
 function taskForm(t=null,override={}){
+ if(t?.a==='work'&&db.workDesk&&!t.state&&!t.countGoal&&!t.wordGoal&&!model.complete.has(t.id)&&!t.habit)return actions.wkEdit(t.id)
+ if(!t&&page==='area'&&area==='work'&&!Object.keys(override).length)return desk.add()
  const q={title:'',date:closed(day.day)&&selected===today()?shift(today(),1):selected,a:page==='area'?area:'work',weight:2,tier:1,...override,...t}
  const done=t&&model.complete.has(t.id)
  if(done)return eventEditor(db.events.find(e=>e.task===t.id))
@@ -843,7 +854,7 @@ function taskForm(t=null,override={}){
 actions.task=()=>taskForm();actions.taskEdit=k=>taskForm(taskBy(k))
 actions.quest=()=>{
  if(!day.day)return dayForm()
- const tasks=day.tasks.filter(t=>!t.state&&t.type!=='morning')
+ const tasks=day.tasks.filter(t=>!t.state&&!t.backlog&&t.type!=='morning')
  modal('Главный квест',tasks.map(t=>cardLink('pickQuest',glyph(t.a),E(planLabel(t)),A[t.a].name,t.id)).join('')+btn('createQuest',I('plus')+'Создать квест','','primary fill'))
 }
 actions.createQuest=()=>taskForm(null,{quest:true,tier:0})
@@ -872,7 +883,8 @@ actions.resolve=(k,then=null)=>{
  paint()
 }
 actions.done=k=>{
- const t=taskBy(k),event=db.events.find(e=>e.task===k)
+ const t=taskBy(k);if(t?.a==='work'&&db.workDesk&&!t.countGoal&&!t.wordGoal&&!t.state&&!model.complete.has(k))return actions.wkJump(k)
+ const event=db.events.find(e=>e.task===k)
  if(event)return eventEditor(event)
  if(t.state)return taskForm(t)
  if(!day.day&&t.date===selected)return dayForm()
@@ -889,7 +901,7 @@ actions.done=k=>{
 actions.finish=()=>{
  if(day.day?.status!=='open')return
  closing={date:selected}
- const left=day.tasks.filter(t=>!model.complete.has(t.id)&&!t.state&&available(db,selected,t.a))
+ const left=day.tasks.filter(t=>(!db.workDesk||t.a!=='work'||t.habit||t.countGoal||t.wordGoal)&&!model.complete.has(t.id)&&!t.state&&available(db,selected,t.a))
  modal('Завершение дня',sub('Шаг 1 из 3 · Результаты')+
  (day.tasks.some(t=>t.recovery)?hint('Атлетика · день отдыха. Очередь сохранена.'):'')+
  progressView(day)+(planStatus(db,day.day,day.tasks,day.events).missed?hint('Главный квест пока не выполнен. При закрытии дня оценка снизится на 10 баллов. Если есть объективная причина, отметьте её ниже.'):'')+metrics(stat('Выполнено',day.completed+' / '+day.planned)+stat('Записей',day.events.length))+
@@ -897,12 +909,12 @@ actions.finish=()=>{
  btn('quick','Добавить забытый результат','','secondary fill')+btn('closeState','К состоянию','','primary fill'))
 }
 actions.closingTask=k=>actions.resolve(k,actions.finish)
-actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+dateLabel(selected))+
+actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+dateLabel(selected))+desk.closeFields(day)+
  metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleep(day.day)==null?'—':mins(sleep(day.day))))+
  btn('health','Уточнить сон или нагрузку','','link')+sub('Напряжение')+feelings('tension',tension,0)+
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
  check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
- f=>{Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
+ f=>{desk.collect(f,day,closing);Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
 const hues=[42,27,269,165,204,224,237,38,355,198,252]
 function moodArt(n){
  const orbit=(r,x=0,y=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
@@ -943,7 +955,13 @@ function closeMood(){
  modal('Атмосфера',sub('Шаг 3 из 3 · Как прошёл день?')+feelings('mood',moods,null)+
  label('Заметка о дне',textarea('note','','Необязательно',3000))+hint('Настроение и напряжение останутся снимком этого вечера. Если пропустить выбор, они останутся пустыми.'),f=>{
   const note={...closing,note:f.note,mood:f.mood==null?null:+f.mood,status:'closed',closedAt:new Date().toISOString(),rules:rules.version}
-  save(v=>{const d=getDay(v,selected);if(d.status!=='open')throw Error('Итоги уже сохранены.');Object.assign(d,note)})
+  save(v=>{const d=getDay(v,selected);if(d.status!=='open')throw Error('Итоги уже сохранены.');if(v.workDesk&&d.date>=v.workDesk.start){
+   for(const x of note.workLate||[]){const t=v.tasks.find(t=>t.id===x.id);if(t)t.penalized=x.due}
+   const status=planStatus(v,{...d,...note,status:'open'},day.tasks,day.events)
+   note.workSummary=status.work;note.workRatio=status.ratio
+   carry(v,{...d,...note})
+  }
+  Object.assign(d,note)})
   actions.dayInfo(selected,true)
  },'Завершить день')
 }
@@ -1819,6 +1837,7 @@ function panorama(a,week,todayEvents,monthEvents){
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
 function aspectPage(){
+ if(area==='work')return desk.page()
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
  const [start,end]=bounds(today(),'week'),week=events.filter(e=>inside(e.date,start,end)),all=tally(events)
  const monthEvents=events.filter(e=>e.date.startsWith(today().slice(0,7)))
@@ -1897,7 +1916,7 @@ actions.inspectMedal=value=>{
   <canvas tabindex="0" id="artifact" role="img" aria-label="Трёхмерная награда. Вращайте пальцем или клавишами со стрелками."></canvas>
   <div class="artifactTools"><button type="button" data-turn="Home">Лицевая</button><button type="button" data-turn="End">Оборот</button></div>
   <div class="dragTip">Проведите по награде, чтобы повернуть</div>
-  <small>${E(note)}</small><p>${E(a.label)}</p></div>`+(sample?'':btn('replayAward','Повторить вручение',value,'primary fill')+btn('dayInfo','Открыть день',a.date,'secondary fill')))
+  <small>${E(note)}</small><p>${E(a.label)}</p>${(a.stages||[]).map(s=>'<small>'+s.n+' · '+dateLabel(s.date)+'</small>').join('')}</div>`+(sample?'':btn('replayAward','Повторить вручение',value,'primary fill')+btn('dayInfo','Открыть день',a.date,'secondary fill')))
  inspect($('artifact'),a)
 }
 const logKeys={
@@ -2863,6 +2882,7 @@ window.addEventListener('storage',e=>{if(e.key===dbKey)reactivate()})
 window.addEventListener('pageshow',reactivate)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reactivate()})
 setInterval(()=>{if(!document.hidden&&localDate!==today())reactivate()},30000)
+const desk=workspace({state:()=>({db,model,selected}),actions,save,draw,modal,close,toast,btn,field,select,num,check,textarea,hint,fold,treePanel,containers,nav,fail})
 try{
  db=read()
  selected=db.days.find(d=>d.status==='open')?.date||today()

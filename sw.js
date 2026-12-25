@@ -1,4 +1,4 @@
-const version = "20261224-flow-100"
+const version = "20261225-work-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -7,7 +7,7 @@ const resources = [
   "guide.css",
   "aeon.css",
   "celestial.css",
-  "aeon.js",
+  "aeon.js", "work.js", "work-core.js", "work.css",
   "dawn.js",
   "medals.js",
   "signature.js",

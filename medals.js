@@ -7,7 +7,7 @@ export const collection=[
  ['level','Рубеж развития','#9d71ff','Достичь уровня, кратного десяти.'],
  ['epoch','Первая Эпоха','#ffda7c','Открыть годовой отчёт с оценкой от 60.']
 ].map(([design,name,color,label])=>({design,name,color,label}))
-export const tint=a=>A[a.aspect]?.color||collection.find(d=>d.design===a.design)?.color||'#20e1b4'
+export const tint=a=>['','#9eb3cd','#dd986b','#cdf3ff','#ffca68','#8ffbe9','#bc94ff','#fff2c9'][a.degree]||A[a.aspect]?.color||collection.find(d=>d.design===a.design)?.color||'#20e1b4'
 const pi=Math.PI,tau=2*pi
 const polar=(t,r,z)=>[Math.sin(t)*r,Math.cos(t)*r,z]
 const plus=(a,b)=>a.map((v,i)=>v+b[i])
@@ -16,7 +16,7 @@ const gold=[252,180,79],silver=[186,214,249],steel=[73,89,129],onyx=[22,29,53],i
 function sculpture(a){
  if(a.mesh)return a.mesh
  const gem=tint(a).slice(1).match(/../g).map(x=>parseInt(x,16))
- const kind=a.design,metal=['project','epoch','level'].includes(kind)?gold:silver
+ const kind=a.design,metal=a.degree>=4||['project','epoch','level'].includes(kind)?gold:silver
  const faces=[]
  const tri=(a,b,c,m)=>faces.push([a,b,c,m])
  function band(a,b,m){
@@ -51,7 +51,7 @@ function sculpture(a){
   const t=Math.atan2(v-y,u-x),dx=Math.sin(t)*w,dy=-Math.cos(t)*w
   relief([[x+dx,y+dy],[u+dx,v+dy],[u-dx,v-dy],[x-dx,y-dy]],z,.054,m,0,.91)
  }
- const n={project:6,record:4,run:12,personal:8,level:5,epoch:32}[kind]
+ const n=a.degree?4+a.degree*2:{project:6,record:4,run:12,personal:8,level:5,epoch:32}[kind]
  const R={project:.88,record:.99,run:.68,personal:.78,level:.9,epoch:.74}[kind]
  const angle=kind==='personal'?pi/8:0
  // Stepped setting, dark girdle, two polished rims.
@@ -121,6 +121,7 @@ function sculpture(a){
   relief([[-.052,d],[0,d+.052],[.052,d],[0,d-.052]],-.143,.018,onyx,t)
   jewel(polar(t,d,-.164),.032,.023,4,gem,t)
  },angle)
+ if(a.degree)repeat(a.degree,(t,i)=>{jewel(polar(t,.47,-.235),.046,.058,5,gem,t)},0)
  const count={project:6,record:4,run:5,personal:8,level:10,epoch:12}[kind]
  repeat(count*4,(t,i)=>{
   const length=i%4?.043:.084
