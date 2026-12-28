@@ -1,3 +1,4 @@
+import {systemProject,organize,releases} from './releases.js'
 import {charge,freeCost,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
 import {workspace} from './work.js'
 import {carry,schedule,mode as workMode} from './work-core.js'
@@ -1251,6 +1252,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
     if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits]){if(x.parent===before)x.parent=after;if(Array.isArray(x.alsoUnder))x.alsoUnder=x.alsoUnder.map(p=>p===before?after:p)}
    }else data.events.push(v)
    if(e.storyEnd&&v.baseline&&v.progress===100)v.storyEnd=e.storyEnd
+   if(e.releaseArchive&&v.baseline)v.releaseArchive=true
    if(e.memories&&v.kind==='project')v.memories=e.memories
    if(a!=='money')setCost(data,v,f)
    if(a==='sport'&&['strength','run'].includes(v.type)&&getDay(data,v.date)?.status==='open'){
@@ -1525,8 +1527,24 @@ actions.interval=k=>{
 function moneyGrid(m){
  return metrics(stat('Доходы',rub(m.income))+stat('Расходы',rub(m.expense))+stat('В накопления',rub(m.net)))+hint('Импульсивные траты · '+rub(m.impulsive))
 }
+function archiveOffer(){
+ const root=systemProject(db)
+ if(!root||root.releaseArchive)return ''
+ return panel(head('История AEON')+hint('Пространство · связь с Познанием. '+releases.length+' этапа развития без новых начислений. Перед переносом сохранится копия журнала.')+btn('moveAeon','Перенести Эон в Пространство','','primary fill'),'compact')
+}
+actions.moveAeon=()=>{
+ const root=systemProject(db)
+ if(!root||root.releaseArchive)return
+ const before=balance(db)
+ save(d=>{
+  organize(d)
+  if(balance(d)!==before)throw Error('Перенос меняет начисления. Исходный журнал сохранён.')
+  download(db)
+ })
+ projectHistory(root.id)
+}
 function allAreas(){
- return pageHead('Аспекты')+(suggestions(db).length?btn('unify','Связать записи и проекты','','secondary fill'):'')+'<div class="catalog">'+aspects.map(a=>{
+ return pageHead('Аспекты')+archiveOffer()+(suggestions(db).length?btn('unify','Связать записи и проекты','','secondary fill'):'')+'<div class="catalog">'+aspects.map(a=>{
   const es=db.events.filter(e=>!e.baseline&&e.aspects.includes(a.id)).sort((a,b)=>b.date.localeCompare(a.date))
   const gap=model.gap[a.id]||0
   const label=!available(db,today(),a.id)?'Приостановлен':!es.length?'Нет записей':gap>=(rules.stale[a.id]||999)?'Угасание':gap>=(rules.stale[a.id]||999)/2?'Застой':new Set(es.filter(e=>e.date>=shift(today(),-6)).map(e=>e.date)).size>=4?'Подъём':'Активен'
@@ -1578,7 +1596,7 @@ function family(root,projects=false){
 function branchRow(x){
  const kids=containers().filter(e=>linkedTo(e,key(x)))
  const count=db.events.filter(e=>['activity','record','achievement'].includes(e.kind)&&e.parent===key(x)).length
- const desc=x.kind==='project'?(x.ongoing?'В развитии':x.progress+'%'):x.language?'Языковой профиль':kids.length?'Вложено · '+kids.length:'Направление'
+ const desc=x.releaseArchive&&x.ongoing?'В развитии · этапов '+(x.memories?.length||0):x.kind==='project'?(x.ongoing?'В развитии':x.progress+'%'):x.language?'Языковой профиль':kids.length?'Вложено · '+kids.length:'Направление'
  return cardLink('branch',glyph(x.aspects[0]),E(x.title),desc+(count?' · Записей '+count:''),x.id)
 }
 function treePanel(a){
@@ -1717,7 +1735,7 @@ function projectMemo(root,memo){
    save(d=>{
     const x=d.events.find(e=>e.id===root.id)
     x.memories=(x.memories||[]).filter(m=>m.id!==memo?.id)
-    if(!f.discard)x.memories.push({id:memo?.id||id(),title:f.title.trim(),date:f.date,note:f.note,image})
+    if(!f.discard)x.memories.push({...memo,id:memo?.id||id(),title:f.title.trim(),date:f.date,note:f.note,image})
    })
    projectHistory(root.id)
   }catch(err){button.disabled=false;fail(err)}
@@ -1761,6 +1779,9 @@ function projectHistory(k){
  }
  const list=branches.map(x=>[x.id,x.title]).sort((a,b)=>a[1].localeCompare(b[1],'ru'))
  const results=db.events.filter(e=>!e.baseline&&e.kind!=='topic'&&(tree.has(e.parent)||e.kind==='project'&&tree.has(key(e))))
+ for(const x of db.events.filter(x=>x.releaseArchive&&tree.has(key(x))&&key(x)!==key(root))){
+  for(const m of x.memories||[])results.push({...m,kind:'memory',owner:x.id,parent:key(x),aspects:x.aspects})
+ }
  const project=root.kind==='project'
  const anchor=project&&db.events.find(e=>e.baseline&&key(e)===key(root))||root
  const end=anchor.storyEnd||results.find(e=>e.kind==='project'&&key(e)===key(root)&&e.progress===100)?.date
@@ -1768,7 +1789,10 @@ function projectHistory(k){
   for(const m of anchor.memories||[])results.push({...m,kind:'memory',parent:key(root),aspects:root.aspects})
   if(anchor.storyEnd)results.push({kind:'finish',parent:key(root),date:end,time:'23:59',title:root.title,aspects:root.aspects})
  }
- const dates=[...new Set(results.map(e=>e.date))].sort()
+ const order=new Map(releases.map((m,i)=>[m.id,i]))
+ const chron=(a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||'')||((order.get(a.id)??-1)-(order.get(b.id)??-1))
+ results.sort(chron)
+ const dates=[...new Set(results.map(e=>e.date))]
  const cover=anchor.memories?.filter(m=>m.image).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)?.image
  const filter=(id,options,label)=>sel(id,options,'','aria-label="'+label+'"')
  modal('История проекта', '<section class="story">'+btn('branch','‹ '+E(root.title),k,'link')+
@@ -1787,18 +1811,21 @@ function projectHistory(k){
   if(dates.length)$('replayStory').onclick=()=>{
    clearTimeout(timer)
    const frame=$('roadMoment')
+   const sequence=anchor.releaseArchive?results:dates.map(date=>({date}))
    let i=0
    function next(){
     if(!frame.isConnected||!S.open)return
-    const date=dates[i++],items=results.filter(e=>e.date===date&&e.kind!=='finish')
+    const date=sequence[i++].date,items=results.filter(e=>e.date===date&&e.kind!=='finish')
     frame.hidden=false
-    frame.textContent=dateLabel(date)+' · '+(date===end?'✦ Завершено · ':'')+(items.at(-1)?.title||root.title)
-    if(i<dates.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setTimeout(next,Math.min(1800,18000/dates.length))
+    const step=anchor.releaseArchive?sequence[i-1]:items.at(-1)
+    frame.textContent=dateLabel(date)+' · '+(date===end?'✦ Завершено · ':'')+(step?.title||root.title)
+    if(i<sequence.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setTimeout(next,Math.min(1800,42000/sequence.length))
     else timer=setTimeout(()=>frame.hidden=true,3200)
    }
    next()
    const el=$('replayStory').closest('.starRoad')
    el.classList.remove('play');void el.offsetWidth;el.classList.add('play')
+   if(anchor.releaseArchive)el.querySelectorAll('svg.starArc g').forEach((star,j)=>star.style.setProperty('--wait',sequence.findIndex(x=>x.date===dates[j])*Math.min(1800,42000/sequence.length)+'ms'))
    f.storyOrder.value='asc';f.storyKind.value='';f.storyFind.value='';f.sectionId.value=''
    render()
   }
@@ -1809,14 +1836,14 @@ function projectHistory(k){
   const search=norm(f.storyFind.value.trim())
   const rows=results.filter(e=>(ids.has(e.parent)||e.kind==='project'&&ids.has(key(e)))&&(!f.storyKind.value||e.kind===f.storyKind.value)&&
    norm([e.title,e.note,route(e)].join(' ')).includes(search))
-  rows.sort((a,b)=>(f.storyOrder.value?1:-1)*((a.date.localeCompare(b.date))||(a.time||'').localeCompare(b.time||'')))
+  if(!f.storyOrder.value)rows.reverse()
   if(!rows.length){
    $('storyBody').innerHTML=hint(results.length?'Измените фильтр или запрос.':'Здесь появятся результаты, сохранённые в этом разделе и его подразделах.')
    return
   }
   const time=rows.filter(e=>e.minutes>0),days=new Set(rows.map(e=>e.date)).size
-  let html='<div class="storyStats">'+stat('Записей',fmt(rows.filter(e=>e.kind!=='finish').length))+stat('Дней',fmt(days))+stat('Сумма XP',fmt(sum(rows,e=>model.paid.get(e.id))))+'</div>'+
-  hint(time.length?'Учтено '+mins(sum(time,e=>e.minutes))+' · время указано в '+time.length+' из '+rows.length+' записей.':'Длительность работы пока не указана.')
+  let html='<div class="storyStats">'+stat(anchor.releaseArchive?'Этапов':'Записей',fmt(rows.filter(e=>e.kind!=='finish').length))+stat('Дней',fmt(days))+stat('Сумма XP',fmt(sum(rows,e=>model.paid.get(e.id))))+'</div>'+
+  hint(anchor.releaseArchive?'Памятные этапы не дают XP.':time.length?'Учтено '+mins(sum(time,e=>e.minutes))+' · время указано в '+time.length+' из '+rows.length+' записей.':'Длительность работы пока не указана.')
   let last=''
   for(const e of rows){
    if(last!==e.date){
@@ -1828,7 +1855,7 @@ function projectHistory(k){
     continue
    }
    if(e.kind==='memory'){
-    html+='<article class="storyRow award"><b>'+E(e.title)+'</b>'+(e.image?'<img class="stagePic" src="'+e.image+'">':'')+'<p>'+E(e.note)+'</p><button class="link" type="button" data-memory="'+E(e.id)+'">Изменить этап</button></article>'
+    html+='<article class="storyRow award"><b>'+E(e.title)+'</b>'+(e.image?'<img class="stagePic" src="'+e.image+'">':'')+'<p>'+E(e.note)+'</p>'+(e.owner?btn('projectHistory','История AEON',e.owner,'link'):'<button class="link" type="button" data-memory="'+E(e.id)+'">Изменить этап</button>')+'</article>'
     continue
    }
    const mark=e.kind==='achievement'||e.kind==='record'||e.progress===100
@@ -2041,7 +2068,7 @@ function aspectPage(){
   more=head('Развлечения сегодня')+sub('Всего · '+sum(x.mins)+' из '+db.settings.total+' мин')+bar(sum(x.mins),db.settings.total,a.color)+(x.prepaid?hint('Куплено дополнительно · '+x.prepaid+' мин'):'')+Object.keys(fun).map((k,i)=>sub(fun[k]+' · '+x.mins[i]+' из '+db.settings[k]+' мин')+bar(x.mins[i],db.settings[k],a.color)).join('')+hint('За пределами лимита · '+x.over+' мин<br>Списано квантов · '+x.cost)+btn('nav','Дополнительное время','shop')
  }
  if(area==='media')more=head('Все площадки')+metrics(stat('Постов',fmt(all.posts))+stat('Просмотры',fmt(sum(events,e=>e.views)))+stat('Аудитория',fmt(events.find(e=>e.followers!=null)?.followers)))
- if(area==='home')more=head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>{
+ if(area==='home')more=(systemProject(db)?.releaseArchive?cardLink('projectHistory',glyph('home'),'История AEON','Открыть этапы развития',systemProject(db).id):'')+head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>{
   const e=events.find(e=>e.title===k),days=span(e.date,today())
   return cardLink('event',glyph(area),E(k),days===0?'Сегодня':days===1?'Вчера':days>1?days+' '+plural(days,'день','дня','дней')+' назад':dateLabel(e.date),e.id)
  }).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
