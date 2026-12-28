@@ -213,7 +213,8 @@ function openStar(id,back=null){
  (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.ongoing?'В развитии':e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
  (history.length>4?'</details>':'')+
  (related.length?'<details><summary>Связанные звёзды · '+related.length+'</summary>'+related.map(entryRow).join('')+'</details>':'')
- show(kinds[n.kind],html,{back,detail:true})
+ show(kinds[n.kind],html+(n.kind==='project'&&!highlight?'<button id="projectStory" class="secondary">✦ История проекта</button>':''),{back,detail:true})
+ if($('projectStory'))click('projectStory',()=>location.href='./?story=1&branch='+encodeURIComponent(history[0].id))
  content.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>goTo(el.dataset.g))
  const again=()=>openStar(id,back)
  if(highlight)content.querySelectorAll('#update,[data-edit]').forEach(el=>el.remove())
@@ -298,7 +299,7 @@ function settings(){
 }
 function form(edit=null,update=null,back=null,aspect=null){
  if(update?.history.at(-1)?.ongoing||update?.kind==='topic'){location.href='./?branch='+encodeURIComponent(update.history.at(-1).id);return}
- if(edit?.source==='aeon'||edit?.task||edit?.type){location.href='./?edit='+encodeURIComponent(edit.id);return}
+ if(edit&&(edit.costOf||personal.some(x=>x.costOf===edit.id))||edit?.source==='aeon'||edit?.task||edit?.type){location.href='./?edit='+encodeURIComponent(edit.id);return}
  const base=edit||update?.history.at(-1)
  const cur=base?.aspects[0]||aspect||space.group||'art',secondary=base?.aspects[1]||''
  const choices=Object.entries(kinds).filter(([k])=>k!=='month')

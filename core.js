@@ -66,7 +66,10 @@ export function derive(events,year='',until='',now=new Date()){
   a.near.add(r);b.near.add(l);links.set(links.size,{a,b,t})
  }
  const sorted=events.filter(e=>(!year||e.date.startsWith(year))&&(!until||e.date.slice(0,7)<=until)).sort((a,b)=>a.date.localeCompare(b.date)||Number(!!b.baseline)-Number(!!a.baseline))
+ const sources=new Map(sorted.map(e=>[e.id,e]))
  for(const e of sorted){
+  const host=sources.get(e.costOf)
+  if(host)pairs.push([monthKey('money',e.date),monthKey(host.aspects[0],host.date),'month'])
   const id=key(e)
   if(e.kind!=='activity'){
    put(id,e.kind,e.aspects,e.title,e)

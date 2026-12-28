@@ -50,7 +50,15 @@ export function verify(db){
   const ids=db.events.map(e=>e[k]).filter(Boolean)
   if(ids.length!==new Set(ids).size)throw Error('Найдены разные записи для одной задачи или лицензии. Журнал оставлен без изменений.')
  }
+ const pairs=new Set()
  for(const e of db.events){
+  if(e.costOf!==undefined){
+   const host=db.events.find(x=>x.id===e.costOf)
+   if(!host||host.date!==e.date||host.aspects[0]==='money'||host.costOf||e.type!=='expense'||pairs.has(e.costOf))throw Error('Проверьте связь расхода с записью. Журнал не изменён.')
+   pairs.add(e.costOf)
+  }
+  if(e.storyEnd!==undefined&&(!okDate(e.storyEnd)||!e.baseline||e.progress!==100||e.storyEnd<e.date))bad()
+  if(e.memories!==undefined&&(e.kind!=='project'||!Array.isArray(e.memories)||e.memories.some(m=>!m||!text(m.id,80)||!okDate(m.date)||!text(m.title,90)||!text(m.note)||m.image&&(!text(m.image,800000)||!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(m.image)))))bad()
   if(e.language&&(!okDate(e.stockDate)||!index(e.stock,99999999)||!index(e.mastered,99999999)))bad()
   for(const k of ['fresh','reviews','drills','learned'])if(e[k]!=null&&!index(e[k],999999))bad()
   if(!index(e.weight,4)||!index(e.load,5)||e.type&&!Object.hasOwn(types[e.aspects?.[0]]||{},e.type)&&e.type!=='morning')bad()

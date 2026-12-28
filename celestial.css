@@ -885,3 +885,25 @@ dialog.sealRoom{position:fixed;inset:0;width:min(470px,100%);height:fit-content;
 .sealTime option{background:#121731}
 .sealTime~.sealStage canvas{width:min(100%,39dvh,390px)}
 @media(max-height:740px){.sealRoom .sealRead{padding-top:11px;min-height:102px}.sealRoom .sealPicker{margin:0}.sealTime~.sealStage canvas{width:min(100%,32dvh)}}
+
+/* Linked payments and project replay */
+.costBox{margin:12px 0;padding:12px 14px;border:1px solid #9db5e638;border-radius:18px;background:linear-gradient(115deg,#81ccff0e,#aa82ff0b);overflow-wrap:anywhere}
+.costBox .tick{margin:0;min-height:40px}
+.costBox select,.costBox input:not([type=checkbox]){width:100%;min-width:0}
+.costBox [hidden]{display:none!important}
+.starRoad{text-align:center;border-radius:20px;margin-bottom:12px;background:radial-gradient(ellipse at 60% 38%,#e1a6641a,transparent 58%),linear-gradient(135deg,#968aff14,#7394df08);overflow:hidden}
+.starArc{display:block;width:100%;max-height:150px}
+.starArc g{filter:drop-shadow(0 0 4px #ffc87e)}
+.roadCaption,.story .daySpark{font-size:13px;letter-spacing:.04em;color:#e5ca9f}
+.story .daySpark{margin:25px 0 12px}
+.story .finalSpark{background:linear-gradient(90deg,#ffbe5719,transparent);color:#ffe1a3;padding:10px 18px}
+.story .finalSpark:before{box-shadow:0 0 16px 3px #fbc379}
+.stagePic{display:block;max-height:330px;width:100%;object-fit:contain;border-radius:12px;margin:12px 0}
+@media(prefers-reduced-motion:no-preference){
+ .starRoad.play g{animation:lightStage .8s var(--wait) both}
+ @keyframes lightStage{0%{opacity:.12}55%{opacity:1;filter:drop-shadow(0 0 7px #ffd080) brightness(2)}100%{opacity:1}}
+}
+#roadMoment{padding:0 12px 12px;line-height:1.45;font-size:15px;overflow-wrap:anywhere}
+.story .storyTitle b,.story .storyRow,.story .storyTools{min-width:0;overflow-wrap:anywhere}
+.story .storyTools select{max-width:100%}
+.story .daySpark{font-variant-numeric:tabular-nums}
