@@ -1,3 +1,4 @@
+import {controls,sliders,tune} from './optics.js'
 import {changes,calm} from './dawn.js'
 import {parentField,bindParent} from './hints.js'
 import {read,write,download,checkTree} from './archive.js'
@@ -16,7 +17,8 @@ try{prefs=JSON.parse(localStorage.getItem(stateKey))||{}}catch{}
 const localDate=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 let year='',until='',graph,card=null,filterA='',timer,toastId
 const space=new Space($('space'),$('labels'),{select:openStar,aspect:goTo,empty:()=>{if(space.group)home()}})
-for(const k in space.opts)if(typeof prefs[k]==='boolean')space.opts[k]=prefs[k]
+for(const k in space.opts)if(typeof space.opts[k]==='boolean'&&typeof prefs[k]==='boolean')space.opts[k]=prefs[k]
+for(const [k,,min,max] of controls)if(Number.isFinite(prefs[k]))space.opts[k]=Math.max(min,Math.min(max,prefs[k]))
 function savePrefs(){try{localStorage.setItem(stateKey,JSON.stringify(space.opts))}catch{}}
 function journal(){return projected(personal)}
 function commit(data){
@@ -51,6 +53,7 @@ function buttons(){
   $('count').textContent='Изменения · '+stars(space.delta.stars.size)
   $('heading').title='Изменения в Нексусе'
  }
+ $('tour').hidden=!graph.nodes.size||!!highlight
  $('empty').hidden=!!graph.nodes.size
  if(!graph.nodes.size){
   if(loadFailed){
@@ -116,6 +119,28 @@ function immersive(on){
  document.body.classList.toggle('immersive',on)
  $('restore').hidden=!on
 }
+D.addEventListener('close',()=>space.wake())
+let tour
+function endTour(){
+ clearInterval(tour);tour=null
+ $('tour').setAttribute('aria-pressed','false')
+ $('tour').setAttribute('aria-label','Полёт по Аспектам')
+}
+document.addEventListener('pointerdown',e=>{if(tour&&!e.target.closest('#tour')){endTour();space.target={...space.cam}}},true)
+click('tour',()=>{
+ if(tour){endTour();home();return}
+ const ids=[...graph.groups.keys()]
+ if(!ids.length)return
+ $('tour').setAttribute('aria-pressed','true')
+ $('tour').setAttribute('aria-label','Остановить полёт')
+ let i=0
+ function fly(){
+  if(document.hidden)return
+  if(i>=ids.length){endTour();home();return}
+  space.see(ids[i++]);space.target.yaw=.36*Math.sin(i);space.target.pitch=.2*Math.cos(i);buttons()
+ }
+ tour=setInterval(fly,3600);fly()
+})
 click('hide',()=>immersive(true));click('restore',()=>immersive(false))
 click('brand',()=>location.href=highlight?'./?summary='+highlight:'./?page=home');click('reset',home)
 function dayStars(){
@@ -244,13 +269,15 @@ function period(){
  init()
 }
 function settings(){
- show('Настройки',[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['lines','Все связи']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
+ show('NEXUS 2.0','<button class="secondary" id="future">Галактика через пять лет　↗</button>'+sliders(space.opts)+[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['lines','Подсветка связей']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
  '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><details><summary>Копирование и импорт</summary><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button></details><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
  content.querySelectorAll('[data-pref]').forEach(el=>el.onclick=()=>{
   const k=el.dataset.pref
   space.opts[k]=!space.opts[k];el.setAttribute('aria-checked',space.opts[k])
   savePrefs();buttons();space.wake()
  })
+ tune(content,space,savePrefs)
+ click('future',()=>location.href='./nexus-demo.html')
  click('instructions',()=>openGuide('map'))
  click('fullSettings',()=>location.href='./?page=settings')
  click('export',()=>{
