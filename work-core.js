@@ -56,6 +56,39 @@ export function repeatMatches(r,d){
  const a=new Date(r.start),b=new Date(d),diff=(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth()
  return diff%Number(r.freq)===0&&b.getUTCDate()===Math.min(a.getUTCDate(),new Date(Date.UTC(b.getUTCFullYear(),b.getUTCMonth()+1,0)).getUTCDate())
 }
+function occurs(v,r,d){
+ if(repeatMatches(r,d))return true
+ for(let i=1;r.freq!=='daily'&&i<8;i++){
+  const prev=shift(d,-i)
+  if(mode(v,prev)!=='off'||[3,5].includes(+context(v,prev).context))break
+  if(repeatMatches(r,prev))return true
+ }
+ return false
+}
+// The reminder, window and deadline move with each planned occurrence.
+function windowDates(r,d){
+ const sample=r.example||{},delta=(Date.parse(d)-Date.parse(r.start))/86400000
+ const relative=k=>k?shift(k,delta):undefined
+ return {due:relative(sample.due)||(r.strict?d:undefined),wFrom:sample.dueType==='range'?relative(sample.wFrom):undefined,reminder:relative(sample.reminder)}
+}
+// Forecast only. The scheduler alone creates tasks on opening a work day.
+export function upcomingSeries(v,d){
+ const entries=[]
+ for(const r of v.workDesk?.series||[]){
+  if(r.disabled||!r.example?.reminder)continue
+  const days=Math.max(0,Math.round((Date.parse(r.start)-Date.parse(r.example.reminder))/86400000))
+  if(!Number.isFinite(days))continue
+  const first=shift(d,Math.max(1,days-7))
+  for(let i=0;i<38;i++){
+   const k=shift(first,i)
+   if(k<=r.start||r.end&&k>r.end||!['full','short','in'].includes(mode(v,k))||!occurs(v,r,k)||v.tasks.some(t=>t.series===r.id&&t.date===k))continue
+   const dates=windowDates(r,k)
+   entries.push({title:r.title,date:k,...dates})
+   break
+  }
+ }
+ return entries
+}
 export function schedule(v,d){
  const w=v.workDesk
  if(!w||d<w.start||!v.days.some(x=>x.date===d&&x.status==='open'))return false
@@ -71,13 +104,10 @@ export function schedule(v,d){
  if(md==='full'||md==='short'||md==='in'){
   for(const r of w.series){
    if(r.disabled||v.tasks.some(t=>t.series===r.id&&t.date===d))continue
-   let hit=repeatMatches(r,d)
-   for(let i=1;!hit&&r.freq!=='daily'&&i<8;i++){
-    const prev=shift(d,-i)
-    if(mode(v,prev)!=='off'||[3,5].includes(+context(v,prev).context))break
-    hit=repeatMatches(r,prev)
+   if(occurs(v,r,d)){
+    v.tasks.push(makeTask(r.title,d,{...structuredClone(r.example||{}),id:id(),date:d,series:r.id,wGroup:r.g,wStrict:r.strict,...windowDates(r,d)}))
+    changed=true
    }
-   if(hit){v.tasks.push(makeTask(r.title,d,{...structuredClone(r.example||{}),id:id(),date:d,series:r.id,wGroup:r.g,wStrict:r.strict,due:r.example?.due?shift(d,(Date.parse(r.example.due)-Date.parse(r.start))/86400000):r.strict?d:undefined}));changed=true}
   }
   const last=v.intervals.find(i=>[2,3].includes(+i.context)&&i.end<d&&shift(d,-32)<i.end&&nextDay(v,i.end)===d)
   if(last&&!v.tasks.some(t=>t.afterLeave===last.id)){

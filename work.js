@@ -1,9 +1,10 @@
-import {mode,nextDay,initWork,writeWork,event,makeTask,isDone,repeatMatches} from './work-core.js'
+import {upcoming,analytics} from './work-view.js'
+import {mode,upcomingSeries,nextDay,initWork,writeWork,event,makeTask,isDone,repeatMatches} from './work-core.js'
 import {shift,closed,getDay,planStatus,bounds} from './engine.js'
 import {key} from './core.js'
 import {esc as E} from './ui.js'
 import {today,id,dbKey,download,decode} from './archive.js'
-const paths={work:'M4 5h16v15H4z M9 5V3h6v2 M4 10Q12 15 20 10 M12 11v4',sun:'M2 16h20 M6 20h12 M6 13a6 6 0 0 1 12 0 M12 2v2 M3 6l2 2 M21 6l-2 2',cal:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h1 M14 15h1',shield:'M12 2l9 4v6q-1 6-9 10Q3 18 3 12V6z M8 12l3 3 5-6',plus:'M5 12h14 M12 5v14',down:'M6 9l6 6 6-6',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',tune:'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z',layers:'M12 2l10 6-10 6L2 8z M2 12l10 6 10-6 M2 16l10 6 10-6',star:'M12 1Q13 11 22 12Q13 13 12 23Q11 13 2 12Q11 11 12 1Z M19 2v5m-2-2h5',cube:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10',orbit:'M3 12a9 9 0 1 0 .01 0 M2 19C-2 14 21 1 22 5S5 23 2 19Z',check:'M5 12l5 5L20 6',pin:'M6 3h12l-2 3v5l3 4H5l3-4V6z M12 15v7'}
+const paths={chart:'M3 20H21 M6 16V10 M12 16V4 M18 16V8',work:'M4 5h16v15H4z M9 5V3h6v2 M4 10Q12 15 20 10 M12 11v4',sun:'M2 16h20 M6 20h12 M6 13a6 6 0 0 1 12 0 M12 2v2 M3 6l2 2 M21 6l-2 2',cal:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h1 M14 15h1',shield:'M12 2l9 4v6q-1 6-9 10Q3 18 3 12V6z M8 12l3 3 5-6',plus:'M5 12h14 M12 5v14',down:'M6 9l6 6 6-6',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',tune:'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z',layers:'M12 2l10 6-10 6L2 8z M2 12l10 6 10-6 M2 16l10 6 10-6',star:'M12 1Q13 11 22 12Q13 13 12 23Q11 13 2 12Q11 11 12 1Z M19 2v5m-2-2h5',cube:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10',orbit:'M3 12a9 9 0 1 0 .01 0 M2 19C-2 14 21 1 22 5S5 23 2 19Z',check:'M5 12l5 5L20 6',pin:'M6 3h12l-2 3v5l3 4H5l3-4V6z M12 15v7'}
 const I=(k,w=21)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>',chev=b=>'<span class="chev '+(b?'opened':'')+'">'+I('down',17)+'</span>',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),date=d=>new Date(d+'T12:00:00'),fmt=(d,m='short')=>date(d).toLocaleDateString('ru',{day:'numeric',month:m}),tabs=['Работа','Горизонт','Календарь','Проверки'],colors=['#aa97ff','#66dacc','#f6bc83','#86bbff'],icons=['layers','orbit','cube','star']
 function stars(c,dense){let w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2,x=c.getContext('2d'),seed=678;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 for(let i=0;i<w*h/(dense?1050:5100);i++){let a=rand()*w,b=rand()*h,r=rand()**5*2+.45;x.fillStyle='rgba(200,218,255,'+(.15+rand()*.65)+')';x.beginPath();x.arc(a,b,r,0,7);x.fill();if(r>2.25){x.fillRect(a-7,b-.5,14,1);x.fillRect(a-.5,b-7,1,14)}}}
@@ -15,6 +16,7 @@ const color=a=>/^#[a-f0-9]{6}$/i.test(a)?a:'#89bbff'
 export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field,select,num,check,textarea,hint,fold,treePanel,containers,nav,fail}){
  const D=()=>V().days.find(d=>d.status==='open')?.date||(closed(getDay(V(),today()))?shift(today(),1):today()),V=()=>state().db,W=()=>V().workDesk||initWork(D()),M=()=>state().model
  let next=false,expanded='',subview='',cal='',period='month',last='',undo=null,walk=false
+ let picked=null
  let folds={}
  try{folds=JSON.parse(localStorage.getItem('aeon.work.ui')||'{}')}catch{}
  const open=new Set(folds.open||['']),collapsed=new Set(folds.closed||[])
@@ -29,7 +31,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  const get=(k,v=V())=>v.tasks.find(t=>t.id===k),done=t=>M().complete.has(t.id),gname=g=>W().groups.find(x=>x.id===g)?.name||'Общие задачи'
  const groups=()=>W().groups.filter(g=>!g.hidden),grselect=(v='')=>select('Направление','g',[['','Общие задачи'],...groups().map(g=>[g.id,(g.parent?'↳ ':'')+g.name])],v)
  const projects=()=>containers().filter(e=>e.kind==='project'&&e.aspects[0]==='work')
- const plans=d=>tasks().filter(t=>t.date===d&&!t.backlog&&(!t.wControl||t.wControl<=d||t.due&&t.due<=d||done(t)))
+ const plans=d=>tasks().filter(t=>!(t.dueType==='range'&&t.wFrom>d)&&t.date===d&&!t.backlog&&(!t.wControl||t.wControl<=d||t.due&&t.due<=d||done(t)))
  const fact=t=>V().events.find(e=>e.task===t.id||e.wRef===t.id)
  const details=(k,name,x,start=false)=>'<details data-wfold="'+k+'" '+((collapsed.has(k)?!start:start)?'open':'')+'><summary>'+name+'</summary>'+x+'</details>'
  document.addEventListener('click',e=>{let c=e.target.closest('details[data-wfold]>summary');if(c){let k=c.parentElement.dataset.wfold;collapsed.has(k)?collapsed.delete(k):collapsed.add(k);remember()}},true)
@@ -57,7 +59,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  function line(t){
   if(t.countGoal||t.wordGoal)return b('Legacy',E(t.title)+' · '+(done(t)?'Выполнено':'Указать результат'),t.id,'foot')
   const k=t.id,ex=expanded===k,r=data(t),due=t.due,tm=fact(t)?.minutes,urgent=due&&due<=actual(),lab=r.done?'Выполнено':r.ctrl?'Контроль · '+fmt(r.ctrl):t.backlog?'Без плана':due?(t.wStrict?'Сдать до ':'До ')+fmt(due):t.date!==D()?fmt(t.date):'Сегодня'
-  return '<div class="wWrap" style="--c:'+color(cgroup(t)?.color)+'"><div class="under" aria-hidden="true"><b>Прогресс</b><b>Действия</b></div>'+b('Toggle',ring(r)+'<span class="label">'+(t.pin?I('pin',14)+' ':'')+E(t.title)+'<small class="'+(r.done?'':urgent?'hot':r.ctrl?'amber':'')+'">'+lab+(tm?' · '+tm+' мин':'')+(t.wOrigin==='boss'?' · Поручение':'')+'</small></span>'+chev(ex),k,'wTask')+(ex?'<div class="edit">'+editor(t,r)+'</div>':'')+'</div>'
+  return '<div class="wWrap" style="--c:'+color(cgroup(t)?.color)+'"><div class="under" aria-hidden="true"><b>Прогресс</b><b>Действия</b></div>'+b('Toggle',ring(r)+'<span class="label">'+(t.pin?I('pin',14)+' ':'')+(t.wPriority==='urgent'?'<span class="hot">!! </span>':t.wPriority==='high'?'↑ ':'')+E(t.title)+'<small class="'+(r.done?'':urgent?'hot':r.ctrl?'amber':'')+'">'+lab+(tm?' · '+tm+' мин':'')+(t.wOrigin==='boss'?' · Поручение':'')+'</small></span>'+chev(ex),k,'wTask')+(ex?'<div class="edit">'+editor(t,r)+'</div>':'')+'</div>'
  }
  const list=a=>a.map(line).join('')
  function editor(t,r){
@@ -66,6 +68,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
   if(r.done)return b('Reopen','Вернуть в работу',k,'soft wide')
   let h=t.wNote?hint(E(t.wNote)):''
   if(closed(getDay(V(),t.date)))return b('Now','Вернуть в текущий план',k,'soft wide')
+  if(t.dueType==='range'&&t.wFrom>D())return h+hint('Начало · '+fmt(t.wFrom))+b('Edit','Изменить',k,'soft wide')
   if(t.date!==D()||t.backlog)return h+b('Now','В план на '+fmt(D()),k,'primary wide')+b('Menu','Изменить или перенести',k,'soft wide')
   if(r.ctrl)return h+hint(t.due?'Срок сдачи · '+fmt(t.due):'Ожидается ответ')+b('Receive','Получено',k,'primary wide')+b('Ping','Напомнить и назначить контроль',k,'soft wide')+b('Control','Перенести контроль',k,'soft wide')+b('Menu','Другие действия',k,'soft wide')
   if(['num','pct'].includes(r.type))h+=row('<b>Прогресс</b>',b('Minus','−',k)+'<b class="wVal">'+r.v+(r.type==='pct'?'%':' из '+r.max)+'</b>'+b('Plus','+',k))+'<input type="range" min="0" max="'+r.max+'" value="'+r.v+'" data-wrange="'+E(k)+'" aria-label="Прогресс">'
@@ -73,22 +76,40 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
   let tm=fact(t)?.minutes||0
   return h+'<small>Затрачено сегодня · '+tm+' мин</small><div class="chips">'+[5,15,30,60,120].map(m=>b('Time',m>=60?m/60+' ч':m+' м',k+'|'+m,'choice '+(tm===m?'on':''))).join('')+b('Custom','Ещё',k,'choice')+'</div><div class="row">'+b('Finish',r.type==='free'?'Отметить работу':'Выполнить',k,'primary wide')+b('Menu','•••',k,'soft ico wide')+'</div>'
  }
+ function directions(all,d){
+  const roots=[...groups().filter(g=>!g.parent),{id:'',name:'Общие задачи',color:'#88bfff',symbol:3}]
+  const active=roots.find(g=>g.id===picked)
+  const tiles=roots.map((g,j)=>{
+   const children=groups().filter(x=>g.id&&x.parent===g.id)
+   const mine=t=>g.id?t.wGroup===g.id||children.some(x=>x.id===t.wGroup):!cgroup(t)
+   const a=all.filter(mine),later=tasks().filter(t=>activeTask(t)&&mine(t)&&!all.includes(t)).length
+   const urgent=a.filter(t=>t.due&&t.due<=d||t.wPriority==='urgent').length
+   const state=a.length?'Активных · '+a.length:later?'Впереди · '+later:'Без задач'
+   return '<div class="wTile '+(g===active?'chosen ':'')+(urgent?'alert':'')+'" style="--ink:'+color(g.color)+'">'+
+    b('Group','<span class="emblem">'+I(icons[g.symbol??(j%4)]||'star',21)+'</span><b>'+E(g.name)+'</b><small>'+state+(urgent?' · ! '+urgent:'')+'</small>',g.id,'wPick')+
+    b('Add',I('plus',18),g.id,'plus')+'</div>'
+  }).join('')
+  return '<div class="wTiles">'+tiles+'</div>'+(active?banner(active,all,roots.indexOf(active)):'')
+ }
  function banner(g,a,idx){
   let k=g.id,children=groups().filter(q=>q.parent===k&&k),all=a.filter(t=>k?t.wGroup===k||children.some(x=>x.id===t.wGroup):!cgroup(t)),own=all.filter(t=>!k||t.wGroup===k)
-  let urgent=all.some(t=>t.due&&t.due<=actual())
-  return '<div class="wPanel '+(g.parent?'nest':'')+'" style="--c:'+color(g.color)+'"><div class="group">'+b('Group','<span class="emblem">'+I(icons[g.symbol??(idx%4)]||'star',23)+'</span><span class="fill"><b>'+E(g.name)+'</b><small>Активных · '+all.length+(urgent?'　<span class="hot">Срочно</span>':'')+'</small></span>'+chev(open.has(k)),k,'')+b('Add',I('plus'),k,'plus')+'</div>'+(open.has(k)?children.map((c,i)=>banner(c,a,i)).join('')+list(own)+(!all.length&&!children.length?b('Add','Добавить поручение',k,'foot'):''):'')+'</div>'
+  const later=tasks().filter(t=>activeTask(t)&&!a.includes(t)&&(k?t.wGroup===k:!cgroup(t))).sort((x,y)=>x.date.localeCompare(y.date))
+  const pending=later.map(t=>b(t.countGoal||t.wordGoal?'Jump':'Edit',fmt(t.date)+' · '+E(t.title),t.id,'foot')).join('')
+  let urgent=all.some(t=>t.due&&t.due<=actual()||t.wPriority==='urgent')
+  return '<div class="wPanel '+(g.parent?'nest':'')+'" style="--c:'+color(g.color)+'"><div class="group">'+b('Group','<span class="emblem">'+I(icons[g.symbol??(idx%4)]||'star',23)+'</span><span class="fill"><b>'+E(g.name)+'</b><small>Активных · '+all.length+(urgent?'　<span class="hot">Срочно</span>':'')+'</small></span>'+chev(open.has(k)),k,'')+b('Add',I('plus'),k,'plus')+'</div>'+(open.has(k)?children.map((c,i)=>banner(c,a,i)).join('')+list(own)+(pending?fold('Впереди · '+later.length,pending,!all.length):'')+(!all.length&&!children.length&&!pending?b('Add','Добавить поручение',k,'foot'):''):'')+'</div>'
  }
  const doneList=a=>a.length?details('done','Выполнено за день · '+a.length,list(a)):''
  function page(){
-  const d=actual(),a=plans(d),all=tasks().filter(t=>activeTask(t)&&(t.date<=d||t.wControl||t.due&&remind(t)<=d||t.backlog)&&(!t.defer||t.defer<=d))
-  all.sort((a,b)=>Number(!!b.pin)-Number(!!a.pin)||(a.due||'9999').localeCompare(b.due||'9999')||Number(b.wOrigin==='boss')-Number(a.wOrigin==='boss'))
-  let nd=nextDay(V(),D()),w=W(),header='<div class="title"><h1>Работа</h1><div class="row">'+b('Cal',I('cal'),d,'round')+b('Prefs',I('tune'),'','round')+'</div></div>'
+  const d=actual(),a=plans(d),all=tasks().filter(t=>activeTask(t)&&!(t.dueType==='range'&&t.wFrom>d)&&(t.date<=d||t.wControl||t.dueType==='range'&&t.wFrom&&t.wFrom<=d||t.due&&remind(t)<=d||t.backlog)&&(!t.defer||t.defer<=d))
+  const priority=t=>t.wPriority==='urgent'?2:t.wPriority==='high'?1:0
+  all.sort((a,b)=>Number(!!b.pin)-Number(!!a.pin)||priority(b)-priority(a)||(a.due||'9999').localeCompare(b.due||'9999')||Number(b.wOrigin==='boss')-Number(a.wOrigin==='boss'))
+  let nd=nextDay(V(),D()),w=W(),header='<div class="title"><h1>Работа</h1><div class="row">'+b('Stats',I('chart'),'','round')+b('Cal',I('cal'),d,'round')+b('Prefs',I('tune'),'','round')+'</div></div>'
   if(subview)return '<div class="wk">'+b('Back','‹ Работа','','link')+(subview==='calendar'?calendar():stats())+'</div>'
-  const warn=all.filter(t=>!t.wControl&&t.due&&t.due>=d&&remind(t)<=d)
+  const rail=upcoming(d,tasks().filter(activeTask),w,remind,b,I,upcomingSeries(V(),d))
   const sat=new Date(d).getUTCDay()===6&&new Date().getHours()>=13
   const p=projects().sort((x,y)=>Number(x.progress===100)-Number(y.progress===100)),pc=p.map(q=>{const linked=tasks().filter(t=>t.parent===key(q)),pct=linked.length?Math.round(linked.reduce((n,t)=>n+(done(t)?100:t.progress||0),0)/linked.length):q.progress
   return b('Project',row('<b>'+E(q.title)+'</b>','<span class="sub">'+pct+'%</span>')+'<div class="bar"><i style="width:'+pct+'%"></i></div>',q.id,'block')}).join('')
-  return '<div class="wk">'+btn('nav','‹ Аспекты','areas','link')+header+(w.walk<5?b('Walk','Продолжить настройку · '+(w.walk+1)+' из 5',String(w.walk),'foot'):'')+(w.templates.some(t=>t.offer&&t.offer<=d)?b('Templates','Пора запустить проект по шаблону','','foot'):'')+'<div class="seg">'+b('Date','Сегодня · '+fmt(D()),'0',!next?'on':'')+b('Date',fmt(nd),'1',next?'on':'')+'</div><br><div class="grid"><div>'+hero(d,a)+(warn.length?details('warn','Ближайшие сроки · '+warn.length,warn.map(t=>wide('Jump',E(t.title)+' · '+fmt(t.due),t.id)).join('')):'')+(sat?details('sat','Итоги недели',week(d),true):'')+'</div><div class="main">'+sec('Направления',b('Add',I('plus',17)+' Задача','','link'))+[...groups().filter(g=>!g.parent),{id:'',name:'Общие задачи',color:'#88bfff',symbol:3}].map((g,j)=>banner(g,all,j)).join('')+doneList(a.filter(done))+b('Busy','Текучка · '+busyLabel(),'','foot')+'</div><div class="aside">'+sec('Проекты',b('NewProject','+ Проект','','link'))+(pc?wrap(pc):'')+(w.templates.length?b('Templates','Шаблоны проектов','','foot'):'')+sec('Проверки',b('NewCheck','+ Проверка','','link'))+reviews()+wrap(b('Study','Изучение материала','','foot')+b('Sign','Значимое событие','','foot')+b('Stats','Статистика','','foot')+btn('areaTools','Ещё · AEON','','foot'))+fold('Связи NEXUS',treePanel('work'))+'</div></div></div>'
+  return '<div class="wk">'+btn('nav','‹ Аспекты','areas','link')+header+(w.walk<5?b('Walk','Продолжить настройку · '+(w.walk+1)+' из 5',String(w.walk),'foot'):'')+(w.templates.some(t=>t.offer&&t.offer<=d)?b('Templates','Пора запустить проект по шаблону','','foot'):'')+'<div class="seg">'+b('Date','Сегодня · '+fmt(D()),'0',!next?'on':'')+b('Date',fmt(nd),'1',next?'on':'')+'</div><br><div class="grid"><div>'+hero(d,a)+rail+(sat?details('sat','Итоги недели',week(d),true):'')+'</div><div class="main">'+sec('Направления',b('Add',I('plus',17)+' Задача','','link'))+directions(all,d)+doneList(a.filter(done))+b('Busy','Текучка · '+busyLabel(),'','foot')+'</div><div class="aside">'+sec('Проекты',b('NewProject','+ Проект','','link'))+(pc?wrap(pc):'')+(w.templates.length?b('Templates','Шаблоны проектов','','foot'):'')+sec('Проверки',b('NewCheck','+ Проверка','','link'))+reviews()+wrap(b('Study','Изучение материала','','foot')+b('Sign','Значимое событие','','foot')+btn('areaTools','Ещё · AEON','','foot'))+fold('Связи NEXUS',treePanel('work'))+'</div></div></div>'
  }
  function remind(t){if(t.reminder)return t.reminder;let d=t.due,n=t.estimate?(t.estimate<=30?1:t.estimate<150?3:5):2
  for(let j=0;j<90&&n;j++){d=shift(d,-1);if(mode(V(),d)!=='off')n--}return d}
@@ -103,18 +124,23 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  }
  function mount(){
   const c=document.getElementById('dust');if(c)stars(c,true)
-  document.querySelectorAll('.wk .plus,.wk .round,.wk .ico').forEach(e=>e.setAttribute('aria-label',({wkAdd:'Добавить поручение',wkCal:'Календарь',wkPrefs:'Настройки работы',wkMenu:'Действия'})[e.dataset.do]||'Действия'))
+  document.querySelectorAll('.wPick').forEach(el=>el.setAttribute('aria-expanded',String(el.dataset.id===picked)))
+  document.querySelectorAll('.wk .plus,.wk .round,.wk .ico').forEach(e=>e.setAttribute('aria-label',({wkAdd:'Добавить поручение',wkStats:'Статистика',wkCal:'Календарь',wkPrefs:'Настройки работы',wkMenu:'Действия'})[e.dataset.do]||'Действия'))
   if(c&&!W().walk&&!walk){walk=true;queueMicrotask(()=>{if(!document.querySelector('dialog[open]'))wizard(0)})}
  }
  function toggle(k){expanded=expanded===k?'':k;draw()
  if(expanded)requestAnimationFrame(()=>{let el=Array.from(document.querySelectorAll('.wk .wTask')).find(x=>x.dataset.id===k)?.parentElement
  if(el&&el.getBoundingClientRect().bottom>innerHeight-100)el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})})}
  A.wkToggle=toggle
- A.wkGroup=k=>{open.has(k)?open.delete(k):open.add(k);remember();draw()}
+ A.wkGroup=k=>{
+  if(groups().find(g=>g.id===k)?.parent)open.has(k)?open.delete(k):open.add(k)
+  else{picked=picked===k?null:k;open.add(k)}
+  remember();draw()
+ }
  A.wkDate=k=>{next=k==='1';expanded='';draw()}
  A.wkBack=()=>{subview='';draw()}
  A.wkLegacy=k=>A.done(k)
- A.wkJump=k=>{let t=get(k);if(!t)return;if(done(t))return A.event(fact(t).id);if(t.date>D()&&t.date!==nextDay(V(),D()))return A.wkCal(t.date);close();expanded=k;open.add(t.wGroup||'');open.add(cgroup(t)?.parent||'');subview='';next=t.date===nextDay(V(),D());nav('area','work');Array.from(document.querySelectorAll('.wTask')).find(x=>x.dataset.id===k)?.scrollIntoView({block:'center'})}
+ A.wkJump=k=>{let t=get(k);if(!t)return;if(done(t))return A.event(fact(t).id);if(t.date>D()&&t.date!==nextDay(V(),D()))return A.wkCal(t.date);close();expanded=k;picked=cgroup(t)?.parent||cgroup(t)?.id||'';open.add(picked);open.add(t.wGroup||'');open.add(cgroup(t)?.parent||'');subview='';next=t.date===nextDay(V(),D());nav('area','work');Array.from(document.querySelectorAll('.wTask')).find(x=>x.dataset.id===k)?.scrollIntoView({block:'center'})}
  function update(k,fn,feedback='',rev=false){let t=get(k);editable(t);commit(v=>fn(get(k,v),v),feedback,rev)}
  function setProgress(k,val){
   update(k,(t,v)=>{let r=data(t);val=Math.min(r.max,Math.max(0,+val));t.wCount=val;t.progress=Math.round(val*100/r.max);if(!val&& !fact(t)?.minutes){v.events=v.events.filter(e=>e.wRef!==k);t.workActive=false}else writeWork(v,t,fact(t)?.minutes||0,false)})
@@ -144,35 +170,70 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  function add(g='',date=actual(),t=null,project='',test=''){
   if(g==='@'){g='';date=D()}
   let old=t?.parent||project
-  modal(t?'Изменить задачу':'Новая задача',title('name',t?.title)+dateField('due',t?.due||'','Срок')+
-  fold('Подробности',dateField('date',t?.date||date,'Когда выполнить',true)+grselect(t?.wGroup||g)+
+  modal(t?'Изменить задачу':'Новая задача',title('name',t?.title)+grselect(t?.wGroup||g)+dateField('due',t?.due||'','Срок')+
+  select('Приоритет','priority',[['normal','Обычный'],['high','Высокий'],['urgent','Срочно']],t?.wPriority||'normal')+
+  '<p id="wPlanDate" class="hint"></p>'+
+  fold('Подробности',select('Тип срока','dueType',[['soft','Ориентир'],['hard','Строгий'],['exact','Точная дата'],['range','Период']],t?.dueType||'soft')+dateField('from',t?.dueType==='range'?t.wFrom:'','Начало периода')+
+   dateField('date',t?.date||date,'Когда выполнить',true)+
    select('Проект','parent',[['','Без проекта'],...projects().map(p=>[key(p),p.title])],old)+
    select('Проверка','test',[['','Без проверки'],...W().checks.map(c=>[c.id,c.name])],t?.test||test)+
-   select('Срок','dueType',[['soft','Ориентир'],['hard','Строгий'],['exact','Точная дата'],['range','Период']],t?.dueType||'soft')+dateField('from',t?.wFrom,'Начало периода')+
-   dateField('reminder',t?.reminder,'Напомнить заранее')+num('Оценка времени, мин','estimate',t?.estimate||'',1440)+
+   dateField('reminder',t?.reminder,'Напомнить в Работе')+num('Оценка времени, мин','estimate',t?.estimate||'',1440)+
    select('Источник','origin',[['','Без отметки'],['boss','Руководство'],['regular','Обязанность'],['self','Инициатива']],t?.wOrigin||'')+
    (t?'':select('Измерять прогресс','tracking',types,'one')+'<div id="wExtra"></div>'+select('Повтор','freq',[['','Один раз'],['daily','По рабочим дням'],['week','Раз в неделю'],['1','Раз в месяц'],['3','Раз в квартал'],['6','Раз в полгода'],['12','Раз в год']],'')+check('already','Уже выполнено')+num('Фактически затрачено, мин','tm','',1440))+
    textarea('note',t?.wNote||'','Заметка')+(!t?check('again','Сохранить и добавить ещё'):'')
   ),f=>{
-   if(!f.name.trim()||closed(getDay(V(),f.date)))throw Error('Нужно название и дата открытого или будущего дня.')
-   if(f.already&&f.date>D())throw Error('Для результата выберите сегодняшний день.')
+   if(!f.name.trim())throw Error('Введите название задачи.')
    if(f.dueType!=='soft'&&!f.due)throw Error('Укажите срок.')
-   if(f.dueType==='range'&&(!f.from||f.from>f.due))throw Error('Проверьте начало периода.')
-   if(f.dueType==='exact')f.date=f.due;if(f.dueType==='range'&&f.date<f.from)f.date=f.from
-   if(closed(getDay(V(),f.date))||f.already&&f.date>D())throw Error('Проверьте дату.')
+   if(f.dueType==='exact')f.date=f.due
+   if(f.dueType==='range'){
+    if(!f.from||f.from>f.due)throw Error('Начало периода должно быть не позже срока.')
+    if((f.date<f.from||f.date>f.due)&&!(t&&t.date===f.date&&t.wFrom===f.from&&t.due===f.due))throw Error('Дата выполнения должна приходиться на выбранный период.')
+   }else delete f.from
+   if(f.due&&f.due<f.date&&(!t||t.due!==f.due||f.date!==t.date))throw Error('Срок раньше даты выполнения. Проверьте месяц и год.')
+   if(!f.date||closed(getDay(V(),f.date))||f.date<D()&&f.date!==t?.date)throw Error('Выберите открытый или будущий день.')
+   if(f.reminder&&f.due&&f.reminder>f.due)throw Error('Напоминание позже срока. Проверьте даты.')
+   if(f.reminder&&f.reminder<D()&&f.reminder!==t?.reminder)throw Error('Дата напоминания уже прошла. Проверьте месяц и год.')
+   if(f.already&&f.date>D())throw Error('Для результата выберите сегодняшний день.')
    if(t&&fact(t)&&f.date!==t.date)throw Error('Для переноса начатого дела используйте «Отложить».')
    commit((v,w)=>{
     let a=t?get(t.id,v):makeTask(f.name.trim(),f.date,{wType:f.tracking,wMax:f.tracking==='num'?+f.max||10:undefined,wExplicit:true})
     let parent=f.parent||f.g||(t?.parent&&t.parent!==t.wGroup&&!projects().some(p=>key(p)===t.parent)?t.parent:undefined)
-    Object.assign(a,{title:f.name.trim(),wGroup:f.g,parent,wFrom:f.from,dueType:f.dueType,wStrict:f.dueType==='hard',wOrigin:f.origin,due:f.due||undefined,reminder:f.reminder,estimate:+f.estimate,wNote:f.note,date:f.date,test:f.test})
+    if(t&&a.date!==f.date){
+     const day=getDay(v,a.date)
+     if(day?.quest===a.id)delete day.quest
+    }
+    Object.assign(a,{title:f.name.trim(),wGroup:f.g,parent,wPriority:f.priority,wFrom:f.from,dueType:f.dueType,wStrict:f.dueType==='hard',wOrigin:f.origin,due:f.due||undefined,reminder:f.reminder,estimate:+f.estimate,wNote:f.note,date:f.date,test:f.test})
     if(!t){
      if(f.tracking==='steps'){a.steps=f.steps.split('\n').map(n=>n.trim()).filter(Boolean).map(name=>({name,ok:false}));if(!a.steps.length)throw Error('Введите этапы по одному на строку')}
      if(f.freq){a.series=id();w.series.push({id:a.series,title:a.title,g:f.g,start:f.date,freq:f.freq,strict:a.wStrict,example:structuredClone(a)})}
      v.tasks.push(a);if(f.already){a.unplanned=true;writeWork(v,a,+f.tm,true)}
     }
-    open.add(f.g);open.add(w.groups.find(x=>x.id===f.g)?.parent||'');expanded=''
+    picked=w.groups.find(x=>x.id===f.g)?.parent||f.g;open.add(picked);open.add(f.g);open.add(w.groups.find(x=>x.id===f.g)?.parent||'');expanded=''
    },'Сохранено');if(f.again)add(f.g,f.date,null,f.parent,f.test)
   })
+  const form=document.getElementById('form'),els=form.elements
+  let chosen=!!t&&t.date!==t.wFrom
+  const initialDate=els.date.value
+  function visible(el,yes){
+   if(!el)return
+   el.disabled=!yes
+   el.closest('label').hidden=!yes
+  }
+  function dates(){
+   const range=els.dueType.value==='range',exact=els.dueType.value==='exact'
+   visible(els.from,range)
+   visible(els.date,!exact)
+   visible(els.tm,!!els.already?.checked)
+   if(!range&&!chosen)els.date.value=initialDate
+   if(range&&els.from.value&&(!chosen||els.date.value<els.from.value)&&!(t&&t.wFrom===els.from.value&&t.date===els.date.value)){
+    els.date.value=els.from.value<D()?D():els.from.value
+   }
+   const k=exact?els.due.value:els.date.value
+   document.getElementById('wPlanDate').textContent=k?'В плане · '+fmt(k,'long')+' '+k.slice(0,4):'Укажите дату'
+  }
+  els.date.onchange=()=>{chosen=true;dates()}
+  for(const el of [els.dueType,els.from,els.due,els.already])if(el)el.onchange=dates
+  dates()
   let field=document.querySelector('#form select[name=tracking]')
   if(field)field.onchange=()=>document.getElementById('wExtra').innerHTML=field.value==='steps'?textarea('steps','','Каждый этап с новой строки'):field.value==='num'?num('Всего единиц','max',10,999,1,true):''
  }
@@ -183,6 +244,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  A.wkPin=k=>commit(v=>get(k,v).pin=!get(k,v).pin,'Порядок обновлён',true)
  A.wkRemove=k=>commit(v=>{let t=get(k,v);t.state='cancelled';let d=getDay(v,t.date);if(d?.quest===k)delete d.quest;if(t.wReport)v.workDesk.checks.find(c=>c.id===t.wReport).stage='speak'},'Задача отменена',true)
  function move(k,d,reason){
+  if(get(k).dueType==='range'&&get(k).wFrom>d)throw Error('Дата раньше начала периода.')
   if(closed(getDay(V(),d)))throw Error('Этот день уже закрыт')
   commit(v=>{let t=get(k,v)
    if(t.date!==d){
@@ -235,7 +297,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  A.wkRules=()=>modal('Регулярные обязанности',W().series.map(r=>wide('Rule',E(r.title)+(r.disabled?' · Возобновить':' · Приостановить'),r.id)).join('')+wide('Add','+ Добавить задачу')+btn('habits','Другие расписания','','secondary fill'))
  A.wkRule=k=>commit((v,w)=>{let r=w.series.find(r=>r.id===k);r.disabled=!r.disabled},'Расписание обновлено',true)
  function calendar(){
-  const d=date(cal),y=d.getFullYear(),m=d.getMonth(),off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),by=k=>tasks().filter(t=>[t.date,t.due,t.wControl].includes(k)),checks=k=>W().checks.filter(c=>c.date===k)
+  const d=date(cal),y=d.getFullYear(),m=d.getMonth(),off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),by=k=>tasks().filter(t=>[t.date,t.due,t.wControl,t.reminder,t.dueType==='range'&&t.wFrom].includes(k)),checks=k=>W().checks.filter(c=>c.date===k)
   let out=''
   for(let i=1;i<=days;i++){let k=cal.slice(0,8)+String(i).padStart(2,'0'),md=mode(V(),k)
    let hues=[...new Set(by(k).map(t=>color(cgroup(t)?.color)))]
@@ -311,14 +373,10 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  if(f.repeat)v.tasks.push(makeTask(('Повторить · '+f.name).slice(0,90),nextDay(v,D()),{study:true,studyIndex:0,wGroup:f.g,parent:f.g||undefined}))
  },'Записано'))
  A.wkRating=x=>{let [k,rating]=x.split('|');update(k,(t,v)=>{t.studyRating=rating;writeWork(v,t,fact(t)?.minutes||5,true);modalRepeat(v,t,[1,3,7,30,90],t.studyIndex);expanded=''},'Повторение учтено',true)}
- A.wkStats=()=>{close();subview='stats';draw()}
+ A.wkStats=()=>{close();subview='stats';draw();window.scrollTo(0,0)}
  A.wkPeriod=k=>{period=k;draw()}
  function stats(){
-  const [a,z]=bounds(D(),period),inRange=d=>d>=a&&d<=z&&d<=D(),ev=V().events.filter(e=>inRange(e.date)&&e.aspects[0]==='work'),ts=ev.filter(e=>e.task&&!e.wAgain),ds=V().days.filter(d=>inRange(d.date)&&(d.workPresent||d.workDuty||ev.some(e=>e.date===d.date&&e.kind==='activity')))
-  let due=ts.filter(e=>e.wStrict&&e.wDue)
-  let items=[['Отработано дней',ds.length],['Поручения',ts.length],['Проекты',ev.filter(e=>e.kind==='project'&&e.progress===100).length],['В срок',due.length?due.filter(e=>e.date<=e.wDue).length+' из '+due.length:'—'],['Инициативы',ts.filter(e=>e.wOrigin==='self').length],['Проверки',W().checks.filter(c=>c.stage==='done'&&inRange(c.finish)).length],['Командировки',V().intervals.filter(i=>i.context===2&&inRange(i.date)).length],['Опыт',ev.reduce((n,e)=>n+(M().paid.get(e.id)||0),0)+' XP'],['Награды',M().achievements.filter(e=>e.aspect==='work'&&inRange(e.date)).length]]
-  if(['month','year'].includes(period))items.push(['Дежурства',ev.filter(e=>e.wShift).length])
-  return sec('Статистика')+'<div class="seg">'+['week','month','quarter','year'].map((x,i)=>b('Period',['Неделя','Месяц','Квартал','Год'][i],x,x===period?'on':'')).join('')+'</div><br>'+wrap(items.map(([l,n])=>'<div class="foot">'+row(l,'<b>'+n+'</b>')+'</div>').join(''))
+  return sec('Статистика')+'<div class="seg">'+['week','month','quarter','year'].map((x,i)=>b('Period',['Неделя','Месяц','Квартал','Год'][i],x,x===period?'on':'')).join('')+'</div>'+analytics(V(),M(),D()>today()?today():D(),period,b,I,fold)
  }
  function closeFields(r){
   if(!V().workDesk||r.date<W().start)return ''
@@ -342,5 +400,5 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  try{let q=get(k);if(done(q))return toggle(k);if(dx<0)A.wkMenu(k);else if(data(q).type==='one'&&!q.wControl&&q.date===D())finish(k);else{expanded=k;draw()}}catch(x){fail(x)}}
  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)
  document.addEventListener('click',e=>{if(Date.now()<stop&&e.target.closest('.wk .wTask')){e.stopImmediatePropagation();e.preventDefault()}},true)
- return {page,horizon,mount,closeFields,collect,reset(){subview='';next=false},add}
+ return {page,horizon,mount,closeFields,collect,reset(){subview='';next=false;picked=null},add}
 }

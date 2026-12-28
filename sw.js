@@ -1,4 +1,4 @@
-const version = "20261228-coast-1"
+const version = "20261228-work-2"
 const resources = [
   "index.html",
   "nexus.html",
@@ -8,6 +8,7 @@ const resources = [
   "aeon.css",
   "celestial.css",
   "aeon.js", "work.js", "work-core.js", "work.css",
+  "work-view.js",
   "connections.js",
   "releases.js",
   "dawn.js",
