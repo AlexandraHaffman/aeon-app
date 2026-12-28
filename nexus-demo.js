@@ -132,11 +132,11 @@ $('source').onclick=()=>{
 }
 $('settings').onclick=()=>{
  panel('NEXUS 2.0','<p class="small">Пять лет вымышленной истории. Ползунок меняет месяц, «Полёт» приближает скопления по очереди.</p>'+sliders(space.opts)+
- ['Туманности','Подписи','Движение'].map((l,i)=>'<button class="row" data-toggle="'+['gas','labels','motion'][i]+'">'+l+'<span></span></button>').join(''))
+ ['Туманности','Подписи','Движение','Экономия заряда'].map((l,i)=>'<button class="row" data-toggle="'+['gas','labels','motion','economy'][i]+'">'+l+'<span></span></button>').join(''))
  tune(content,space)
  content.querySelectorAll('[data-toggle]').forEach(el=>{
   const k=el.dataset.toggle,refresh=()=>el.lastElementChild.textContent=space.opts[k]?'Вкл':'Выкл'
-  el.onclick=()=>{space.opts[k]=!space.opts[k];refresh();space.wake()};refresh()
+  el.onclick=()=>{space.opts[k]=!space.opts[k];refresh();if(k==='economy')space.resize();else space.wake()};refresh()
  })
 }
 $('space').onkeydown=e=>{

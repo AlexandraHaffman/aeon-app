@@ -269,12 +269,12 @@ function period(){
  init()
 }
 function settings(){
- show('NEXUS 2.0','<button class="secondary" id="future">Галактика через пять лет　↗</button>'+sliders(space.opts)+[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['lines','Подсветка связей']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
+ show('NEXUS 2.0','<button class="secondary" id="future">Галактика через пять лет　↗</button>'+sliders(space.opts)+[['labels','Подписи'],['gas','Туманности'],['motion','Плавное движение'],['economy','Экономия заряда'],['lines','Подсветка связей']].map(([k,name])=>'<button role="switch" class="row" data-pref="'+k+'" aria-checked="'+space.opts[k]+'"><span class="body">'+name+'</span><span class="toggle"></span></button>').join('')+
  '<button class="row" id="instructions">'+icon('help')+'Как управлять картой</button><details><summary>Копирование и импорт</summary><p class="small">Записей в этом браузере — '+personal.length+'. Автоматической синхронизации между устройствами нет.</p><button class="secondary" id="export">Сохранить всю историю AEON</button><button class="secondary" id="import">Импорт карты прежней версии</button></details><button class="secondary" id="fullSettings">Настройки AEON</button><input type="file" id="file" accept=".json,application/json" hidden><p id="status" role="status"></p>')
  content.querySelectorAll('[data-pref]').forEach(el=>el.onclick=()=>{
   const k=el.dataset.pref
   space.opts[k]=!space.opts[k];el.setAttribute('aria-checked',space.opts[k])
-  savePrefs();buttons();space.wake()
+  savePrefs();buttons();if(k==='economy')space.resize();else space.wake()
  })
  tune(content,space,savePrefs)
  click('future',()=>location.href='./nexus-demo.html')

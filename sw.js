@@ -1,4 +1,4 @@
-const version = "20261228-nexus-2"
+const version = "20261228-nexus-light"
 const resources = [
   "index.html",
   "nexus.html",
@@ -28,7 +28,7 @@ const resources = [
   "main.js",
   "rules.js",
   "space.js",
-  "cosmos.js", "stardust.js", "optics.js", "nexus-demo.js", "nexus-demo.html",
+  "cosmos.js", "aurora.js", "stardust.js", "optics.js", "nexus-demo.js", "nexus-demo.html",
   "ui.js",
   "visual.js",
   "assets/Manrope_400Regular.ttf",
