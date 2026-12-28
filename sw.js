@@ -1,4 +1,4 @@
-const version = "20261228-cost-fix-1"
+const version = "20261228-coast-1"
 const resources = [
   "index.html",
   "nexus.html",

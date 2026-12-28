@@ -362,7 +362,7 @@ const coast=(s,l)=>'assets/horizon-'+s+'-'+l+'.webp'
 const weatherLabel=(s,l)=>seasons[s]+' · '+lights[l]
 function coastPanorama(){
  const [s,l]=landscapeNow()
- return '<img class="coast" alt="" fetchpriority="high" src="'+coast(s,l)+'">'+act('landscapes',weatherLabel(s,l),'weather')
+ return '<img class="coast" alt="" fetchpriority="high" src="'+coast(s,l)+'">'
 }
 function relight(){
  const hero=document.querySelector('.hero.landscape')
@@ -374,7 +374,6 @@ function relight(){
  img.onload=()=>{
   if(!old.isConnected||coast(...landscapeNow())!==src)return
   old.replaceWith(img)
-  hero.querySelector('.weather').textContent=weatherLabel(s,l)
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    img.before(old);old.className='coast previous'
    img.animate([{opacity:0},{opacity:1}],1600).onfinish=()=>old.remove()
