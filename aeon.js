@@ -1,5 +1,5 @@
 import {systemProject,organize,releases} from './releases.js'
-import {charge,freeCost,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
+import {charge,freeCost,wordEntry,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
 import {workspace} from './work.js'
 import {carry,schedule,mode as workMode} from './work-core.js'
 import {signature,sealCard,drawSeal,explore,missingSeals} from './signature.js'
@@ -1095,7 +1095,11 @@ function bindCost(form,e){
   for(const el of $('costFields').querySelectorAll('input,textarea,select'))el.disabled=hidden
  }
  function suggest(){
-  if(!c){
+  if(!f.hasCost)return
+  if(!c&&!f.hasCost.checked){
+   $('costPick').replaceChildren()
+   $('costRecall').replaceChildren()
+  }else if(!c){
    const rows=db.events.filter(x=>freeCost(x)&&x.date===f.date.value)
    const prev=f.costId?.value||''
    $('costPick').innerHTML=rows.length?select('Платёж','costId',[['','Новый расход'],...rows.map(x=>[x.id,[x.time,rub(x.amount),x.title,x.note?.slice(0,40)].filter(Boolean).join(' · ')])],prev)+check('extraCost','Отдельный платёж при совпадении'):''
@@ -1287,6 +1291,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
  const kindField=form.elements.kind?.parentElement
  const typeField=form.elements.type?.parentElement
  const parentBlock=form.querySelector('.attach')
+ const costPanel=form.querySelector('.costBox'),linkedPayment=charge(db,e)
  const stash=new Map()
  function keepFields(){
   if(!specific.dataset.kind)return
@@ -1321,6 +1326,16 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
   const ty=form.elements.type?.value||type,k=form.elements.kind?.value||kind
   specific.dataset.kind=k+'/'+ty
   const activity=k==='activity'
+  if(costPanel&&!linkedPayment){
+   costPanel.querySelector('[name=hasCost]').checked=false
+   if(wordEntry(a,ty,k,t)||k==='topic'||primary){
+    costPanel.remove()
+   }else{
+    if(a==='home'||activity&&['craft','trip','show'].includes(ty))options.before(costPanel)
+    else options.append(costPanel)
+    form.elements.hasCost.onchange()
+   }
+  }
   const compact=activity&&(!!t||!['work','home'].includes(a))
   if(typeField){
    typeField.hidden=!activity

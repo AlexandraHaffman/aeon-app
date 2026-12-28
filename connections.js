@@ -1,7 +1,9 @@
 import {key} from './core.js'
 import {id} from './archive.js'
 import {expenseCats} from './rules.js'
-export const charge=(db,e)=>db.events.find(x=>x.costOf===e.id)
+// A draft without an id must never match an unlinked payment.
+export const charge=(db,e)=>e?.id?db.events.find(x=>x.type==='expense'&&x.costOf===e.id):undefined
+export const wordEntry=(a,type,kind,task)=>a==='art'&&kind==='activity'&&(type==='write'||!!task?.wordGoal)
 export const freeCost=e=>e.type==='expense'&&!e.costOf&&!e.task&&!e.license&&e.amount>0&&e.aspects[0]==='money'
 const norm=s=>s.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
 function service(s){
@@ -15,11 +17,14 @@ export function matches(e,c){
  return name.length>=4&&[c.title,c.note||''].some(s=>service(s)===name)
 }
 export function remember(db,title){
+ if(!service(title))return
  const byId=new Map(db.events.map(e=>[e.id,e]))
  return db.events.filter(c=>c.costOf&&service(byId.get(c.costOf)?.title||'')===service(title)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.time).localeCompare(String(a.time)))[0]
 }
 export function setCost(db,v,f){
+ if(!v?.id)throw Error('Для платежа нужна запись.')
  const old=charge(db,v)
+ if(!old&&wordEntry(v.aspects[0],v.type,v.kind,v.task&&db.tasks.find(t=>t.id===v.task)))return
  if(!f.hasCost){
   if(old){
    if(f.dropCost)db.events.splice(db.events.indexOf(old),1)
@@ -47,7 +52,7 @@ export function suggestions(db){
  for(const e of db.events){
   if(e.kind==='project'){byProject.set(key(e),e);continue}
   if(e.kind!=='activity'||e.aspects[0]==='money'||e.source!=='aeon'||e.timelineIds||e.wRef)continue
-  if(!charge(db,e)&&!db.tasks.some(t=>t.id===e.task&&t.countGoal)){
+  if(!wordEntry(e.aspects[0],e.type,e.kind,e.task&&db.tasks.find(t=>t.id===e.task))&&!charge(db,e)&&!db.tasks.some(t=>t.id===e.task&&t.countGoal)){
    const costs=db.events.filter(c=>freeCost(c)&&c.date===e.date&&matches(e,c))
    if(costs.length===1)list.push({event:e,cost:costs[0]})
   }
