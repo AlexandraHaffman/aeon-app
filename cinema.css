@@ -111,3 +111,22 @@
 .muChoice{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;color:inherit;border:0;border-bottom:1px solid #b1b8de33;background:none;text-align:left;overflow-wrap:anywhere}
 .muChoice .muSky{width:44px}
 @media(min-width:700px){.muHall{grid-template-columns:repeat(4,minmax(0,1fr))}.muSeat:is(:first-child,:last-child){grid-column:span 4;aspect-ratio:3.5}}
+.muHeading{gap:7px;flex-wrap:wrap}
+.muHeading h2{font-size:clamp(16px,4.8vw,22px)}
+.muHeading span{margin-right:auto;letter-spacing:0;font-size:13px}
+.muHeading .link{font-size:13px;padding:5px 0}
+.muHall{grid-template-columns:repeat(2,minmax(0,1fr))}
+.muHall .muSeat:first-child,.muHall .muSeat:last-child{grid-column:span 2;aspect-ratio:2.55}
+.muHall .muSeat:nth-child(2){grid-column:span 2;aspect-ratio:3.15;background:#0b152d;border-color:#a7dafa88;--foil:#bdeaff}
+.muSeat:nth-child(2) .muSky{inset:50% -2% auto auto;transform:translateY(-50%);width:59%;mask-image:linear-gradient(90deg,transparent,#000 32%)}
+.muSeat:nth-child(2) .muLabel{inset:13px 20px;width:65%}
+.muSeat:nth-child(2) strong{font-size:19px}
+.muTrio{position:relative;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:20px;overflow:hidden;border:1px solid #ffcfa17a;background:radial-gradient(ellipse at 50% 40%,#ffc17bba,transparent 25%),linear-gradient(90deg,#9b316855,#34208c33,#24769d69),url(assets/sky.webp) center/cover;aspect-ratio:1.68;min-height:188px}
+.muTrio .muPanorama{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px #ffae67);pointer-events:none}
+.muTrio em{position:absolute;top:7%;width:100%;text-align:center;letter-spacing:3px;color:#ffe5c7;font:12px Georgia,serif;pointer-events:none}
+.muWing{position:relative;display:flex;justify-content:center;align-items:flex-end;text-align:center;padding:0 3px 12px;color:#fff4e8;border:none;border-radius:0;background:linear-gradient(transparent 50%,#080b22ee 83%);font:clamp(14px,4vw,23px) Georgia,serif;overflow-wrap:anywhere}
+.muWing+.muWing{border-left:2px solid #060a1abc}
+.muWing strong{font-weight:400;line-height:1.12;min-height:2.24em;display:flex;align-items:center;justify-content:center}
+.muConfirm{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid #ffffff17;overflow-wrap:anywhere}
+.muConfirm b{color:#ebc9a1;min-width:24px}
+@media(min-width:720px){.muHall{grid-template-columns:repeat(6,minmax(0,1fr))}.muHall .muSeat{grid-column:span 2}.muHall .muSeat:nth-child(-n+2){grid-column:span 3;aspect-ratio:2}.muHall .muSeat:last-child{grid-column:span 6;aspect-ratio:4}.muTrio{aspect-ratio:2.6}}

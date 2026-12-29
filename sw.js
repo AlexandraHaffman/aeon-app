@@ -1,4 +1,4 @@
-const version = "20261229-music-3"
+const version = "20261229-music-4"
 const resources = [
   "index.html",
   "nexus.html",

@@ -58,9 +58,9 @@ export function verify(db){
  }
  if(db.artists!==undefined){
   const ranks=db.artists.map(x=>x?.rank).filter(Boolean)
-  if(new Set(ranks).size!==ranks.length||ranks.some(k=>!index(k,10)))bad()
+  if(new Set(ranks).size!==ranks.length||ranks.some(k=>!index(k,12)))bad()
   if(!Array.isArray(db.artists)||new Set(db.artists.map(x=>x?.id)).size!==db.artists.length||
-    db.artists.some(x=>!x||!token(x.id)||!text(x.name,96)||typeof x.favorite!=='boolean'||!['albums','tracks','note'].every(k=>text(x[k],1500))))bad()
+    db.artists.some(x=>!x||!token(x.id)||!text(x.name,96)||(x.edition!==undefined&&!text(x.edition,80))||typeof x.favorite!=='boolean'||!['albums','tracks','note'].every(k=>text(x[k],1500))))bad()
  }
  if(db.cinema!==undefined){
   if(!Array.isArray(db.cinema)||new Set(db.cinema.map(x=>x?.id)).size!==db.cinema.length)bad()

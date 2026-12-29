@@ -166,8 +166,8 @@ function sleeve(name,rank=0,large=false){
  let seed=2166136261
  for(const c of name.toLowerCase().trim())seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const kind=rank?rank-1:seed%24
- const hue=rank?[38,196,318,176,265,215,16,191,283,343][rank-1]:[182,195,219,245,268,292,326,352,25,40][Math.floor(rand()*10)]
+ const kind=rank?[0,1,2,3,4,5,6,7,8,9,17,14][rank-1]:seed%24
+ const hue=rank?[38,196,318,176,265,215,16,191,283,343,210,168][rank-1]:[182,195,219,245,268,292,326,352,25,40][Math.floor(rand()*10)]
  const canvas=document.createElement('canvas'),s=rank?480:large?320:132
  canvas.width=canvas.height=s
  const c=canvas.getContext('2d'),tau=Math.PI*2
@@ -274,36 +274,71 @@ function sleeve(name,rank=0,large=false){
 export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
  const pick=id=>items().find(x=>x.id===id)
-  function gallery(){
-  const ranked=items().filter(x=>x.rank)
-  return '<div class="muHeading"><h2>Моя десятка</h2><span>'+ranked.length+' / 10</span></div><div class="muHall">'+Array.from({length:10},(_,i)=>{
-   const n=i+1,x=ranked.find(a=>a.rank===n),num=String(n).padStart(2,'0')
-   const song=x&&(x.tracks?.trim().split('\n')[0]||songs().find(t=>t.by.includes(x.id))?.title)
-   return act('seat',sleeve(x?.name||'AEON',n)+'<span class="muLabel"><em>'+num+'</em><strong>'+E(x?.name||'Выбрать')+'</strong>'+(song?'<small>'+E(song)+'</small>':'')+'</span>'+(x?'':'<span class="muPlus">＋</span>'),'muSeat '+(x?'taken':'free'),String(n))
-  }).join('')+'</div>'
+ const place=n=>n>=3&&n<=5?3:n
+ const label=n=>place(n)+(n>=3&&n<=5?' · '+['слева','центр','справа'][n-3]:'')
+ function panorama(){
+  const waves=Array.from({length:11},(_,i)=>'<path d="M-5 '+(92+i*3)+' Q65 '+(30+i*5)+' 150 '+(96-i)+' T305 '+(92+i*3)+'" opacity="'+(.25+i*.055)+'"/>').join('')
+  const keys=Array.from({length:59},(_,i)=>{
+   const h=7+32*Math.pow(Math.sin(i*Math.PI/14),4)+8*Math.cos(i*4)
+   return '<path d="M'+(5+i*5)+' 132v-'+Math.round(h)+'" stroke-width="1.2"/>'
+  }).join('')
+  return '<svg class="muPanorama" aria-hidden="true" viewBox="0 0 300 178" preserveAspectRatio="none" fill="none" stroke="#ffe0bd" stroke-width=".55">'+
+   '<g opacity=".62">'+waves+keys+'</g><g transform="translate(150 70)"><circle r="39" stroke-dasharray=".6 2"/><circle r="35"/><circle r="30" fill="#12112b" stroke-width="1.4"/><circle r="25" opacity=".5"/><path fill="#fff3db" d="M0 -37 Q2 -2 17 0 Q2 2 0 37 Q-2 2 -17 0 Q-2 -2 0 -37Z"/></g>'+
+   [50,250].map(x=>'<g transform="translate('+x+' 71) scale('+(x===50?1:-1)+' 1)"><circle r="20" stroke-dasharray=".7 2"/><path fill="#ffe2bd" d="M5 -15 A16 16 0 1 0 5 15 A18 18 0 0 1 5 -15Z"/><path d="M0 -32V-19M0 19V31"/></g>').join('')+'</svg>'
  }
+ function gallery(){
+  const ranked=items().filter(x=>x.rank)
+  const seat=n=>{
+   const x=ranked.find(a=>a.rank===n),num=String(n).padStart(2,'0')
+   const song=x&&(x.edition||x.tracks?.trim().split('\n')[0]||songs().find(t=>t.by.includes(x.id))?.title)
+   const title='<strong>'+E(x?.name||'Выбрать')+'</strong>'
+   if(place(n)===3)return act('seat',title,'muWing',String(n))
+   return act('seat',sleeve(x?.name||'AEON',n)+'<span class="muLabel"><em>'+num+'</em>'+title+(song?'<small>'+E(song)+'</small>':'')+'</span>'+(x?'':'<span class="muPlus">＋</span>'),'muSeat '+(x?'taken':'free'),String(n))
+  }
+  return '<div class="muHeading"><h2>Мой пантеон</h2><span>'+ranked.length+' / 12</span>'+btn('muPaste','Вставить список','','link')+'</div><div class="muHall">'+seat(1)+seat(2)+
+   '<div class="muTrio">'+panorama()+'<em>03 · ТРИПТИХ</em>'+[3,4,5].map(seat).join('')+'</div>'+[6,7,8,9,10,11,12].map(seat).join('')+'</div>'
+ }
+ actions.muPaste=()=>modal('Мой пантеон','<label>12 исполнителей по порядку<textarea rows="9" name="names" required placeholder="По одному в строке"></textarea></label><p>Строки 3–5 разделят третье место. Для подписи укажите её после знака |.</p>',f=>{
+  const rows=f.names.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.split('|').map(v=>v.trim()))
+  if(rows.length!==12||rows.some(([name,edition,...rest])=>!name||name.length>96||edition?.length>80||rest.length)||new Set(rows.map(([name])=>norm(name))).size!==12)throw Error('Нужны 12 разных исполнителей, по одному в строке.')
+  const list=rows.map(([name,edition],i)=>{
+   const matches=items().filter(x=>norm(x.name)===norm(name))
+   if(matches.length>1)throw Error('В медиатеке есть одноимённые исполнители. Уточните названия.')
+   return {name,edition,rank:i+1,id:matches[0]?.id}
+  })
+  modal('Сохранить пантеон?',list.map(x=>'<div class="muConfirm"><b>'+place(x.rank)+'</b>'+E(x.name)+(x.edition?' · '+E(x.edition):'')+(x.id?'':' · новый')+'</div>').join('')+'<p>Текущая расстановка заменится. Песни и отметки останутся.</p>',()=>save(v=>{
+   v.artists??=[]
+   for(const a of v.artists)a.rank=0
+   for(const row of list){
+    let a=v.artists.find(t=>t.id===row.id)
+    if(!a){a={id:crypto.randomUUID(),name:row.name,albums:'',tracks:'',note:'',favorite:false};v.artists.push(a)}
+    a.rank=row.rank
+    if(row.edition!==undefined)a.edition=row.edition
+   }
+  },'Пантеон сохранён'),'Сохранить')
+ },'Проверить')
  actions.seat=k=>{
   const n=Number(k),old=items().find(a=>a.rank===n)
-  modal('Место № '+n,(old?btn('artist','Карточка · '+E(old.name),old.id,'secondary fill')+btn('vacate','Освободить место',k,'link'):'')+
+  modal('Место № '+label(n),(old?btn('artist','Карточка · '+E(old.name),old.id,'secondary fill')+btn('vacate','Освободить место',k,'link'):'')+
    '<input type="search" id="muFind" placeholder="Поиск исполнителя" aria-label="Поиск исполнителя"><div id="muMatches"></div>'+btn('newSeat','+ Новый исполнитель',k,'quiet fill'))
   const input=document.getElementById('muFind')
   function refresh(){
    const q=norm(input.value)
    const choices=items().filter(a=>a!==old&&norm(a.name).includes(q)).sort((a,b)=>Number(norm(b.name)===q)-Number(norm(a.name)===q)||a.name.localeCompare(b.name,'ru'))
-   document.getElementById('muMatches').innerHTML=choices.slice(0,20).map(a=>btn('place',sleeve(a.name)+E(a.name)+(a.rank?' · № '+a.rank:''),k+'|'+a.id,'muChoice')).join('')+(choices.length>20?'<p>Уточните имя, чтобы сузить поиск.</p>':!choices.length?'<p>Совпадений нет</p>':'')
+   document.getElementById('muMatches').innerHTML=choices.slice(0,20).map(a=>btn('place',sleeve(a.name)+E(a.name)+(a.rank?' · № '+label(a.rank):''),k+'|'+a.id,'muChoice')).join('')+(choices.length>20?'<p>Уточните имя, чтобы сузить поиск.</p>':!choices.length?'<p>Совпадений нет</p>':'')
   }
   input.oninput=refresh;refresh()
  }
  actions.newSeat=k=>actions.artist('',Number(k))
- actions.vacate=k=>modal('Освободить место № '+k+'?','Исполнитель и треки останутся в медиатеке.',()=>save(v=>{v.artists.find(a=>a.rank===Number(k)).rank=0},'Место свободно'),'Освободить')
+ actions.vacate=k=>modal('Освободить место № '+label(Number(k))+'?','Исполнитель и треки останутся в медиатеке.',()=>save(v=>{v.artists.find(a=>a.rank===Number(k)).rank=0},'Место свободно'),'Освободить')
  actions.place=value=>{
   const n=Number(value.split('|')[0]),id=value.slice(value.indexOf('|')+1),x=pick(id),old=items().find(a=>a.rank===n)
   const apply=()=>save(v=>{
    if(old)v.artists.find(a=>a.id===old.id).rank=x.rank||0
    v.artists.find(a=>a.id===id).rank=n
-  },'Десятка обновлена')
+  },'Пантеон обновлён')
   if(!old&&!x.rank)return apply()
-  modal('Изменить десятку?','<p>'+E(x.name)+' → № '+n+'</p>'+(old?'<p>'+E(old.name)+(x.rank?' → № '+x.rank:' останется в медиатеке без места в десятке.')+'</p>':'<p>Место № '+x.rank+' освободится.</p>'),apply,'Подтвердить')
+  modal('Изменить пантеон?','<p>'+E(x.name)+' → № '+label(n)+'</p>'+(old?'<p>'+E(old.name)+(x.rank?' → № '+label(x.rank):' останется в медиатеке вне пантеона.')+'</p>':'<p>Место № '+label(x.rank)+' освободится.</p>'),apply,'Подтвердить')
  }
  actions.artist=(id,slot=0)=>{
   const x=pick(id),related=songs().filter(t=>t.by.includes(id))
@@ -311,7 +346,8 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   modal(x?'Исполнитель':'Новый исполнитель','<div class="tmArt" id="artistCover">'+sleeve(x?.name||'AEON',0,true)+'</div>'+
    field('Исполнитель или группа','artistName',x?.name||'','text','maxlength="96" required placeholder="Название"')+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x?.favorite)+'</div>'+
-   select('Личная десятка','rank',[[0,'Без места'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||Number(slot)||0)+
+   select('Мой пантеон','rank',[[0,'Без места'],...Array.from({length:12},(_,i)=>[i+1,label(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||Number(slot)||0)+
+   field('Подпись в пантеоне','edition',x?.edition||'','text','maxlength="80"')+
    (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(t=>songRow(t,true)).join('')+'</details>':'')+
    notes('albums','Альбомы')+notes('tracks','Любимые песни')+notes('note','Впечатления')+
    (x&&!related.length?btn('artistRemove','Удалить карточку',id,'link'):''),
@@ -321,7 +357,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     if(items().some(t=>t.id!==id&&norm(t.name)===norm(name)))throw Error('Этот исполнитель уже в медиатеке.')
     const rank=Number(f.rank)
     if(rank&&items().some(t=>t.id!==id&&t.rank===rank))throw Error('Это место занято. Сначала нужно освободить его в карточке исполнителя.')
-    const record={rank,id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
+    const record={rank,edition:f.edition.trim(),id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
     save(v=>{
      v.artists=[record,...(v.artists||[]).filter(t=>t.id!==id)]
      if(x&&x.name!==name)for(const song of v.songs||[]){
@@ -366,7 +402,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  actions.musicImport=pack=>{
     const {added,tracks,skipped}=prepare(pack)
     if(!tracks.length)return modal('Музыка','Все треки уже в медиатеке.')
-    modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни добавятся без отметки «Любимые». Личная десятка, XP и история дней останутся без изменений.</p>',()=>{
+    modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни добавятся без отметки «Любимые». Мой пантеон, XP и история дней останутся без изменений.</p>',()=>{
      mode='songs';reset()
      save(v=>{v.artists=[...(v.artists||[]),...added];v.songs=[...(v.songs||[]),...tracks]},'Добавлено треков · '+tracks.length)
     },'Добавить в медиатеку')
@@ -440,7 +476,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     .map(x=>({...x,preview:first.get(x.id),n:counts.get(x.id)||0})).sort((a,b)=>mode==='top'?a.rank-b.rank:Number(b.favorite)-Number(a.favorite)||b.n-a.n||a.name.localeCompare(b.name,'ru'))
   }
   if(!list.length)return '<p>'+(mode==='top'&&!q?'Места с 1 по 10 выбираются вручную в карточках исполнителей. Количество песен на них не влияет.':'Нет совпадений. Можно изменить фильтр или добавить запись.')+'</p>'
-  const row=x=>act('artist',sleeve(x.name)+'<span class="muText"><b>'+(x.rank?'№ '+x.rank+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</b><small>'+E(x.preview||(x.albums||x.tracks).split('\n')[0]||'Карточка исполнителя')+'</small></span><span class="muCount">'+(x.n||'')+'</span>'+I('next'),'tmTile',x.id)
+  const row=x=>act('artist',sleeve(x.name)+'<span class="muText"><b>'+(x.rank?'№ '+label(x.rank)+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</b><small>'+E(x.preview||(x.albums||x.tracks).split('\n')[0]||'Карточка исполнителя')+'</small></span><span class="muCount">'+(x.n||'')+'</span>'+I('next'),'tmTile',x.id)
   return (query||onlyFav||onlyCheck?'<small>Найдено · '+list.length+'</small>':'')+'<div class="'+(mode==='songs'?'songList':'tmGrid')+'">'+list.slice(offset,limit).map(mode==='songs'?t=>songRow(t):row).join('')+'</div>'+(list.length>limit?btn('musicMore','Показать ещё','','secondary fill'):'')
  }
  function render(){document.getElementById('musicResults').innerHTML=results()}
@@ -451,7 +487,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  function page(){
   const tracks=songs(),favorites=tracks.filter(t=>t.favorite).length
   return '<div class="tmHero tmMusic"><span aria-hidden="true" class="muVinyl"></span><div><h1>Музыка</h1><p>Треков · '+tracks.length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('song',I('plus')+'Трек','','primary')+'</div></div>'+
-   '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Моя десятка']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
+   '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Мой пантеон']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
    (mode==='top'?gallery():
    '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="'+(mode==='songs'?'Название или исполнитель':'Исполнитель, альбом, песня')+'" value="'+E(query)+'"><div class="tmTabs muTools">'+
    (mode!=='top'?btn('musicFav','♡ Любимые · '+(mode==='songs'?favorites:items().filter(x=>x.favorite).length),'',onlyFav?'quiet active':'link'):'')+
