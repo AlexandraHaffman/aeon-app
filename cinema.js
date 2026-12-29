@@ -167,17 +167,19 @@ function sleeve(name,rank=0,large=false){
  for(const c of name.toLowerCase().trim())seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const kind=rank?[0,1,2,3,4,5,6,7,8,9,17,14][rank-1]:seed%24
- const hue=rank?[38,196,318,176,265,215,16,191,283,343,210,168][rank-1]:[182,195,219,245,268,292,326,352,25,40][Math.floor(rand()*10)]
+ const hue=rank?(rank===1?39:rank===2?223:239+6*Math.sin(rank*4)):[182,195,219,245,268,292,326,352,25,40][Math.floor(rand()*10)]
  const canvas=document.createElement('canvas'),s=rank?480:large?320:132
  canvas.width=canvas.height=s
  const c=canvas.getContext('2d'),tau=Math.PI*2
  c.scale(s/100,s/100)
- const ink='#06091c',tone=(l,d=0,a=1)=>'hsla('+(hue+d)+',85%,'+l+'%,'+a+')'
+ const ink='#06091c',tone=(l,d=0,a=1)=>rank
+  ? 'hsla('+(rank===1&&l<45?234:hue+d*.16)+','+(rank===1?48:42)+'%,'+(l<45?l*.7:l*.97)+'%,'+a+')'
+  : 'hsla('+(hue+d)+',85%,'+l+'%,'+a+')'
  function grad(g,...p){p.forEach((v,i)=>g.addColorStop(i/(p.length-1),v));return g}
  function disc(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
  function glow(x,y,r,d=0,a=.6){disc(x,y,r,grad(c.createRadialGradient(x,y,0,x,y,r),tone(82,d,a),tone(55,d,a*.36),tone(40,d,0)))}
  function line(points,color,w=.5){c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.strokeStyle=color;c.lineWidth=w;c.stroke()}
- function star(x,y,r){glow(x,y,r*3);line([[x-r,y],[x+r,y]],'#fff9',r*.09);line([[x,y-r*1.5],[x,y+r*1.5]],'#fff9',r*.09);disc(x,y,r*.2,'white')}
+ function star(x,y,r){if(rank)r*=.58;glow(x,y,r*3);line([[x-r,y],[x+r,y]],'#fff9',r*.09);line([[x,y-r*1.5],[x,y+r*1.5]],'#fff9',r*.09);disc(x,y,r*.2,'white')}
  const x=38+rand()*24,y=34+rand()*12,tilt=(rand()-.5)*1.3
  c.fillStyle=grad(c.createLinearGradient(0,0,25,100),ink,tone(22),tone(10,36));c.fillRect(0,0,100,100)
  for(let i=0;i<8;i++)glow(rand()*100,rand()*100,10+rand()*50,rand()*80-40,.21)
@@ -260,7 +262,7 @@ function sleeve(name,rank=0,large=false){
   if(kind===22)hills(75)
   break}
  case 9:case 23:
-  glow(x,52,55);disc(x,52,32,grad(c.createLinearGradient(0,20,0,84),'#fff7dd',tone(64),tone(43,38)))
+  glow(x,52,55);disc(x,52,32,grad(c.createLinearGradient(0,20,0,84),rank?'#dce4ff':'#fff7dd',tone(64),tone(43,38)))
   for(let i=0;i<10;i++)line([[0,50+i*4],[100,50+i*4]],tone(16,32),.6+i*.3)
   if(kind===23)hills(64)
   else for(let i=-6;i<=6;i++)line([[50+i*5,78],[50+i*18,100]],tone(78,35),.45)
@@ -295,7 +297,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
    if(place(n)===3)return act('seat',title,'muWing',String(n))
    return act('seat',sleeve(x?.name||'AEON',n)+'<span class="muLabel"><em>'+num+'</em>'+title+(song?'<small>'+E(song)+'</small>':'')+'</span>'+(x?'':'<span class="muPlus">＋</span>'),'muSeat '+(x?'taken':'free'),String(n))
   }
-  return '<div class="muHeading"><h2>Мой пантеон</h2><span>'+ranked.length+' / 12</span>'+btn('muPaste','Вставить список','','link')+'</div><div class="muHall">'+seat(1)+seat(2)+
+  return '<div class="muHeading"><h2>Мой пантеон</h2><span>'+ranked.length+' / 12</span>'+btn('muPaste',ranked.length?'Изменить список':'Вставить список','','link')+'</div><div class="muHall">'+seat(1)+seat(2)+
    '<div class="muTrio">'+panorama()+'<em>03 · ТРИПТИХ</em>'+[3,4,5].map(seat).join('')+'</div>'+[6,7,8,9,10,11,12].map(seat).join('')+'</div>'
  }
  actions.muPaste=()=>modal('Мой пантеон','<label>12 исполнителей по порядку<textarea rows="9" name="names" required placeholder="По одному в строке"></textarea></label><p>Строки 3–5 разделят третье место. Для подписи укажите её после знака |.</p>',f=>{

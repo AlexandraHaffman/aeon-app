@@ -98,7 +98,7 @@
 .muSeat:is(:first-child,:last-child){background:radial-gradient(ellipse at 70% 50%,#473255,transparent 72%),#0b1027}
 .muSeat:is(:first-child,:last-child):before{background:linear-gradient(90deg,#090e23bb,transparent 85%)}
 .muLabel{position:absolute;inset:13px 15px;display:flex;flex-direction:column;justify-content:flex-end;text-shadow:0 2px 7px #030517}
-.muLabel em{color:var(--foil);font:italic 27px Georgia,serif;margin-bottom:auto}
+.muLabel em{color:var(--foil);font:500 19px Manrope,sans-serif;letter-spacing:1px;margin-bottom:auto}
 .muLabel em:after{content:' ✦';font:12px Georgia;vertical-align:middle}
 .muLabel strong,.muLabel small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
 .muLabel small{color:#c8d1ea;font-size:12px;margin-top:3px}
@@ -121,12 +121,19 @@
 .muSeat:nth-child(2) .muSky{inset:50% -2% auto auto;transform:translateY(-50%);width:59%;mask-image:linear-gradient(90deg,transparent,#000 32%)}
 .muSeat:nth-child(2) .muLabel{inset:13px 20px;width:65%}
 .muSeat:nth-child(2) strong{font-size:19px}
-.muTrio{position:relative;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:20px;overflow:hidden;border:1px solid #ffcfa17a;background:radial-gradient(ellipse at 50% 40%,#ffc17bba,transparent 25%),linear-gradient(90deg,#9b316855,#34208c33,#24769d69),url(assets/sky.webp) center/cover;aspect-ratio:1.68;min-height:188px}
+.muTrio{position:relative;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:20px;overflow:hidden;border:1px solid #c8bcf55e;background:radial-gradient(ellipse at 50% 40%,#e6cbac91,transparent 25%),linear-gradient(90deg,#30296566,#12133944,#26376666),url(assets/sky.webp) center/cover;aspect-ratio:1.68;min-height:188px}
 .muTrio .muPanorama{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px #ffae67);pointer-events:none}
 .muTrio em{position:absolute;top:7%;width:100%;text-align:center;letter-spacing:3px;color:#ffe5c7;font:12px Georgia,serif;pointer-events:none}
-.muWing{position:relative;display:flex;justify-content:center;align-items:flex-end;text-align:center;padding:0 3px 12px;color:#fff4e8;border:none;border-radius:0;background:linear-gradient(transparent 50%,#080b22ee 83%);font:clamp(14px,4vw,23px) Georgia,serif;overflow-wrap:anywhere}
+.muWing{position:relative;display:flex;justify-content:center;align-items:flex-end;text-align:center;padding:0 3px 12px;color:#fff4e8;border:none;border-radius:0;background:linear-gradient(transparent 50%,#080b22ee 83%);font:clamp(13px,3.8vw,22px) Manrope,sans-serif;overflow-wrap:anywhere}
 .muWing+.muWing{border-left:2px solid #060a1abc}
 .muWing strong{font-weight:400;line-height:1.12;min-height:2.24em;display:flex;align-items:center;justify-content:center}
 .muConfirm{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid #ffffff17;overflow-wrap:anywhere}
 .muConfirm b{color:#ebc9a1;min-width:24px}
 @media(min-width:720px){.muHall{grid-template-columns:repeat(6,minmax(0,1fr))}.muHall .muSeat{grid-column:span 2}.muHall .muSeat:nth-child(-n+2){grid-column:span 3;aspect-ratio:2}.muHall .muSeat:last-child{grid-column:span 6;aspect-ratio:4}.muTrio{aspect-ratio:2.6}}
+
+.muHall .muSeat:last-child{--foil:#cedaff;border-color:#aebaf24d}
+.muHall .muSeat:is(:first-child,:nth-child(2),:last-child) em{font-size:22px}
+.muSeat:before{background:linear-gradient(180deg,#070d2799,transparent 35%,#090f27aa 61%,#080d23 98%)}
+.muHeading .link{font-weight:400;color:#b9b8de}
+.muTrio em{font-family:inherit;font-size:11px}
+.muWing strong{font-weight:600;color:#edf0ff}
