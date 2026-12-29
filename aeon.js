@@ -1,4 +1,4 @@
-import {cinema} from './cinema.js'
+import {cinema,artists} from './cinema.js'
 import {systemProject,organize,releases} from './releases.js'
 import {charge,freeCost,wordEntry,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
 import {workspace} from './work.js'
@@ -566,7 +566,7 @@ const directory=[
  ['planSpanish','calendar','Испанский на сегодня','Добавить в план','','испанский язык расписание'],
  ['newTopic','book','Языковой профиль','Создать в Познании','learn','база слов словарь язык'],
  ['nap','moon','Дневной сон','Отдых','','дремать восстановление'],
- ['nav','book','Медиатека','Отдых','cinema','кино фильм сериал tmdb'],
+ ['nav','book','Медиатека','Отдых','cinema','кино фильм сериал tmdb музыка группа исполнитель'],
  ...aspects.map(a=>['area','grid',a.name,a.desc,a.id,quickLabels[a.id]+' '+Object.values(types[a.id]).join(' ')]),
  ...Object.entries(types).flatMap(([a,group])=>Object.entries(group).filter(([id])=>!['strength','run','spanish','write','post'].includes(id)).map(([id,name])=>['entry','plus',name,A[a].name,a+'/'+id,'записать '+(id==='expense'?'покупка потратила':'')]))
 ]
@@ -1048,7 +1048,7 @@ actions.napTime=n=>{
 actions.restFun=()=>modal('Цифровой отдых',Object.entries(fun).map(([k,v])=>cardLink('entry',I('plus'),v,'','rest/'+k)).join(''))
 actions.restLog=()=>modal('Отдых · '+todayLabel(selected),
  cardLink('nap',I('moon'),'Дневной сон',day.day?sleepInfo(day.day):'Сначала укажи состояние дня')+
- cardLink('nav',I('book'),'Кино и сериалы','Открыть медиатеку','cinema')+
+ cardLink('nav',I('book'),'Медиатека','Кино, сериалы и музыка','cinema')+
  cardLink('entry',I('horizon'),'Свободное время','Прогулка, встреча, восстановление','rest/leisure')+
  cardLink('entry',I('orbit'),'Поездка','','rest/trip')+
  cardLink('entry',I('xp'),'Концерт или спектакль','','rest/show')+
@@ -2096,7 +2096,8 @@ function panorama(a,week,todayEvents,monthEvents){
   '<div class="trackStatus"><small>'+caption+'</small><b>'+E(value)+'</b></div>'+
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
-const movies=cinema({actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
+const musicPage=artists({I,items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
+const movies=cinema({music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
  if(area==='work')return desk.page()
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()

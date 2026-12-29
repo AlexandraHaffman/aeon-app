@@ -49,3 +49,11 @@
 .tmFan i{display:none}
 .tmTabs{flex-wrap:wrap;justify-content:center}
 @media(max-width:540px){.tmTabs button{flex:1 0 23%;padding:6px 4px;white-space:nowrap;min-width:max-content}}
+.tmModes{display:flex;gap:5px;margin:16px 0;border-radius:16px;background:#0a1128;border:1px solid #a2adff33;padding:4px}
+.tmModes button{flex:1;font-size:14px}
+.tmModes .quiet{background:#343365;color:white}
+.tmArt{display:block;overflow:hidden;border-radius:16px}
+.tmSleeve{display:block;width:100%;height:auto;background:radial-gradient(circle,hsl(var(--h) 90% 75% / .58),transparent 23%,hsl(var(--h) 94% 65% / .19),transparent 70%),url(assets/veil.webp) center/cover}
+.tmMusic{background:#0c1430}
+.tmMusic .tmSleeve{position:absolute;right:-24px;top:50%;transform:translateY(-50%);width:230px;height:230px;z-index:-2}
+#artistCover{width:138px;margin:auto}

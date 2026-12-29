@@ -41,6 +41,10 @@ export function verify(db){
   if(l.visible.some(k=>!seen.has(k))||l.pending.some(r=>!seen.has(r.id)))bad()
   if(l.last&&(!okDate(l.last.date)||!Number.isSafeInteger(l.last.n)))bad()
  }
+ if(db.artists!==undefined){
+  if(!Array.isArray(db.artists)||new Set(db.artists.map(x=>x?.id)).size!==db.artists.length||
+    db.artists.some(x=>!x||!token(x.id)||!text(x.name,96)||typeof x.favorite!=='boolean'||!['albums','tracks','note'].every(k=>text(x[k],1500))))bad()
+ }
  if(db.cinema!==undefined){
   if(!Array.isArray(db.cinema)||new Set(db.cinema.map(x=>x?.id)).size!==db.cinema.length)bad()
   for(const x of db.cinema){
@@ -152,14 +156,14 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
- if(right.cinema){
-  const records=new Map((db.cinema||[]).map(x=>[x.id,x]))
-  for(const x of right.cinema){
+ for(const shelf of ['cinema','artists'])if(right[shelf]){
+  const records=new Map((db[shelf]||[]).map(x=>[x.id,x]))
+  for(const x of right[shelf]){
    const old=records.get(x.id)
    if(!old)records.set(x.id,x)
-   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные медиатеки для «'+old.title+'». Выберите одну копию для восстановления.')
+   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные медиатеки для «'+ (old.title||old.name)+'». Выберите одну копию для восстановления.')
   }
-  db.cinema=[...records.values()]
+  db[shelf]=[...records.values()]
  }
  if(right.signatures)db.signatures={...right.signatures,...db.signatures}
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
