@@ -158,22 +158,25 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
  return {page,preview}
 }
 
-// Deterministic line art, generated locally from the artist's name.
+// Small, deterministic sleeves. No network, animations or stored image data.
 function sleeve(name){
- let seed=13
- for(const ch of name)seed=(Math.imul(seed,31)+ch.codePointAt(0))>>>0
- const n=3+seed%7,phase=seed%103,h=192+seed%107
- let lines=''
- for(let j=0;j<16;j++){
-  let d=''
-  for(let i=0;i<121;i++){
-   const a=i*Math.PI/60
-   const radius=51+j*1.85+12*Math.cos(n*a+phase+j*.13)+6*Math.sin(a*3-j*.21)
-   d+=(i?'L':'M')+(100+radius*Math.cos(a)).toFixed(1)+' '+(100+radius*Math.sin(a)).toFixed(1)
-  }
-  lines+='<path stroke="hsl('+(h+j*2)+' 88% '+(66+j)+'%)" d="'+d+'Z"/>'
+ let seed=2166136261
+ for(const c of name)seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const hue=[205,260,226,314,178,38,243,345,193][Math.floor(rand()*9)]
+ const x=27+Math.round(rand()*46),y=23+Math.round(rand()*28),r=13+Math.round(rand()*20)
+ const eclipse=rand()>.5
+ let sky='',land=''
+ for(let i=0;i<24;i++)sky+='<circle cx="'+Math.floor(rand()*100)+'" cy="'+Math.floor(rand()*70)+'" r="'+(rand()>.9?1.1:.43)+'"/>'
+ for(let i=0;i<4;i++){
+  const h=57+i*9,phase=rand()*6
+  let d='M0 100'
+  for(let j=0;j<=100;j+=2)d+='L'+j+' '+Math.round(h+10*Math.sin(phase+j/18)+rand()*6)
+  land+='<path d="'+d+'V100Z" fill="hsl('+hue+' 36% '+(35-9*i)+'%)" opacity=".91"/>'
  }
- return '<svg aria-hidden="true" viewBox="0 0 200 200" class="tmSleeve" style="--h:'+h+'"><g stroke-width=".8" fill="none" opacity=".8">'+lines+'</g><circle cx="100" cy="100" r="26" fill="none" stroke="#fff6" stroke-width=".65"/><path fill="#f3f7ff" d="M100 79Q101 98 114 100Q101 102 100 121Q99 102 86 100Q99 98 100 79"/></svg>'
+ return '<svg class="muSky" viewBox="0 0 100 100" aria-hidden="true" style="--h:'+hue+';--x:'+x+'%;--y:'+y+'%"><g fill="#fff">'+sky+'</g><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="hsl('+hue+' 84% 88%)"/>'+
+  (eclipse?'<circle cx="'+(x+3)+'" cy="'+(y-2)+'" r="'+(r-.6)+'" fill="#12152e"/>':'')+
+  (rand()>.48?'<ellipse cx="'+x+'" cy="'+y+'" rx="'+(r*1.65)+'" ry="5" transform="rotate(-25 '+x+' '+y+')" stroke="#fffe" fill="none"/>':'')+land+'</svg>'
 }
 export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
@@ -185,7 +188,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
    field('Исполнитель или группа','artistName',x?.name||'','text','maxlength="96" required placeholder="Название"')+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x?.favorite)+'</div>'+
    select('Личная десятка','rank',[[0,'Без места'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||0)+
-   (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(songRow).join('')+'</details>':'')+
+   (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(t=>songRow(t,true)).join('')+'</details>':'')+
    notes('albums','Альбомы')+notes('tracks','Любимые песни')+notes('note','Впечатления')+
    (x&&!related.length?btn('artistRemove','Удалить карточку',id,'link'):''),
    f=>{
@@ -231,40 +234,39 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     }
     return names.get(k)
    })
-   tracks.push({id:crypto.randomUUID(),title:x.title.trim(),credits:x.credits.trim(),by:[...new Set(by)],origin,review:!!x.review,favorite:true})
+   tracks.push({id:crypto.randomUUID(),title:x.title.trim(),credits:x.credits.trim(),by:[...new Set(by)],origin,review:!!x.review,favorite:false,manualStars:true})
    hashes.add(key);known.add(origin)
   }
   return {added,tracks,skipped:pack.tracks.length-tracks.length}
  }
- actions.musicImport=()=>{
-  modal('Импорт музыки','<p>Выбрать файл коллекции AEON из Яндекс Музыки. Записи обрабатываются на этом устройстве.</p><input type="file" id="songFile" accept=".json,application/json"><p id="fileStatus" role="status"></p>')
-  const input=document.getElementById('songFile'),status=document.getElementById('fileStatus')
-  input.onchange=async()=>{
-   const file=input.files[0]
-   if(!file)return
-   input.disabled=true
-   try{
-    if(file.size>4000000)throw Error('Размер файла превышает 4 МБ.')
-    const {added,tracks,skipped}=prepare(JSON.parse(await file.text()))
-    if(!input.isConnected||!input.closest('dialog').open)return
-    if(!tracks.length){status.textContent='Все треки уже в медиатеке.';return}
-    modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни попадут в избранное. Личная десятка, XP и история дней останутся без изменений.</p>',()=>{
+ actions.musicImport=pack=>{
+    const {added,tracks,skipped}=prepare(pack)
+    if(!tracks.length)return modal('Музыка','Все треки уже в медиатеке.')
+    modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни добавятся без отметки «Любимые». Личная десятка, XP и история дней останутся без изменений.</p>',()=>{
      mode='songs';reset()
      save(v=>{v.artists=[...(v.artists||[]),...added];v.songs=[...(v.songs||[]),...tracks]},'Добавлено треков · '+tracks.length)
     },'Добавить в медиатеку')
-   }catch(e){status.textContent=e instanceof SyntaxError?'Не удалось прочитать JSON.':e.message}
-   finally{input.disabled=false}
-  }
  }
- function songRow(t){
-  return act('song','<span><b>'+E(t.title)+'</b><small>'+E(t.credits)+'</small></span><i>'+(t.review?'◇ ':'')+(t.favorite?'♥':'›')+'</i>','songRow',t.id)
+ function songRow(t,compact=false){
+  const content='<span class="muText"><b>'+E(t.title)+'</b><small>'+E(t.credits)+'</small></span>'+(t.review?'<span class="muReview" aria-label="Проверить">◇</span>':'')
+  if(compact)return act('song',content,'songRow',t.id)
+  return '<div class="muSong">'+act('song',sleeve(t.credits)+content,'songRow',t.id)+
+   '<button type="button" class="muHeart" data-do="musicHeart" data-id="'+E(t.id)+'" aria-label="Любимый трек · '+E(t.title)+'" aria-pressed="'+t.favorite+'"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 21C9 18 2 14 2 8.3A5.4 5.4 0 0 1 12 5.4A5.4 5.4 0 0 1 22 8.3C22 14 15 18 12 21Z" stroke="currentColor" stroke-width="1.5"/></svg></button></div>'
+ }
+ actions.musicHeart=id=>{
+  const y=window.scrollY
+  save(v=>{
+   const t=v.songs.find(s=>s.id===id)
+   t.favorite=!t.favorite;t.manualStars=true
+  })
+  window.scrollTo(0,y)
  }
  actions.song=id=>{
   const x=songs().find(t=>t.id===id)
   modal(x?'Карточка трека':'Новый трек',(x?'<small>'+E(x.origin)+'</small>':'')+
    field('Название','title',x?.title||'','text','required maxlength="250"')+
    field('Исполнители через запятую','credits',x?.credits||'','text','required maxlength="500"')+
-   check('favorite','♥ В любимых',x?.favorite??true)+check('review','Требует проверки',x?.review)+
+   check('favorite','♥ В любимых',x?.favorite??false)+check('review','Требует проверки',x?.review)+
    (x?btn('deleteSong','Удалить трек',id,'link'):''),f=>{
     const title=f.title.trim(),credits=f.credits.trim()
     if(!title||!credits)throw Error('Не указано название или исполнитель.')
@@ -277,7 +279,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
      return a.id
     })
     if(!by.length)throw Error('Не указан исполнитель.')
-    const row={title,credits,by:[...new Set(by)],id:x?.id||crypto.randomUUID(),favorite:!!f.favorite,review:!!f.review,origin:x?.origin||'Добавлено вручную'}
+    const row={title,credits,by:[...new Set(by)],id:x?.id||crypto.randomUUID(),favorite:!!f.favorite,manualStars:true,review:!!f.review,origin:x?.origin||'Добавлено вручную'}
     save(v=>{
      v.artists=[...(v.artists||[]),...added]
      v.songs=x?v.songs.map(t=>t.id===id?row:t):[row,...(v.songs||[])]
@@ -290,7 +292,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  actions.musicFav=()=>{onlyFav=!onlyFav;limit=18;draw()}
  actions.musicVerify=()=>{onlyCheck=!onlyCheck;limit=18;draw()}
  actions.musicMore=()=>{
-  const existing=document.querySelectorAll('#musicResults .tmTile, #musicResults .songRow').length
+  const existing=document.querySelectorAll('#musicResults .tmTile, #musicResults .muSong').length
   limit+=mode==='songs'?50:18
   const grid=document.querySelector('#musicResults .tmGrid, #musicResults .songList')
   const temp=document.createElement('template')
@@ -304,17 +306,18 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   if(mode==='songs'){
    list=songs().filter(t=>(!onlyFav||t.favorite)&&(!onlyCheck||t.review)&&norm(t.title+' '+t.credits).includes(q))
   }else{
-   const counts=new Map(),matches=new Set()
+   const first=new Map(),counts=new Map(),matches=new Set()
    for(const t of songs())for(const k of t.by){
+    if(!first.has(k))first.set(k,t.title)
     counts.set(k,(counts.get(k)||0)+1)
     if(q&&norm(t.title).includes(q))matches.add(k)
    }
    list=items().filter(x=>(mode!=='top'||x.rank)&&(!onlyFav||x.favorite)&&(matches.has(x.id)||norm([x.name,x.tracks,x.albums].join(' ')).includes(q)))
-    .map(x=>({...x,n:counts.get(x.id)||0})).sort((a,b)=>mode==='top'?a.rank-b.rank:Number(b.favorite)-Number(a.favorite)||b.n-a.n||a.name.localeCompare(b.name,'ru'))
+    .map(x=>({...x,preview:first.get(x.id),n:counts.get(x.id)||0})).sort((a,b)=>mode==='top'?a.rank-b.rank:Number(b.favorite)-Number(a.favorite)||b.n-a.n||a.name.localeCompare(b.name,'ru'))
   }
   if(!list.length)return '<p>'+(mode==='top'&&!q?'Места с 1 по 10 выбираются вручную в карточках исполнителей. Количество песен на них не влияет.':'Нет совпадений. Можно изменить фильтр или добавить запись.')+'</p>'
-  const row=x=>act('artist','<span class="tmArt">'+sleeve(x.name)+'</span><strong>'+(x.rank?'№ '+x.rank+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</strong><small>'+(x.n?'Треков · '+x.n:E((x.albums||x.tracks).split('\n')[0].slice(0,60)))+'</small>','tmTile',x.id)
-  return '<small>Найдено · '+list.length+'</small><div class="'+(mode==='songs'?'songList':'tmGrid')+'">'+list.slice(offset,limit).map(mode==='songs'?songRow:row).join('')+'</div>'+(list.length>limit?btn('musicMore','Показать ещё','','secondary fill'):'')
+  const row=x=>act('artist',sleeve(x.name)+'<span class="muText"><b>'+(x.rank?'№ '+x.rank+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</b><small>'+E(x.preview||(x.albums||x.tracks).split('\n')[0]||'Карточка исполнителя')+'</small></span><span class="muCount">'+(x.n||'')+'</span>'+I('next'),'tmTile',x.id)
+  return (query||onlyFav||onlyCheck?'<small>Найдено · '+list.length+'</small>':'')+'<div class="'+(mode==='songs'?'songList':'tmGrid')+'">'+list.slice(offset,limit).map(mode==='songs'?t=>songRow(t):row).join('')+'</div>'+(list.length>limit?btn('musicMore','Показать ещё','','secondary fill'):'')
  }
  function render(){document.getElementById('musicResults').innerHTML=results()}
  document.addEventListener('input',e=>{
@@ -322,12 +325,12 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   query=e.target.value;limit=18;render()
  })
  function page(){
-  const hero=items().find(x=>x.rank===1)||items().find(x=>x.favorite)
-  return '<div class="tmHero tmMusic">'+sleeve(hero?.name||'AEON')+'<div><h1>Музыка</h1><p>Треков · '+songs().length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('musicImport','Импорт из файла','','primary')+'</div></div>'+
+  const tracks=songs(),favorites=tracks.filter(t=>t.favorite).length
+  return '<div class="tmHero tmMusic"><span aria-hidden="true" class="muVinyl"></span><div><h1>Музыка</h1><p>Треков · '+tracks.length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('song',I('plus')+'Трек','','primary')+'</div></div>'+
    '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Моя десятка']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
-   '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="Исполнитель, альбом, песня" value="'+E(query)+'"><div class="tmTabs">'+
-   (mode!=='top'?btn('musicFav','♥ Любимые','',onlyFav?'quiet active':'link'):'')+
-   (mode==='songs'?btn('musicVerify','◇ Проверить','',onlyCheck?'quiet active':'link')+btn('song','+ Трек','','quiet'):btn('artist','+ Исполнитель','','quiet'))+'</div><div id="musicResults">'+results()+'</div>'
+   '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="'+(mode==='songs'?'Название или исполнитель':'Исполнитель, альбом, песня')+'" value="'+E(query)+'"><div class="tmTabs muTools">'+
+   (mode!=='top'?btn('musicFav','♡ Любимые · '+(mode==='songs'?favorites:items().filter(x=>x.favorite).length),'',onlyFav?'quiet active':'link'):'')+
+   (mode==='songs'?btn('musicVerify','◇ Проверить · '+tracks.filter(t=>t.review).length,'',onlyCheck?'quiet active':'link'):btn('artist','+ Исполнитель','','quiet'))+'</div><div id="musicResults">'+results()+'</div>'
  }
  return page
 }

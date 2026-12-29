@@ -146,11 +146,17 @@ export function verify(db){
 
 export function decode(data){
  if(data?.app==='aeon-nexus')return verify(empty(unpack(data)))
- return verify(data)
+ const db=verify(data)
+ // Older Yandex imports marked every song as a favorite automatically.
+ for(const t of db.songs||[])if(t.origin.startsWith('Яндекс Музыка · ')&&t.manualStars!==true){
+  t.favorite=false
+  t.manualStars=true
+ }
+ return db
 }
 export function read(storage=localStorage){
  const raw=storage.getItem(dbKey)
- if(raw!=null)return verify(JSON.parse(raw))
+ if(raw!=null)return decode(JSON.parse(raw))
  const old=storage.getItem(oldKey)
  return old==null?empty():decode(JSON.parse(old))
 }

@@ -2644,6 +2644,7 @@ actions.import=()=>{
   try{
    const input=file.files[0];if(!input)return
    const raw=JSON.parse(await input.text())
+   if(raw?.app==='aeon-music')return actions.musicImport(raw)
    if(raw.app==='aeon-structure'){
     const result=arrange(db,raw)
     const revision=db.revision
