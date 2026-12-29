@@ -41,6 +41,14 @@ export function verify(db){
   if(l.visible.some(k=>!seen.has(k))||l.pending.some(r=>!seen.has(r.id)))bad()
   if(l.last&&(!okDate(l.last.date)||!Number.isSafeInteger(l.last.n)))bad()
  }
+ if(db.cinema!==undefined){
+  if(!Array.isArray(db.cinema)||new Set(db.cinema.map(x=>x?.id)).size!==db.cinema.length)bad()
+  for(const x of db.cinema){
+   if(!x||!text(x.id,35)||!/^(movie|tv)-[1-9]\d*$/.test(x.id)||!text(x.title,500)||!['want','watch','done'].includes(x.status)||
+      !index(x.rating,10)||!Array.isArray(x.history)||!x.history.every(okDate)||!text(x.note,2000)||
+      !['original','year','genres','info','cast','overview','poster','backdrop','collection','score','progress'].every(k=>text(x[k],4000)))bad()
+  }
+ }
  if(!index(db.settings.morningTier,2))bad()
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
@@ -144,6 +152,15 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
+ if(right.cinema){
+  const records=new Map((db.cinema||[]).map(x=>[x.id,x]))
+  for(const x of right.cinema){
+   const old=records.get(x.id)
+   if(!old)records.set(x.id,x)
+   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные медиатеки для «'+old.title+'». Выберите одну копию для восстановления.')
+  }
+  db.cinema=[...records.values()]
+ }
  if(right.signatures)db.signatures={...right.signatures,...db.signatures}
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
  if(right.linkOps||db.linkOps){

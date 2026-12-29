@@ -1,3 +1,4 @@
+import {cinema} from './cinema.js'
 import {systemProject,organize,releases} from './releases.js'
 import {charge,freeCost,wordEntry,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
 import {workspace} from './work.js'
@@ -18,13 +19,13 @@ import {icon,$,esc,glyph,opts,dateLabel} from './ui.js'
 import {act,ico,I,sigil,cosmos} from './visual.js'
 import {arrange,checkTree,read,write,shortcuts,applySetup,verify,combine,decode,download,id,today,dbKey} from './archive.js'
 import {ranks,rankIndex,rules,step,rank,title,tiers,contexts,health,tension,moods,fun,trade,types,expenseCats} from './rules.js'
-import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
+import {syncCycle,workoutForecast,currentRules,planStatus,mass,taskMode,build,getDay,openDay,addScheduled,moveTask,dueHabits,cycleHabit,nextWorkout,changeWorkout,trainingDays,workoutName,otherWorkout,isWorkout,streak,sleep,totalSleep,hpLabel,energy,paused,available,interval,closed,span,shift,bounds,dow,inside,statistics,reportsDue,finance,duration,tally,sum} from './engine.js'
 const fmt=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2}),rub=n=>fmt(n)+' ₽',mins=n=>Math.floor(n/60)+' ч '+n%60+' мин'
 const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeric',month:'long'}),weekday=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'long'})
 const cap=v=>v[0].toUpperCase()+v.slice(1)
 const areas=aspects.map(a=>[a.id,a.name])
 const E=esc,S=$('sheet'),B=$('body'),P=$('page')
-const actions={},pages={link:'AEON LINK',home:'Горизонт',areas:'Аспекты',map:'Нексус',history:'Ретроспектива',shop:'Атриум',settings:'Настройки',profile:'Развитие',vault:'Сокровищница',log:'Хроника'}
+const actions={},pages={cinema:'Медиатека',link:'AEON LINK',home:'Горизонт',areas:'Аспекты',map:'Нексус',history:'Ретроспектива',shop:'Атриум',settings:'Настройки',profile:'Развитие',vault:'Сокровищница',log:'Хроника'}
 const icons={home:'horizon',areas:'grid',map:'orbit',history:'chart',shop:'store',profile:'xp',vault:'cup',log:'book',settings:'settings'}
 const mapLink=()=>'./nexus.html'
 const navItem=(p,current)=>p==='map'?'<a class="navItem" href="'+mapLink()+'" >'+I('orbit')+'Нексус</a>':act('nav',I(icons[p])+pages[p],'navItem '+(current===p?'selected':''),p)
@@ -193,10 +194,10 @@ function nav(p,a=''){
 }
 function draw(){
  document.body.dataset.theme=db.settings.theme
- const current=page==='area'?'areas':page
+ const current=page==='area'||page==='cinema'?'areas':page
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map'].map(k=>navItem(k,current)).join('')+btn('quick',I('plus')+'Добавить','','quiet')+btn('more',I('menu')+'Ещё','','link')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile','link'].includes(current)?'selected':''))
- P.innerHTML=({link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ P.innerHTML=({cinema:movies.page,link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
  desk.mount()
  if(page==='profile')drawSeal(currentSeal,P.querySelector('.sealCard canvas'))
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
@@ -407,7 +408,7 @@ function horizon(){
  const msg=over?(day.score==null?'Данных для оценки пока мало':rank(day.score)+' · '+day.score+' из 100')+'<span class="dayXP">+'+fmt(day.xp)+' XP</span>':open?(quest?(model.complete.has(quest.id)?'Главный квест выполнен':A[quest.a].name+' · Главный квест'):'Выберите одну главную задачу.'):selected<today()?'Сохраните то, что помните.':'Отметьте сон и выберите главный квест.'
  const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
  const hero='<section class="hero landscape">'+coastPanorama()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
- const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleep(d)==null?'—':mins(sleep(d)))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
+ const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleepText(d))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
  const workSplit=db.workDesk&&!over&&selected>=db.workDesk.start
  const tasks=day.tasks.filter(t=>t.state!=='cancelled'&&!t.backlog&&(!workSplit||t.a!=='work'))
  const pending=day.tasks.filter(t=>!t.backlog).filter(t=>!t.state&&!model.complete.has(t.id)&&available(db,t.date,t.a))
@@ -564,6 +565,8 @@ const directory=[
  ['habit','repeat','Регулярная задача','Создать привычку','','повторение расписание ежедневная'],
  ['planSpanish','calendar','Испанский на сегодня','Добавить в план','','испанский язык расписание'],
  ['newTopic','book','Языковой профиль','Создать в Познании','learn','база слов словарь язык'],
+ ['nap','moon','Дневной сон','Отдых','','дремать восстановление'],
+ ['nav','book','Медиатека','Отдых','cinema','кино фильм сериал tmdb'],
  ...aspects.map(a=>['area','grid',a.name,a.desc,a.id,quickLabels[a.id]+' '+Object.values(types[a.id]).join(' ')]),
  ...Object.entries(types).flatMap(([a,group])=>Object.entries(group).filter(([id])=>!['strength','run','spanish','write','post'].includes(id)).map(([id,name])=>['entry','plus',name,A[a].name,a+'/'+id,'записать '+(id==='expense'?'покупка потратила':'')]))
 ]
@@ -730,7 +733,7 @@ function dayForm(){
  modal(day.day?'Сон и состояние':past?'Восстановить день':'Начать день',
  sub(dateLabel(selected))+pair(field('Засыпание','bed',d.bed||'','time'),field('Пробуждение','wake',d.wake||'','time'))+
  check('noSleep','Без сна',d.noSleep)+'<div id="hpPreview"></div>'+
- (day.day||past?num('Дневной сон, мин','nap',d.nap||0,720):'')+
+ num('Дневной сон, мин','nap',d.nap||0,720)+
  select('Режим дня','context',contexts,d.context||0)+
  (!past?'<div id="periodOptions">'+(period?hint('Интервал «'+E(contexts[period.context])+'» по '+dateLabel(period.end)+'. Смена режима затронет только этот день.'):'')+
  check('repeatContext',period?'Изменить дату окончания интервала':'Сохранить режим на несколько дней')+
@@ -743,6 +746,7 @@ function dayForm(){
  (f,form)=>{
   const value=readState(f)
   if(!f.noSleep&&(!!f.bed!==!!f.wake||f.bed&&f.bed===f.wake))throw Error('Укажите оба времени или оставьте оба поля пустыми.')
+  if(totalSleep(value)>1440)throw Error('Общий сон превышает 24 часа.')
   if(f.quest==='new'&&!f.title.trim())throw Error('Введите название квеста.')
   const existing=day.day
   if(f.quest==='new')value.quest=id()
@@ -773,7 +777,7 @@ function dayForm(){
   form.elements.health.parentElement.parentElement.style.gridTemplateColumns=s.health?'':'1fr'
   form.elements.bed.disabled=form.elements.wake.disabled=s.noSleep
   if($('newQuest'))$('newQuest').hidden=f.quest!=='new'
-  $('hpPreview').innerHTML=hp==null?hint('Сон можно указать позднее.'):metrics(stat('Сон',mins(sleep(s)))+stat('Энергия',hp+' HP'))
+  $('hpPreview').innerHTML=hp==null?hint('Сон можно указать позднее.'):hint(sleepInfo(s))+metrics(stat('Сон',sleepText(s))+stat('Энергия',hp+' HP'))
  }
  const avail=(c)=>$('availability').innerHTML=aspects.map(a=>check('allow_'+a.id,a.name,!paused(c).includes(a.id))).join('')
  avail(d);update();form.oninput=update;form.elements.context.onchange=()=>avail({context:+form.elements.context.value})
@@ -914,7 +918,7 @@ actions.finish=()=>{
 }
 actions.closingTask=k=>actions.resolve(k,actions.finish)
 actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+dateLabel(selected))+desk.closeFields(day)+
- metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleep(day.day)==null?'—':mins(sleep(day.day))))+
+ metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleepText(day.day)))+
  btn('health','Уточнить сон или нагрузку','','link')+sub('Напряжение')+feelings('tension',tension,0)+
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
  check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
@@ -1012,7 +1016,45 @@ actions.dayInfo=(date,play=false)=>{
  unified(r.events).map(eventLine).join('')+r.notes.map(noteLine).join('')+btn('date','К плану дня',date,'secondary fill')+(date!==today()&&canJumpToToday()?btn('date','К сегодняшнему дню',today(),'primary fill'):''))
 }
 
-actions.log=a=>eventEditor(null,a)
+const sleepText=d=>sleep(d)==null?(d?.nap?mins(d.nap)+' днём':'—'):mins(totalSleep(d))
+function sleepInfo(d){
+ return 'Ночь · '+(sleep(d)==null?'не указана':mins(sleep(d)))+' &nbsp; Днём · '+mins(d?.nap||0)
+}
+actions.nap=()=>{
+ const d=day.day
+ if(!d)return dayForm()
+ const before=d.nap||0
+ modal('Дневной сон',sub(dateLabel(selected))+hint(sleepInfo(d))+
+  '<div class="napChoices">'+[15,30,60,90].map(n=>btn('napTime',n+' мин',n,'secondary')).join('')+'</div>'+
+  num('Всего за день, мин','nap',before,720,0,true)+
+  hint('Выбери длительность или исправь итог. Если спала несколько раз, укажи сумму.')+
+  '<div id="napPreview" aria-live="polite"></div>',f=>{
+   const nap=+f.nap
+   if((sleep(d)||0)+nap>1440)throw Error('Общий сон превышает 24 часа.')
+   save(v=>getDay(v,selected).nap=nap,'Сон обновлён · '+sleepText({...d,nap}))
+  })
+ const input=$('form').elements.nap
+ input.oninput=()=>{
+  const next={...d,nap:+input.value},hp=energy(next,day.events)
+  $('napPreview').innerHTML=metrics(stat('Сон',sleepText(next))+stat('Энергия',hp==null?'—':day.hp+' → '+hp+' HP'))+
+   (hp==null?hint('Для расчёта HP укажи ночной сон в состоянии дня.'):'')
+ }
+ input.oninput()
+}
+actions.napTime=n=>{
+ const input=$('form').elements.nap
+ input.value=n;input.oninput()
+}
+actions.restFun=()=>modal('Цифровой отдых',Object.entries(fun).map(([k,v])=>cardLink('entry',I('plus'),v,'','rest/'+k)).join(''))
+actions.restLog=()=>modal('Отдых · '+todayLabel(selected),
+ cardLink('nap',I('moon'),'Дневной сон',day.day?sleepInfo(day.day):'Сначала укажи состояние дня')+
+ cardLink('nav',I('book'),'Кино и сериалы','Открыть медиатеку','cinema')+
+ cardLink('entry',I('horizon'),'Свободное время','Прогулка, встреча, восстановление','rest/leisure')+
+ cardLink('entry',I('orbit'),'Поездка','','rest/trip')+
+ cardLink('entry',I('xp'),'Концерт или спектакль','','rest/show')+
+ cardLink('restFun',I('grid'),'Цифровой отдых','Игры, ленты и короткие видео'))
+actions.log=a=>a==='rest'?actions.restLog():eventEditor(null,a)
+
 actions.project=()=>page==='area'?actions.projectArea(area):modal('Выберите Аспект',areaButtons().replaceAll('data-do="area"','data-do="projectArea"'))
 actions.projectArea=a=>eventEditor(null,a,null,'project')
 actions.event=k=>eventEditor(db.events.find(e=>e.id===k))
@@ -2054,6 +2096,7 @@ function panorama(a,week,todayEvents,monthEvents){
   '<div class="trackStatus"><small>'+caption+'</small><b>'+E(value)+'</b></div>'+
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
+const movies=cinema({actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
  if(area==='work')return desk.page()
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
@@ -2090,7 +2133,7 @@ function aspectPage(){
  const skills=[...model.skills.values()].filter(s=>s.a===area)
  return '<div class="aspectInside '+(area==='sport'?'trackPage':'scenePage')+'" data-scene="'+area+'" style="--tone:'+a.color+'">'+backTo('areas')+(area==='sport'?sportHero(events):panorama(a,week,todayEvents,monthEvents))+
  '<div class="areaActions">'+btn('task',I('plus')+'Задача','','quiet')+btn('areaTools',I('more')+'Проекты и ещё','','link')+'</div>'+
- '<div class="columns"><div class="stack">'+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
+ '<div class="columns"><div class="stack">'+(area==='rest'?panel(cardLink('nap',I('moon'),'Дневной сон · '+todayLabel(selected),day.day?sleepInfo(day.day):'Состояние дня', '',I('plus')),'compact')+movies.preview():'')+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
  (events.length?panel(fold('Последние записи',events.slice(0,12).map(eventLine).join('')+btn('nav','Вся хроника','log','link'),true),'compact'):'')+
  panel(fold('Статистика и мастерство',totals+(area==='learn'?metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.drills??e.count))):'')+skills.map(skillLine).join('')),'compact')+
  '</div></div></div>'

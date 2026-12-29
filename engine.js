@@ -37,6 +37,10 @@ export function sleep(d){
  const n=(parseTime(d.wake)-parseTime(d.bed)+1440)%1440
  return n||null
 }
+export function totalSleep(d){
+ const night=sleep(d)
+ return night==null?null:night+(d.nap||0)
+}
 function interpolate(list,n){
  for(let i=1;i<list.length;i++){
   const [b,y]=list[i],[a,x]=list[i-1]
@@ -325,7 +329,7 @@ export function statistics(db,rows,period,date){
  const reward=payout(grade.score,period,Math.min(1,known.length/days))
  return {start,end,days,observed:entries.length,closed:known.length,graded:assessments.length,...grade,scores,reward,strategic,
   counts:aspects.map(a=>events.filter(e=>e.aspects.includes(a.id)).length),xp:sum(entries,e=>e.xp),hp:avg(entries.map(e=>e.hp).filter(Number.isFinite)),
-  sleep:avg(entries.map(e=>sleep(e.day)).filter(Number.isFinite)),money,...totals,done:sum(known,r=>r.completed),tasks:sum(known,r=>r.planned),
+  sleep:avg(entries.map(e=>totalSleep(e.day)).filter(Number.isFinite)),money,...totals,done:sum(known,r=>r.completed),tasks:sum(known,r=>r.planned),
   moments:entries.flatMap(r=>r.events.filter(e=>['achievement','record'].includes(e.kind)||e.kind==='project'&&e.progress===100).map(e=>({date:e.date,title:e.title}))).slice(0,60)}
 }
 export function reportsDue(db,rows,now){
