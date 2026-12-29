@@ -2099,7 +2099,7 @@ function panorama(a,week,todayEvents,monthEvents){
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
 const musicPage=artists({I,select,draw,songs:()=>db.songs||[],items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
-const kitchen=cookbook({actions,items:()=>db.recipes,modal,save,btn,I,field,select,check,textarea,pair,draw})
+const kitchen=cookbook({actions,items:()=>db.recipes,edition:()=>db.recipeEdition,modal,save,btn,I,field,select,check,textarea,pair,draw})
 const movies=cinema({music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
  if(area==='work')return desk.page()
@@ -2665,7 +2665,7 @@ actions.import=()=>{
 }
 function restore(data){
  verify(data);build(data,today())
- db=write(db,v=>{delete v.timelineLink;delete v.linkOps;delete v.signatures;delete v.recipes;Object.assign(v,data)})
+ db=write(db,v=>{delete v.timelineLink;delete v.linkOps;delete v.signatures;delete v.recipes;delete v.recipeEdition;Object.assign(v,data)})
  linkChecked=0;linkError=''
  selected=db.days.find(d=>d.status==='open')?.date||today()
  restoreData=null;refresh();remember(awards());nav('home');toast('Журнал загружен')

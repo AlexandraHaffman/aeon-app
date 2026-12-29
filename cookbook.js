@@ -1,6 +1,23 @@
 import {esc as E,dateLabel} from './ui.js'
 import {today} from './archive.js'
 
+const charSiu={id:'char-siu',title:'Чар сиу · свинина в медовой глазури',method:'Аэрогриль · 3 порции · 180 °C',tried:false,favorite:false,
+ ingredients:`500–600 г свиной шеи без кости
+2 ст. л. соевого соуса
+2 ст. л. соуса хойсин
+2 ст. л. мёда
+3 зубчика чеснока
+½ ч. л. китайской смеси «Пять специй»
+1 ч. л. кунжутного масла
+1 ст. л. устричного соуса`,
+ steps:`Измельчить чеснок. Смешать с мёдом, соусами, маслом и специями. До контакта с мясом отложить 2 ст. л. глазури в отдельную ёмкость, накрыть и убрать в холодильник.
+Нарезать свиную шею длинными полосками толщиной 3–4 см. Покрыть оставшимся маринадом и оставить под крышкой в холодильнике на 8–12 часов.
+Дать излишкам маринада стечь. Маринад от сырого мяса выбросить. Разложить полоски на решётке в один слой с промежутками.
+Запекать при 180 °C около 20–25 минут. В середине приготовления перевернуть полоски.
+Смазать отложенной глазурью. Подрумянить при 190 °C ещё 2–4 минуты. Следить за цветом корочки, мёд быстро темнеет.
+Проверить термометром самую толстую часть каждой полоски. Если внутри меньше 63 °C, продолжить при 160 °C до достижения этой температуры. Переложить на чистую тарелку и дать отдохнуть минимум 3 минуты.
+Нарезать поперёк волокон. Подать с рисом, огурцами, зелёным луком и кунжутом.`,
+ note:'Кантонская кухня · 叉烧 · Char siu. Маринование занимает 8–12 часов. Остатки подойдут для лапши или жареного риса с яйцом.'}
 const first=[
  {id:'salmon',title:'Сёмга с жареными овощами',method:'Сковорода · 2 порции',tried:true,favorite:false,
  ingredients:`2 стейка сёмги
@@ -27,7 +44,8 @@ const first=[
  steps:`Разрезать яблоки пополам и ложкой убрать сердцевины. Положить срезом вверх в жаропрочную форму для аэрогриля.
 Разложить по углублениям масло и посыпать корицей.
 Запекать при 170 °C. Через 12 минут проверить вилкой. Если мякоть ещё твёрдая, добавлять по 2–3 минуты до мягкости.
-Дать яблокам немного остыть, полить мёдом и положить рядом пломбир.`,note:'Пробный режим. Время первой партии можно сохранить в истории.'}
+Дать яблокам немного остыть, полить мёдом и положить рядом пломбир.`,note:'Пробный режим. Время первой партии можно сохранить в истории.'},
+ charSiu
 ]
 // Match only untouched bundled text from the first release. Never rewrite the archive on load.
 const previousDefaults={
@@ -42,7 +60,7 @@ const previousDefaults={
 }
 function forDisplay(x){
  const stock=first.find(r=>r.id===x?.id)
- if(!stock)return x
+ if(!stock||!previousDefaults[x.id])return x
  const old=previousDefaults[x.id]
  return {...x,steps:x.steps===old.steps?stock.steps:x.steps,note:x.note===old.note?stock.note:x.note}
 }
@@ -81,8 +99,13 @@ function plate(id){
  <g transform="translate(49 91) rotate(-72)">${leaf}</g><g transform="translate(49 91) rotate(-131)">${leaf}</g>`
  return `<svg class="ckPlate" aria-hidden="true" viewBox="0 0 140 140"><circle cx="70" cy="70" r="68" fill="#293045" stroke="#dab587" stroke-width="1.4"/><circle cx="70" cy="70" r="64" fill="#131d2a" stroke="#d5bb8d" stroke-dasharray="1 3"/><circle cx="70" cy="70" r="54" fill="#1c2637" stroke="#0005" stroke-width="3"/>${dish}</svg>`
 }
-export function cookbook({actions,items,modal,save,btn,I,field,select,check,textarea,draw}){
- const all=()=>items()??first
+export function cookbook({actions,items,edition,modal,save,btn,I,field,select,check,textarea,draw}){
+ const all=()=>{
+  const rows=items()
+  if(!rows)return first
+  if(edition()>=2||rows.some(x=>x.id===charSiu.id||/чар[ -]?сиу|char[ -]?siu|叉烧/i.test(x.title)))return rows
+  return [...rows,charSiu]
+ }
  const get=id=>all().find(x=>x.id===id)
  let tab=0,query=''
  const tabs=['Все','В планах','Приготовлено','Любимые']
@@ -131,7 +154,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  })
  actions.ckTab=i=>{tab=+i;draw()}
  actions.ckClear=()=>{query='';tab=0;draw()}
- const commit=(rows,msg,stay=false)=>save(v=>{v.recipes=rows},msg,stay)
+ const commit=(rows,msg,stay=false)=>save(v=>{v.recipes=rows;v.recipeEdition=2},msg,stay)
  function list(x,k){
   const p=state(x)
   return lines(x[k]).map((t,i)=>{
@@ -153,7 +176,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  actions.ckRead=id=>{
   const x=forDisplay(get(id)),p=state(x)
   modal(x.title,`<div class="ckDetail" data-dish="${E(id)}">
-   <div class="ckInfo">${plate(id)}<div><small>${status(x)}${stars(x.cooks?.[0])}</small><br>${E(meta(x))}</div></div>
+   <div class="ckInfo">${plate(id)}<div><small>${status(x)}${stars(x.cooks?.[0])}</small><br>${E(meta(x).replace(' °',' °'))}</div></div>
    ${btn('ckCook',p.active?'Продолжить · шаг '+(p.at+1):'Готовить по шагам',id,'ckGo')}
    <div class="ckTabs">${btn('ckFav',x.favorite?'★ Любимое':'☆ В любимые',id,'quiet')+btn('ckEdit','Изменить',id,'quiet')}</div>
    ${notes(x)}${noteFor(x)?'<p>'+E(x.note)+'</p>':''}
