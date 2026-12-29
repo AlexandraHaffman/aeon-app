@@ -175,23 +175,32 @@ function sleeve(name){
  }
  return '<svg aria-hidden="true" viewBox="0 0 200 200" class="tmSleeve" style="--h:'+h+'"><g stroke-width=".8" fill="none" opacity=".8">'+lines+'</g><circle cx="100" cy="100" r="26" fill="none" stroke="#fff6" stroke-width=".65"/><path fill="#f3f7ff" d="M100 79Q101 98 114 100Q101 102 100 121Q99 102 86 100Q99 98 100 79"/></svg>'
 }
-export function artists({I,items,actions,btn,act,modal,save,check,field}){
+export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
  const pick=id=>items().find(x=>x.id===id)
  actions.artist=id=>{
-  const x=pick(id)
+  const x=pick(id),related=songs().filter(t=>t.by.includes(id))
   const notes=(name,title)=>'<label>'+title+'<textarea rows="2" maxlength="1500" name="'+name+'">'+E(x?.[name])+'</textarea></label>'
   modal(x?'Исполнитель':'Новый исполнитель','<div class="tmArt" id="artistCover">'+sleeve(x?.name||'AEON')+'</div>'+
    field('Исполнитель или группа','artistName',x?.name||'','text','maxlength="96" required placeholder="Название"')+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x?.favorite)+'</div>'+
+   select('Личная десятка','rank',[[0,'Без места'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||0)+
+   (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(songRow).join('')+'</details>':'')+
    notes('albums','Альбомы')+notes('tracks','Любимые песни')+notes('note','Впечатления')+
-   (x?btn('artistRemove','Удалить карточку',id,'link'):''),
+   (x&&!related.length?btn('artistRemove','Удалить карточку',id,'link'):''),
    f=>{
     const name=f.artistName.trim()
     if(!name)throw Error('Не указано имя исполнителя.')
     if(items().some(t=>t.id!==id&&norm(t.name)===norm(name)))throw Error('Этот исполнитель уже в медиатеке.')
-    const record={id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
-    save(v=>{v.artists=[record,...(v.artists||[]).filter(t=>t.id!==id)]},'Исполнитель сохранён')
+    const rank=Number(f.rank)
+    if(rank&&items().some(t=>t.id!==id&&t.rank===rank))throw Error('Это место занято. Сначала нужно освободить его в карточке исполнителя.')
+    const record={rank,id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
+    save(v=>{
+     v.artists=[record,...(v.artists||[]).filter(t=>t.id!==id)]
+     if(x&&x.name!==name)for(const song of v.songs||[]){
+      if(song.by.includes(id))song.credits=song.credits.split(', ').map(n=>norm(n)===norm(x.name)?name:n).join(', ')
+     }
+    },'Исполнитель сохранён')
    })
   const box=document.getElementById('artistCover')
   let timer
@@ -201,19 +210,124 @@ export function artists({I,items,actions,btn,act,modal,save,check,field}){
   }
  }
  actions.artistRemove=id=>modal('Удалить исполнителя?',E(pick(id).name)+btn('artist','Отмена',id,'link'),()=>save(v=>{v.artists=v.artists.filter(t=>t.id!==id)},'Карточка удалена'),'Удалить')
- function page(){
-  const list=[...items()].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'ru'))
-  return '<div class="tmHero tmMusic">'+sleeve(list[0]?.name||'AEON')+'<div><h1>Музыка</h1><p>Исполнителей · '+list.length+'</p>'+btn('artist',I('plus')+'Исполнитель','','primary')+'</div></div>'+
-   (list.length?'<input type="search" style="margin-top:18px" id="tmArtists" aria-label="Поиск музыки" placeholder="Исполнитель, альбом, песня">':'<p>Для начала достаточно названия группы или имени исполнителя. ЭОН создаст обложку прямо на устройстве.</p>')+
-   '<div class="tmGrid">'+list.map(x=>act('artist','<span class="tmArt">'+sleeve(x.name)+'</span><strong>'+(x.favorite?'♥ ':'')+E(x.name)+'</strong><small>'+E((x.albums||x.tracks).split('\n')[0].slice(0,60))+'</small>','tmTile',x.id)).join('')+'</div>'
+ let mode='artists',query='',limit=18,onlyFav=false,onlyCheck=false
+ const signature=(title,credits)=>norm(title)+'\n'+norm(credits)
+ function prepare(pack){
+  if(pack?.app!=='aeon-music'||pack.version!==1||!Array.isArray(pack.tracks)||!pack.tracks.length||pack.tracks.length>5000)throw Error('Нужен файл музыкальной коллекции AEON в формате JSON.')
+  const names=new Map(items().map(x=>[norm(x.name),x.id]))
+  const hashes=new Set(songs().map(x=>signature(x.title,x.credits))),known=new Set(songs().map(x=>x.origin))
+  const added=[],tracks=[]
+  const valid=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n
+  for(const x of pack.tracks){
+   if(!valid(x?.title,250)||!valid(x.credits,500)||!Array.isArray(x.artists)||!x.artists.length||x.artists.length>25||!x.artists.every(s=>valid(s,96))||!Number.isSafeInteger(x.positions?.[0])||!Number.isSafeInteger(x.second)||!valid(pack.snapshot,10))throw Error('В файле есть некорректная запись. Изменения не внесены.')
+   const origin='Яндекс Музыка · '+pack.snapshot+' · № '+x.positions[0]+' · '+Math.floor(x.second/60)+':'+String(x.second%60).padStart(2,'0')
+   const key=signature(x.title,x.credits)
+   if(known.has(origin)||hashes.has(key))continue
+   const by=x.artists.map(name=>{
+    const k=norm(name)
+    if(!names.has(k)){
+     const id=crypto.randomUUID()
+     names.set(k,id);added.push({name:name.trim(),id,albums:'',tracks:'',note:'',favorite:false})
+    }
+    return names.get(k)
+   })
+   tracks.push({id:crypto.randomUUID(),title:x.title.trim(),credits:x.credits.trim(),by:[...new Set(by)],origin,review:!!x.review,favorite:true})
+   hashes.add(key);known.add(origin)
+  }
+  return {added,tracks,skipped:pack.tracks.length-tracks.length}
  }
+ actions.musicImport=()=>{
+  modal('Импорт музыки','<p>Выбрать файл коллекции AEON из Яндекс Музыки. Записи обрабатываются на этом устройстве.</p><input type="file" id="songFile" accept=".json,application/json"><p id="fileStatus" role="status"></p>')
+  const input=document.getElementById('songFile'),status=document.getElementById('fileStatus')
+  input.onchange=async()=>{
+   const file=input.files[0]
+   if(!file)return
+   input.disabled=true
+   try{
+    if(file.size>4000000)throw Error('Размер файла превышает 4 МБ.')
+    const {added,tracks,skipped}=prepare(JSON.parse(await file.text()))
+    if(!input.isConnected||!input.closest('dialog').open)return
+    if(!tracks.length){status.textContent='Все треки уже в медиатеке.';return}
+    modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни попадут в избранное. Личная десятка, XP и история дней останутся без изменений.</p>',()=>{
+     mode='songs';reset()
+     save(v=>{v.artists=[...(v.artists||[]),...added];v.songs=[...(v.songs||[]),...tracks]},'Добавлено треков · '+tracks.length)
+    },'Добавить в медиатеку')
+   }catch(e){status.textContent=e instanceof SyntaxError?'Не удалось прочитать JSON.':e.message}
+   finally{input.disabled=false}
+  }
+ }
+ function songRow(t){
+  return act('song','<span><b>'+E(t.title)+'</b><small>'+E(t.credits)+'</small></span><i>'+(t.review?'◇ ':'')+(t.favorite?'♥':'›')+'</i>','songRow',t.id)
+ }
+ actions.song=id=>{
+  const x=songs().find(t=>t.id===id)
+  modal(x?'Карточка трека':'Новый трек',(x?'<small>'+E(x.origin)+'</small>':'')+
+   field('Название','title',x?.title||'','text','required maxlength="250"')+
+   field('Исполнители через запятую','credits',x?.credits||'','text','required maxlength="500"')+
+   check('favorite','♥ В любимых',x?.favorite??true)+check('review','Требует проверки',x?.review)+
+   (x?btn('deleteSong','Удалить трек',id,'link'):''),f=>{
+    const title=f.title.trim(),credits=f.credits.trim()
+    if(!title||!credits)throw Error('Не указано название или исполнитель.')
+    if(songs().some(t=>t.id!==id&&signature(title,credits)===signature(t.title,t.credits)))throw Error('Такой трек уже есть в коллекции.')
+    const added=[]
+    const by=credits===x?.credits?x.by:credits.split(',').map(s=>s.trim()).filter(Boolean).map(name=>{
+     if(name.length>96)throw Error('Слишком длинное имя исполнителя.')
+     let a=[...items(),...added].find(t=>norm(t.name)===norm(name))
+     if(!a){a={id:crypto.randomUUID(),name,albums:'',tracks:'',note:'',favorite:false};added.push(a)}
+     return a.id
+    })
+    if(!by.length)throw Error('Не указан исполнитель.')
+    const row={title,credits,by:[...new Set(by)],id:x?.id||crypto.randomUUID(),favorite:!!f.favorite,review:!!f.review,origin:x?.origin||'Добавлено вручную'}
+    save(v=>{
+     v.artists=[...(v.artists||[]),...added]
+     v.songs=x?v.songs.map(t=>t.id===id?row:t):[row,...(v.songs||[])]
+    },'Трек сохранён')
+   })
+ }
+ actions.deleteSong=id=>modal('Удалить трек?',E(songs().find(t=>t.id===id).title)+btn('song','Отмена',id,'link'),()=>save(v=>{v.songs=v.songs.filter(t=>t.id!==id)},'Трек удалён'),'Удалить')
+ function reset(){limit=18;onlyCheck=false;onlyFav=false;query=''}
+ actions.musicMode=k=>{mode=k;reset();draw()}
+ actions.musicFav=()=>{onlyFav=!onlyFav;limit=18;draw()}
+ actions.musicVerify=()=>{onlyCheck=!onlyCheck;limit=18;draw()}
+ actions.musicMore=()=>{
+  const existing=document.querySelectorAll('#musicResults .tmTile, #musicResults .songRow').length
+  limit+=mode==='songs'?50:18
+  const grid=document.querySelector('#musicResults .tmGrid, #musicResults .songList')
+  const temp=document.createElement('template')
+  temp.innerHTML=results(existing)
+  grid.append(...temp.content.querySelector('.tmGrid,.songList').children)
+  if(!temp.content.querySelector('[data-do=musicMore]'))document.querySelector('[data-do=musicMore]').remove()
+ }
+ function results(offset=0){
+  const q=norm(query)
+  let list
+  if(mode==='songs'){
+   list=songs().filter(t=>(!onlyFav||t.favorite)&&(!onlyCheck||t.review)&&norm(t.title+' '+t.credits).includes(q))
+  }else{
+   const counts=new Map(),matches=new Set()
+   for(const t of songs())for(const k of t.by){
+    counts.set(k,(counts.get(k)||0)+1)
+    if(q&&norm(t.title).includes(q))matches.add(k)
+   }
+   list=items().filter(x=>(mode!=='top'||x.rank)&&(!onlyFav||x.favorite)&&(matches.has(x.id)||norm([x.name,x.tracks,x.albums].join(' ')).includes(q)))
+    .map(x=>({...x,n:counts.get(x.id)||0})).sort((a,b)=>mode==='top'?a.rank-b.rank:Number(b.favorite)-Number(a.favorite)||b.n-a.n||a.name.localeCompare(b.name,'ru'))
+  }
+  if(!list.length)return '<p>'+(mode==='top'&&!q?'Места с 1 по 10 выбираются вручную в карточках исполнителей. Количество песен на них не влияет.':'Нет совпадений. Можно изменить фильтр или добавить запись.')+'</p>'
+  const row=x=>act('artist','<span class="tmArt">'+sleeve(x.name)+'</span><strong>'+(x.rank?'№ '+x.rank+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</strong><small>'+(x.n?'Треков · '+x.n:E((x.albums||x.tracks).split('\n')[0].slice(0,60)))+'</small>','tmTile',x.id)
+  return '<small>Найдено · '+list.length+'</small><div class="'+(mode==='songs'?'songList':'tmGrid')+'">'+list.slice(offset,limit).map(mode==='songs'?songRow:row).join('')+'</div>'+(list.length>limit?btn('musicMore','Показать ещё','','secondary fill'):'')
+ }
+ function render(){document.getElementById('musicResults').innerHTML=results()}
  document.addEventListener('input',e=>{
   if(e.target.id!=='tmArtists')return
-  const q=norm(e.target.value)
-  document.querySelectorAll('.tmGrid button').forEach(b=>{
-   const x=pick(b.dataset.id)
-   b.hidden=!norm([x.name,x.albums,x.tracks].join(' ')).includes(q)
-  })
+  query=e.target.value;limit=18;render()
  })
+ function page(){
+  const hero=items().find(x=>x.rank===1)||items().find(x=>x.favorite)
+  return '<div class="tmHero tmMusic">'+sleeve(hero?.name||'AEON')+'<div><h1>Музыка</h1><p>Треков · '+songs().length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('musicImport','Импорт из файла','','primary')+'</div></div>'+
+   '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Моя десятка']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
+   '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="Исполнитель, альбом, песня" value="'+E(query)+'"><div class="tmTabs">'+
+   (mode!=='top'?btn('musicFav','♥ Любимые','',onlyFav?'quiet active':'link'):'')+
+   (mode==='songs'?btn('musicVerify','◇ Проверить','',onlyCheck?'quiet active':'link')+btn('song','+ Трек','','quiet'):btn('artist','+ Исполнитель','','quiet'))+'</div><div id="musicResults">'+results()+'</div>'
+ }
  return page
 }

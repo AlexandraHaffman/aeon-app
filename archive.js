@@ -49,7 +49,16 @@ export function verify(db){
     !['ingredients','steps'].every(k=>text(x[k],5000)&&x[k].trim())||typeof x.favorite!=='boolean'||typeof x.tried!=='boolean')bad()
   }
  }
+ if(db.songs!==undefined){
+  const artists=new Set((db.artists||[]).map(x=>x.id))
+  if(!Array.isArray(db.songs)||new Set(db.songs.map(x=>x?.id)).size!==db.songs.length||db.songs.some(x=>
+    !x||!token(x.id)||!text(x.title,250)||!x.title.trim()||!text(x.credits,500)||!text(x.origin,200)||
+    typeof x.favorite!=='boolean'||typeof x.review!=='boolean'||!Array.isArray(x.by)||!x.by.length||
+    x.by.some(k=>!artists.has(k))))bad()
+ }
  if(db.artists!==undefined){
+  const ranks=db.artists.map(x=>x?.rank).filter(Boolean)
+  if(new Set(ranks).size!==ranks.length||ranks.some(k=>!index(k,10)))bad()
   if(!Array.isArray(db.artists)||new Set(db.artists.map(x=>x?.id)).size!==db.artists.length||
     db.artists.some(x=>!x||!token(x.id)||!text(x.name,96)||typeof x.favorite!=='boolean'||!['albums','tracks','note'].every(k=>text(x[k],1500))))bad()
  }
@@ -164,7 +173,7 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
- for(const shelf of ['cinema','artists','recipes'])if(right[shelf]){
+ for(const shelf of ['cinema','artists','recipes','songs'])if(right[shelf]){
   const records=new Map((db[shelf]||[]).map(x=>[x.id,x]))
   for(const x of right[shelf]){
    const old=records.get(x.id)

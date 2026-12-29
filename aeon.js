@@ -2098,7 +2098,7 @@ function panorama(a,week,todayEvents,monthEvents){
   '<div class="trackStatus"><small>'+caption+'</small><b>'+E(value)+'</b></div>'+
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
-const musicPage=artists({I,items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
+const musicPage=artists({I,select,draw,songs:()=>db.songs||[],items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
 const kitchen=cookbook({actions,items:()=>db.recipes,modal,save,btn,I,field,select,check,textarea,pair,draw})
 const movies=cinema({music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
