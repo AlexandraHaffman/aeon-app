@@ -137,3 +137,14 @@
 .muHeading .link{font-weight:400;color:#b9b8de}
 .muTrio em{font-family:inherit;font-size:11px}
 .muWing strong{font-weight:600;color:#edf0ff}
+.tmBar{display:grid;grid-template-columns:1fr 1.24fr 44px;gap:6px;align-items:center;margin:15px 0 11px;background:linear-gradient(115deg,#1c2545c9,#131831dd);border:1px solid #aebafa40;border-radius:17px;padding:3px}
+.tmBar select,.tmBar button{width:100%;margin:0;min-width:0;height:44px;background:transparent;color:#d9dafa;border:none;box-shadow:none;padding:0 10px;font-size:14px}
+.tmBar select{appearance:auto;padding-right:2px}
+.tmBar select+select{border-left:1px solid #bac8ff31;border-radius:0}
+.tmBar button{color:#c3a6ff;font-size:23px}
+.tmBar button[aria-pressed=true]{color:#ffb1d6}
+.muWing{flex-direction:column;justify-content:flex-end;align-items:stretch;min-width:0}
+.muWing small{font:11px/1.4 Manrope,sans-serif;color:#c5c6e7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muTrio:has(small) .muWing:not(:has(small)):after{content:'';height:15.4px}
+.muTrio:has(small){min-height:220px}
+@media(max-width:370px){.tmBar select{font-size:12px;padding-left:4px}}

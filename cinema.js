@@ -32,7 +32,7 @@ function details(x,kind){
 export function cinema({music,actions,items,modal,save,btn,act,I,field,select,check,today,draw,close,toast}){
  let sound=false
  actions.tmMode=k=>{sound=k==='music';draw()}
- let filter='all',query='',hits=[]
+ let query='',hits=[]
  document.getElementById('sheet').addEventListener('close',()=>{
   const secret=document.querySelector('#form [name=tmSecret]')
   if(secret)secret.value=''
@@ -47,26 +47,34 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
   const tabs='<div class="tmModes">'+btn('tmMode','Кино и сериалы','films',sound?'link':'quiet')+btn('tmMode','Музыка','music',sound?'quiet':'link')+'</div>'
   if(sound)return '<section class="tmPage">'+btn('area',I('back')+'Отдых','rest','link')+tabs+music()+'</section>'
   const list=items(),views=list.reduce((n,x)=>n+x.history.length,0)
-  const filtered=list.filter(x=>filter==='all'||filter==='heart'&&x.favorite||filter===x.status||filter===(tv(x)?'tv':'movie'))
   return '<section class="tmPage"><div class="line">'+btn('area',I('back')+'Отдых','rest','link')+btn('tmSetup','TMDB · '+(token()?'Настройки':'Подключить'),'','quiet')+'</div>'+tabs+
    '<div class="tmHero">'+picture(list[0]?.backdrop,true)+'<div><h1>Медиатека</h1><p>'+(list.length?'В коллекции · '+list.length+' &nbsp; Просмотров · '+views:'Фильмы и сериалы')+'</p>'+btn('tmSearch',I('plus')+'Добавить','','primary')+'</div></div>'+
-   '<div class="tmTabs">'+Object.entries({all:'Все',heart:'♥ Любимые',...states,movie:'Фильмы',tv:'Сериалы'}).map(([k,s])=>btn('tmFilter',s,k,k===filter?'quiet active':'link')).join('')+'</div>'+
-   (list.length?'<input type="search" id="tmLocal" placeholder="Название, подборка, жанр" aria-label="Поиск в медиатеке">':'')+
-   '<div class="tmGrid">'+filtered.map(card).join('')+'</div><p id="tmEmpty" '+(filtered.length?'hidden':'')+'>'+(list.length?'Здесь пока нет совпадений.':'Фильмы и сериалы можно добавить через поиск.')+'</p>'+credits+'</section>'
+   (list.length?'<div class="tmBar"><select aria-label="Формат" id="tmKind"><option value="">Все виды</option><option value="movie">Фильмы</option><option value="tv">Сериалы</option></select>'+
+    '<select aria-label="Статус просмотра" id="tmStatus"><option value="">Все статусы</option>'+Object.entries(states).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>'+
+    '<button type="button" aria-label="Только любимые" aria-pressed="false" data-do="tmFilter">♡</button></div>'+
+    '<input type="search" id="tmLocal" placeholder="Название, подборка, жанр" aria-label="Поиск в медиатеке">'+
+    '<div class="tmGrid">'+list.map(card).join('')+'</div><p id="tmEmpty" hidden>Нет совпадений</p>':'')+'</section>'
  }
- document.addEventListener('input',e=>{
-  if(e.target.id!=='tmLocal')return
-  const q=e.target.value.toLowerCase().trim()
+ function refine(){
+  const local=document.getElementById('tmLocal')
+  if(!local)return
+  const q=local.value.toLowerCase().trim(),kind=document.getElementById('tmKind').value,status=document.getElementById('tmStatus').value
+  const fav=document.querySelector('.tmBar button').getAttribute('aria-pressed')==='true'
   document.querySelectorAll('.tmGrid button').forEach(b=>{
    const x=find(b.dataset.id)
-   b.hidden=![x.title,x.original,x.collection,x.genres,x.cast].join(' ').toLowerCase().includes(q)
+   b.hidden=!!((fav&&!x.favorite)||(kind&&kind!==(tv(x)?'tv':'movie'))||(status&&status!==x.status)||![x.title,x.original,x.collection,x.genres,x.cast].join(' ').toLowerCase().includes(q))
   })
   document.querySelector('#tmEmpty').hidden=!!document.querySelector('.tmGrid button:not([hidden])')
- })
+ }
+ document.addEventListener('input',e=>{if(e.target.id==='tmLocal')refine()})
+ document.addEventListener('change',e=>{if(e.target.matches('.tmBar select'))refine()})
  document.addEventListener('error',e=>{
   if(e.target.matches?.('.tmPoster img,.tmHero img,.tmDetail>img,.tmCredit img'))e.target.remove()
  },true)
- actions.tmFilter=k=>{filter=k;draw();document.querySelector('.tmTabs .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+ actions.tmFilter=()=>{
+  const b=document.querySelector('.tmBar button'),on=b.getAttribute('aria-pressed')!=='true'
+  b.setAttribute('aria-pressed',String(on));b.textContent=on?'♥':'♡';refine()
+ }
  const feedback=()=>'<p id="tmMessage" role="status"></p>'
  async function run(job,then){
   const m=document.getElementById('tmMessage')
@@ -139,7 +147,6 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
     const dates=[...form.querySelectorAll('[name=viewDate]')].map(i=>i.value).sort()
     if(new Set(dates).size!==dates.length)throw Error('Эта дата уже есть в истории.')
     const row={...x,favorite:!!f.favorite,status:f.status,rating:+f.rating,note:f.note.trim(),collection:f.collection.trim(),progress:f.progress?.trim()||'',history:dates}
-    filter='all'
     save(v=>{v.cinema=[row,...(v.cinema||[]).filter(i=>i.id!==x.id)]},old?'Карточка обновлена':'Добавлено в медиатеку')
    },old?'Сохранить':'Добавить в медиатеку')
   const form=document.getElementById('form'),box=form.querySelector('#tmDates')
@@ -276,6 +283,8 @@ function sleeve(name,rank=0,large=false){
 export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
  const pick=id=>items().find(x=>x.id===id)
+ const pinned=x=>x?.pin&&songs().find(t=>t.id===x.pin&&t.by.includes(x.id))?.title
+ const pinMenu=(related,x)=>select('Песня на обложке','pin',[['','Автоматически'],...related.slice().sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(t=>[t.id,t.title])],x?.pin||'')
  const place=n=>n>=3&&n<=5?3:n
  const label=n=>place(n)+(n>=3&&n<=5?' · '+['слева','центр','справа'][n-3]:'')
  function panorama(){
@@ -292,9 +301,9 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   const ranked=items().filter(x=>x.rank)
   const seat=n=>{
    const x=ranked.find(a=>a.rank===n),num=String(n).padStart(2,'0')
-   const song=x&&(x.edition||x.tracks?.trim().split('\n')[0]||songs().find(t=>t.by.includes(x.id))?.title)
+   const song=x&&(pinned(x)||x.edition||x.tracks?.trim().split('\n')[0]||songs().find(t=>t.by.includes(x.id))?.title)
    const title='<strong>'+E(x?.name||'Выбрать')+'</strong>'
-   if(place(n)===3)return act('seat',title,'muWing',String(n))
+   if(place(n)===3)return act('seat',title+(pinned(x)?'<small>'+E(song)+'</small>':''),'muWing',String(n))
    return act('seat',sleeve(x?.name||'AEON',n)+'<span class="muLabel"><em>'+num+'</em>'+title+(song?'<small>'+E(song)+'</small>':'')+'</span>'+(x?'':'<span class="muPlus">＋</span>'),'muSeat '+(x?'taken':'free'),String(n))
   }
   return '<div class="muHeading"><h2>Мой пантеон</h2><span>'+ranked.length+' / 12</span>'+btn('muPaste',ranked.length?'Изменить список':'Вставить список','','link')+'</div><div class="muHall">'+seat(1)+seat(2)+
@@ -321,7 +330,9 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  },'Проверить')
  actions.seat=k=>{
   const n=Number(k),old=items().find(a=>a.rank===n)
-  modal('Место № '+label(n),(old?btn('artist','Карточка · '+E(old.name),old.id,'secondary fill')+btn('vacate','Освободить место',k,'link'):'')+
+  const related=old?songs().filter(t=>t.by.includes(old.id)):[]
+  const picker=related.length?pinMenu(related,old)+btn('muPin','Сохранить выбор',old.id,'quiet fill'):''
+  modal('Место № '+label(n),picker+(old?btn('artist','Карточка · '+E(old.name),old.id,'secondary fill')+btn('vacate','Освободить место',k,'link'):'')+
    '<input type="search" id="muFind" placeholder="Поиск исполнителя" aria-label="Поиск исполнителя"><div id="muMatches"></div>'+btn('newSeat','+ Новый исполнитель',k,'quiet fill'))
   const input=document.getElementById('muFind')
   function refresh(){
@@ -330,6 +341,10 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
    document.getElementById('muMatches').innerHTML=choices.slice(0,20).map(a=>btn('place',sleeve(a.name)+E(a.name)+(a.rank?' · № '+label(a.rank):''),k+'|'+a.id,'muChoice')).join('')+(choices.length>20?'<p>Уточните имя, чтобы сузить поиск.</p>':!choices.length?'<p>Совпадений нет</p>':'')
   }
   input.oninput=refresh;refresh()
+ }
+ actions.muPin=id=>{
+  const value=document.querySelector('#form [name=pin]').value
+  save(v=>{v.artists.find(a=>a.id===id).pin=value},'Обложка обновлена')
  }
  actions.newSeat=k=>actions.artist('',Number(k))
  actions.vacate=k=>modal('Освободить место № '+label(Number(k))+'?','Исполнитель и треки останутся в медиатеке.',()=>save(v=>{v.artists.find(a=>a.rank===Number(k)).rank=0},'Место свободно'),'Освободить')
@@ -349,6 +364,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
    field('Исполнитель или группа','artistName',x?.name||'','text','maxlength="96" required placeholder="Название"')+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x?.favorite)+'</div>'+
    select('Мой пантеон','rank',[[0,'Без места'],...Array.from({length:12},(_,i)=>[i+1,label(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||Number(slot)||0)+
+   (related.length?pinMenu(related,x):'')+
    field('Подпись в пантеоне','edition',x?.edition||'','text','maxlength="80"')+
    (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(t=>songRow(t,true)).join('')+'</details>':'')+
    notes('albums','Альбомы')+notes('tracks','Любимые песни')+notes('note','Впечатления')+
@@ -359,7 +375,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     if(items().some(t=>t.id!==id&&norm(t.name)===norm(name)))throw Error('Этот исполнитель уже в медиатеке.')
     const rank=Number(f.rank)
     if(rank&&items().some(t=>t.id!==id&&t.rank===rank))throw Error('Это место занято. Сначала нужно освободить его в карточке исполнителя.')
-    const record={rank,edition:f.edition.trim(),id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
+    const record={rank,pin:related.find(t=>t.id===f.pin)?.id||'',edition:f.edition.trim(),id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
     save(v=>{
      v.artists=[record,...(v.artists||[]).filter(t=>t.id!==id)]
      if(x&&x.name!==name)for(const song of v.songs||[]){
@@ -478,7 +494,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     .map(x=>({...x,preview:first.get(x.id),n:counts.get(x.id)||0})).sort((a,b)=>mode==='top'?a.rank-b.rank:Number(b.favorite)-Number(a.favorite)||b.n-a.n||a.name.localeCompare(b.name,'ru'))
   }
   if(!list.length)return '<p>'+(mode==='top'&&!q?'Места с 1 по 10 выбираются вручную в карточках исполнителей. Количество песен на них не влияет.':'Нет совпадений. Можно изменить фильтр или добавить запись.')+'</p>'
-  const row=x=>act('artist',sleeve(x.name)+'<span class="muText"><b>'+(x.rank?'№ '+label(x.rank)+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</b><small>'+E(x.preview||(x.albums||x.tracks).split('\n')[0]||'Карточка исполнителя')+'</small></span><span class="muCount">'+(x.n||'')+'</span>'+I('next'),'tmTile',x.id)
+  const row=x=>act('artist',sleeve(x.name)+'<span class="muText"><b>'+(x.rank?'№ '+label(x.rank)+' · ':'')+(x.favorite?'♥ ':'')+E(x.name)+'</b><small>'+E(pinned(x)||x.preview||(x.albums||x.tracks).split('\n')[0]||'Карточка исполнителя')+'</small></span><span class="muCount">'+(x.n||'')+'</span>'+I('next'),'tmTile',x.id)
   return (query||onlyFav||onlyCheck?'<small>Найдено · '+list.length+'</small>':'')+'<div class="'+(mode==='songs'?'songList':'tmGrid')+'">'+list.slice(offset,limit).map(mode==='songs'?t=>songRow(t):row).join('')+'</div>'+(list.length>limit?btn('musicMore','Показать ещё','','secondary fill'):'')
  }
  function render(){document.getElementById('musicResults').innerHTML=results()}
