@@ -41,6 +41,13 @@ export function verify(db){
   if(l.visible.some(k=>!seen.has(k))||l.pending.some(r=>!seen.has(r.id)))bad()
   if(l.last&&(!okDate(l.last.date)||!Number.isSafeInteger(l.last.n)))bad()
  }
+ if(db.recipes!==undefined){
+  if(!Array.isArray(db.recipes)||new Set(db.recipes.map(x=>x?.id)).size!==db.recipes.length)bad()
+  for(const x of db.recipes){
+   if(!x||!token(x.id)||!text(x.title,96)||!x.title.trim()||!text(x.method,60)||!text(x.note,1500)||
+    !['ingredients','steps'].every(k=>text(x[k],5000)&&x[k].trim())||typeof x.favorite!=='boolean'||typeof x.tried!=='boolean')bad()
+  }
+ }
  if(db.artists!==undefined){
   if(!Array.isArray(db.artists)||new Set(db.artists.map(x=>x?.id)).size!==db.artists.length||
     db.artists.some(x=>!x||!token(x.id)||!text(x.name,96)||typeof x.favorite!=='boolean'||!['albums','tracks','note'].every(k=>text(x[k],1500))))bad()
@@ -156,12 +163,12 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
- for(const shelf of ['cinema','artists'])if(right[shelf]){
+ for(const shelf of ['cinema','artists','recipes'])if(right[shelf]){
   const records=new Map((db[shelf]||[]).map(x=>[x.id,x]))
   for(const x of right[shelf]){
    const old=records.get(x.id)
    if(!old)records.set(x.id,x)
-   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные медиатеки для «'+ (old.title||old.name)+'». Выберите одну копию для восстановления.')
+   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные '+(shelf==='recipes'?'кулинарной книги':'медиатеки')+' для «'+ (old.title||old.name)+'». Выберите одну копию для восстановления.')
   }
   db[shelf]=[...records.values()]
  }

@@ -1,0 +1,23 @@
+.ckBook{max-width:940px;margin:auto;display:grid;gap:16px}
+.ckCover,.ckCard{--ink:#ffdaab;position:relative;display:flex;align-items:center;text-align:left;justify-content:space-between;gap:12px;width:100%;border-radius:22px;overflow:hidden;color:#c5cbe4;background:radial-gradient(ellipse at 87% 90%,#81432e88,transparent 64%),linear-gradient(115deg,#11172e,#352439);border:1px solid #edbb864a;padding:22px;font:400 13px Manrope,sans-serif}
+.ckCover:before{content:"";position:absolute;inset:6px;border:1px solid #ffdbaa26;border-radius:16px;pointer-events:none}
+.ckCover strong,.ckCard strong{display:block;color:#fff5e4;font:normal clamp(25px,5vw,38px)/1.12 Georgia,serif;margin:7px 0 12px;overflow-wrap:anywhere;letter-spacing:-.03em}
+.ckCover small,.ckCard small,.ckDetail small{color:#ffdaa9;letter-spacing:.12em;text-transform:uppercase;font:700 10px Manrope,sans-serif}
+.ckSeal{width:25%;max-width:108px;flex:none;color:var(--ink);filter:drop-shadow(0 0 10px #ffab6688)}
+.ckTabs{display:flex;gap:6px;flex-wrap:wrap}
+.ckTabs button{padding:9px 11px;font-size:13px;min-height:40px}
+#ckList{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.ckCard{background:radial-gradient(circle at 0 50%,#703d354f,transparent 55%),#11182de8;padding:18px 14px;justify-content:start;overflow-wrap:anywhere}
+.ckCard:nth-child(even){--ink:#c9dfac;background:radial-gradient(circle at 0 50%,#34544377,transparent 55%),#11182de8;border-color:#acddc438}
+.ckCard small{color:var(--ink)}
+.ckCard strong{font-size:23px;margin:6px 0 8px}
+.ckCard .ckSeal{width:21%}
+.ckCard svg:last-child{flex:none;margin-left:auto;width:16px}
+.ckDetail{display:grid;gap:7px;overflow-wrap:anywhere}
+.ckDetail h3{font:normal 24px Georgia,serif;color:#ffdaa9;margin:16px 0 4px}
+.ckDetail p{white-space:pre-wrap;background:#da934610;border-left:2px solid #f1be86;padding:10px 14px;font-size:14px;margin:4px 0}
+.ckDetail .ckStep{display:flex;align-items:start;gap:12px;font-size:15px;line-height:1.55;margin:0;padding:9px 0;border-bottom:1px solid #ffffff12;cursor:pointer;color:#e8e9fb;font-weight:400}
+.ckStep input[type=checkbox]{flex:none;width:21px;height:21px;min-height:0;margin:2px 0;accent-color:#f6c89c}
+.ckStep input:checked+span{opacity:.55;text-decoration:line-through}
+.ckBook .ckSeal,.ckCover .ckSeal{height:auto;aspect-ratio:1}
+@media(max-width:490px){.ckBook>.ckTabs{display:grid;grid-template-columns:1fr 1fr}.ckBook>.ckTabs button{padding-inline:5px}}

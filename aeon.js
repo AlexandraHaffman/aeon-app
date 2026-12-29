@@ -1,3 +1,4 @@
+import {cookbook} from './cookbook.js'
 import {cinema,artists} from './cinema.js'
 import {systemProject,organize,releases} from './releases.js'
 import {charge,freeCost,wordEntry,setCost,remember as recallCost,suggestions,applyGroup} from './connections.js'
@@ -25,7 +26,7 @@ const todayLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('ru',{day:'numeri
 const cap=v=>v[0].toUpperCase()+v.slice(1)
 const areas=aspects.map(a=>[a.id,a.name])
 const E=esc,S=$('sheet'),B=$('body'),P=$('page')
-const actions={},pages={cinema:'Медиатека',link:'AEON LINK',home:'Горизонт',areas:'Аспекты',map:'Нексус',history:'Ретроспектива',shop:'Атриум',settings:'Настройки',profile:'Развитие',vault:'Сокровищница',log:'Хроника'}
+const actions={},pages={kitchen:'Кулинарная книга',cinema:'Медиатека',link:'AEON LINK',home:'Горизонт',areas:'Аспекты',map:'Нексус',history:'Ретроспектива',shop:'Атриум',settings:'Настройки',profile:'Развитие',vault:'Сокровищница',log:'Хроника'}
 const icons={home:'horizon',areas:'grid',map:'orbit',history:'chart',shop:'store',profile:'xp',vault:'cup',log:'book',settings:'settings'}
 const mapLink=()=>'./nexus.html'
 const navItem=(p,current)=>p==='map'?'<a class="navItem" href="'+mapLink()+'" >'+I('orbit')+'Нексус</a>':act('nav',I(icons[p])+pages[p],'navItem '+(current===p?'selected':''),p)
@@ -194,10 +195,10 @@ function nav(p,a=''){
 }
 function draw(){
  document.body.dataset.theme=db.settings.theme
- const current=page==='area'||page==='cinema'?'areas':page
+ const current=page==='area'||page==='cinema'||page==='kitchen'?'areas':page
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map'].map(k=>navItem(k,current)).join('')+btn('quick',I('plus')+'Добавить','','quiet')+btn('more',I('menu')+'Ещё','','link')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile','link'].includes(current)?'selected':''))
- P.innerHTML=({cinema:movies.page,link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ P.innerHTML=({kitchen:kitchen.page,cinema:movies.page,link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
  desk.mount()
  if(page==='profile')drawSeal(currentSeal,P.querySelector('.sealCard canvas'))
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
@@ -566,6 +567,7 @@ const directory=[
  ['planSpanish','calendar','Испанский на сегодня','Добавить в план','','испанский язык расписание'],
  ['newTopic','book','Языковой профиль','Создать в Познании','learn','база слов словарь язык'],
  ['nap','moon','Дневной сон','Отдых','','дремать восстановление'],
+ ['nav','book','Кулинарная книга','Пространство','kitchen','рецепты кухня еда быт готовить аэрогриль'],
  ['nav','book','Медиатека','Отдых','cinema','кино фильм сериал tmdb музыка группа исполнитель'],
  ...aspects.map(a=>['area','grid',a.name,a.desc,a.id,quickLabels[a.id]+' '+Object.values(types[a.id]).join(' ')]),
  ...Object.entries(types).flatMap(([a,group])=>Object.entries(group).filter(([id])=>!['strength','run','spanish','write','post'].includes(id)).map(([id,name])=>['entry','plus',name,A[a].name,a+'/'+id,'записать '+(id==='expense'?'покупка потратила':'')]))
@@ -2097,6 +2099,7 @@ function panorama(a,week,todayEvents,monthEvents){
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
 const musicPage=artists({I,items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
+const kitchen=cookbook({actions,items:()=>db.recipes,modal,save,btn,I,field,select,check,textarea,pair,draw})
 const movies=cinema({music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
  if(area==='work')return desk.page()
@@ -2134,7 +2137,7 @@ function aspectPage(){
  const skills=[...model.skills.values()].filter(s=>s.a===area)
  return '<div class="aspectInside '+(area==='sport'?'trackPage':'scenePage')+'" data-scene="'+area+'" style="--tone:'+a.color+'">'+backTo('areas')+(area==='sport'?sportHero(events):panorama(a,week,todayEvents,monthEvents))+
  '<div class="areaActions">'+btn('task',I('plus')+'Задача','','quiet')+btn('areaTools',I('more')+'Проекты и ещё','','link')+'</div>'+
- '<div class="columns"><div class="stack">'+(area==='rest'?panel(cardLink('nap',I('moon'),'Дневной сон · '+todayLabel(selected),day.day?sleepInfo(day.day):'Состояние дня', '',I('plus')),'compact')+movies.preview():'')+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
+ '<div class="columns"><div class="stack">'+(area==='home'?kitchen.preview():'')+(area==='rest'?panel(cardLink('nap',I('moon'),'Дневной сон · '+todayLabel(selected),day.day?sleepInfo(day.day):'Состояние дня', '',I('plus')),'compact')+movies.preview():'')+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
  (events.length?panel(fold('Последние записи',events.slice(0,12).map(eventLine).join('')+btn('nav','Вся хроника','log','link'),true),'compact'):'')+
  panel(fold('Статистика и мастерство',totals+(area==='learn'?metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.drills??e.count))):'')+skills.map(skillLine).join('')),'compact')+
  '</div></div></div>'
@@ -2661,7 +2664,7 @@ actions.import=()=>{
 }
 function restore(data){
  verify(data);build(data,today())
- db=write(db,v=>{delete v.timelineLink;delete v.linkOps;delete v.signatures;Object.assign(v,data)})
+ db=write(db,v=>{delete v.timelineLink;delete v.linkOps;delete v.signatures;delete v.recipes;Object.assign(v,data)})
  linkChecked=0;linkError=''
  selected=db.days.find(d=>d.status==='open')?.date||today()
  restoreData=null;refresh();remember(awards());nav('home');toast('Журнал загружен')
