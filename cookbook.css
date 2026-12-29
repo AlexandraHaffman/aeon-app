@@ -7,12 +7,6 @@
 .ckTabs{display:flex;gap:6px;flex-wrap:wrap}
 .ckTabs button{padding:9px 11px;font-size:13px;min-height:40px}
 #ckList{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
-.ckCard{background:radial-gradient(circle at 0 50%,#703d354f,transparent 55%),#11182de8;padding:18px 14px;justify-content:start;overflow-wrap:anywhere}
-.ckCard:nth-child(even){--ink:#c9dfac;background:radial-gradient(circle at 0 50%,#34544377,transparent 55%),#11182de8;border-color:#acddc438}
-.ckCard small{color:var(--ink)}
-.ckCard strong{font-size:23px;margin:6px 0 8px}
-.ckCard .ckSeal{width:21%}
-.ckCard svg:last-child{flex:none;margin-left:auto;width:16px}
 .ckDetail{display:grid;gap:7px;overflow-wrap:anywhere}
 .ckDetail h3{font:normal 24px Georgia,serif;color:#ffdaa9;margin:16px 0 4px}
 .ckDetail p{white-space:pre-wrap;background:#da934610;border-left:2px solid #f1be86;padding:10px 14px;font-size:14px;margin:4px 0}
@@ -20,4 +14,47 @@
 .ckStep input[type=checkbox]{flex:none;width:21px;height:21px;min-height:0;margin:2px 0;accent-color:#f6c89c}
 .ckStep input:checked+span{opacity:.55;text-decoration:line-through}
 .ckBook .ckSeal,.ckCover .ckSeal{height:auto;aspect-ratio:1}
-@media(max-width:490px){.ckBook>.ckTabs{display:grid;grid-template-columns:1fr 1fr}.ckBook>.ckTabs button{padding-inline:5px}}
+.ckBook{gap:12px}
+.ckSearch{position:relative}
+.ckSearch svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;opacity:.65;pointer-events:none}
+.ckSearch input{padding-left:42px;margin:0;font-size:16px}
+.ckFilters{display:flex;padding:3px;border-radius:16px;background:#070b1eaa;border:1px solid #b09cea33}
+.ckFilters button{flex:1 0 auto;font:700 clamp(11px,3.15vw,14px) Manrope,sans-serif;border:0;border-radius:13px;color:#acb3d1;background:none;padding:0 3px;min-height:39px}
+.ckFilters .chosen{background:#39324e;color:#ffe2bf;box-shadow:inset 0 0 0 1px #e7b98055}
+.ckTile{position:relative;display:grid}
+.ckCard{padding:22px 12px 20px 19px;gap:5px;overflow-wrap:anywhere;font-size:12px;min-height:158px;background:radial-gradient(ellipse at 100% 60%,#87423077,transparent 64%),linear-gradient(120deg,#171c33,#201d30)}
+.ckFruit .ckCard{--ink:#d0e9bb;background:radial-gradient(ellipse at 100% 60%,#46775670,transparent 70%),linear-gradient(120deg,#131d30,#142732);border-color:#c4edc439}
+.ckCard small{color:var(--ink)}
+.ckCard strong{font-size:clamp(23px,6.4vw,30px);margin:8px 0 12px}
+.ckCard .ckPlate,.ckCard .ckSeal{width:34%;max-width:148px;height:auto;flex:none;filter:drop-shadow(0 9px 10px #02041599);margin-top:9px}
+.ckCard .ckSeal{width:26%;margin-right:5%}
+.ckStar{position:absolute;right:2px;top:1px;width:44px;height:44px;border:none;background:transparent;color:#fff2d8;font-size:23px;padding:0;text-shadow:0 1px 4px #000}
+.ckStar.on{color:#ffd17f}
+.ckDetail summary{padding:13px 0;font:normal 23px Georgia,serif;color:#ffdfb5;cursor:pointer}
+.ckDetail summary::marker{font-size:13px}
+.ckCount{float:right;font:700 14px Manrope,sans-serif;color:#cab99f}
+.ckDetail .ckJournal summary{font:700 15px Manrope,sans-serif}
+.ckJournal b{color:#ffd393}
+.ckInfo{display:flex;align-items:center;gap:14px;margin-bottom:6px;font-size:15px;line-height:1.8}
+.ckInfo svg{width:78px;height:78px;flex:none}
+.ckDetail .ckGo{background:linear-gradient(112deg,#ffe0b5,#eba478);border:0;color:#2a160d;border-radius:15px;min-height:49px;padding:10px;font-weight:700;font-size:16px}
+.ckDetail .ckTabs button{flex:1;min-height:44px}
+.ckDetail .ckStep input{appearance:none;display:grid;place-items:center;border-radius:7px;padding:0;background:#ffffff06;border:1px solid #ffd6b66b}
+.ckDetail .ckStep input:checked{background:#f5cda2;color:#21142a}
+.ckStep input:checked:after{content:'✓';font-weight:bold;font-size:14px}
+.ckMeter{display:flex;gap:4px;margin-top:6px}
+.ckMeter i{flex:1;height:4px;background:#ffffff18;border-radius:5px}
+.ckMeter i.lit{background:#ffd399}
+.ckInstruction{font-size:clamp(19px,5.6vw,24px);line-height:1.5;margin:15px 0}
+.ckInstruction mark{color:#ffca8c;background:transparent;font-weight:bold}
+.ckEmpty{padding:20px;text-align:center;color:#cfcce4;display:grid;gap:12px}
+dialog:has(.ckDetail) h2{overflow-wrap:anywhere}
+.ckInstruction mark{white-space:nowrap}
+.ckCooking .ckInstruction{min-height:min(26dvh,210px)}
+.ckDetail .ckGo:hover,.ckDetail .ckGo:focus-visible{color:#251120;filter:brightness(1.06)}
+.ckJournal p{display:grid;gap:5px}
+.ckJournal button{justify-self:start}
+.ckInfo small{display:inline}
+.ckInfo div{display:block}
+.ckDetail summary{min-height:46px}
+.ckBook button:focus-visible,.ckDetail button:focus-visible{outline:2px solid #ffcf98;outline-offset:2px}

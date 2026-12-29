@@ -1,4 +1,5 @@
-import {esc as E} from './ui.js'
+import {esc as E,dateLabel} from './ui.js'
+import {today} from './archive.js'
 
 const first=[
  {id:'salmon',title:'Сёмга с жареными овощами',method:'Сковорода · 2 порции',tried:true,favorite:false,
@@ -28,6 +29,8 @@ const first=[
 Запекай при 170 °C. Через 12 минут проверь вилкой. Если мякоть ещё твёрдая, добавляй по 2–3 минуты до мягкости.
 Дай яблокам немного остыть, полей мёдом и положи рядом пломбир.`,note:'Пробный режим. После первой партии запиши, сколько минут понадобилось.'}
 ]
+const defaultNote=first[1].note
+const noteFor=x=>x.cooks?.length&&x.id==='apples'&&x.note===defaultNote?'':x.note
 const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean)
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
 function engraving(id){
@@ -36,42 +39,168 @@ function engraving(id){
  'M29 76H91M33 71C34 38 85 38 87 71ZM56 45a5 5 0 1 1 8 0M45 61Q48 54 56 53'
  return '<svg class="ckSeal" aria-hidden="true" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="60" cy="60" r="56" opacity=".4"/><circle cx="60" cy="60" r="51" stroke-dasharray="1 5"/><path stroke-width="1.7" d="'+motif+'"/></svg>'
 }
-export function cookbook({actions,items,modal,save,btn,I,field,select,check,textarea,pair,draw}){
+const series=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+function plate(id){
+ const fish=id==='salmon'
+ if(!fish&&id!=='apples')return engraving()
+ const leaf='<path fill="#7ba35c" d="M0 0 Q-13 -16 2 -29 Q14 -14 0 0"/><path d="M0 3L1 -24" stroke="#d8dfa4" stroke-width=".8"/>'
+ const dish=fish?`
+ <g transform="rotate(-28 70 70)">
+ ${series(10,i=>`<g transform="translate(${36+i*7} ${40+i%3*4}) rotate(${i*62})">${leaf}</g>`)}
+ <path fill="#9d4128" d="M22 63Q62 45 109 52L119 84Q75 99 25 85Z"/>
+ <path fill="#ed8656" stroke="#ffbf79" stroke-width="2" d="M23 60Q56 43 108 50L118 76Q83 89 26 80Z"/>
+ ${series(7,i=>`<path transform="translate(${29+i*11} ${58-Math.min(i,4)*2})" fill="none" d="M0 0Q12 9 5 ${21+Math.min(i,4)*2}" stroke="#ffcea1" stroke-width="2.3"/>`)}
+ ${series(4,i=>`<path d="M${34+i*20} 77l12 -22" stroke="#8e3525" opacity=".7" stroke-width="4"/>`)}
+ <g transform="translate(88 92) rotate(23)"><circle r="20" fill="#eaa537" stroke="#ffeebc" stroke-width="4"/>${series(8,i=>`<path transform="rotate(${i*45})" d="M0 0V18" stroke="#fff2c7" stroke-width="1.8"/>`)}</g>
+ ${series(3,i=>`<g transform="translate(${38+i*14} ${95+i%2*9})"><circle r="8" fill="#c54229"/><circle cx="-2" cy="-3" r="3" fill="#ff9871"/></g>`)}
+ </g>`:`
+ ${series(2,i=>`<g transform="translate(${i?87:51} ${i?84:55}) rotate(${i?33:-24})">
+ <path d="M0 -24C-49 -48 -43 33 0 34C45 32 48 -46 0 -24" fill="#b35024" stroke="#8c361e" stroke-width="3"/>
+ <path d="M0 -24C-43 -49 -45 25 0 26C39 28 47 -48 0 -24" fill="#ffca6d" stroke="#f89538" stroke-width="3"/>
+ <ellipse rx="12" ry="14" fill="#b75c23"/><ellipse cy="3" rx="9" ry="10" fill="#ec8a27"/>
+ <path d="M-25 -8Q-27 5 -17 12M-6 0q3 -7 9 -4" fill="none" stroke="#ffefbb" stroke-width="3" stroke-linecap="round"/>
+ ${series(17,j=>`<circle cx="${19*Math.cos(j*7)}" cy="${16*Math.sin(j*5)}" r="1" fill="#9f4820"/>`)}</g>`)}
+ <circle cx="91" cy="44" r="21" fill="#dcc9a8"/><circle cx="89" cy="41" r="19" fill="#fff1d5"/><path d="M74 39q14 -19 29 -2M82 54q12 6 21 -7" fill="none" stroke="#edd9af" stroke-width="3"/>
+ <g transform="translate(49 91) rotate(-72)">${leaf}</g><g transform="translate(49 91) rotate(-131)">${leaf}</g>`
+ return `<svg class="ckPlate" aria-hidden="true" viewBox="0 0 140 140"><circle cx="70" cy="70" r="68" fill="#293045" stroke="#dab587" stroke-width="1.4"/><circle cx="70" cy="70" r="64" fill="#131d2a" stroke="#d5bb8d" stroke-dasharray="1 3"/><circle cx="70" cy="70" r="54" fill="#1c2637" stroke="#0005" stroke-width="3"/>${dish}</svg>`
+}
+export function cookbook({actions,items,modal,save,btn,I,field,select,check,textarea,draw}){
  const all=()=>items()??first
  const get=id=>all().find(x=>x.id===id)
  let tab=0,query=''
- const tabs=['Все','Хочу попробовать','Готовила','Любимые']
- const hero=()=>'<span class="ckHeading"><small>Пространство　/　Кухня</small><strong>Кулинарная книга</strong><span>Рецептов · '+all().length+'　 Любимых · '+all().filter(x=>x.favorite).length+'</span></span>'+engraving()
+ const tabs=['Все','Хочу','Готовила','Любимые']
+ const progress=new Map()
+ function state(x){
+  if(!progress.has(x.id)){
+   let p
+   try{p=JSON.parse(sessionStorage.getItem('aeon.kitchen.'+x.id))}catch{}
+   progress.set(x.id,p&&Array.isArray(p.checked)&&Number.isInteger(p.at)&&p.at>=0&&p.at<lines(x.steps).length?p:{checked:[],at:0})
+  }
+  return progress.get(x.id)
+ }
+ function sync(id,clear=false){
+  const key='aeon.kitchen.'+id
+  if(clear)progress.delete(id)
+  try{if(clear)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(progress.get(id)))}catch{}
+  const list=document.getElementById('ckList')
+  if(list)list.innerHTML=cards()
+ }
+ const hero=()=>'<span class="ckHeading"><small>Пространство　/　Кухня</small><strong>Кулинарная книга</strong><span>Рецептов · '+all().length+'　 Готовила · '+all().filter(x=>x.tried).length+'</span></span>'+engraving()
  const preview=()=>btn('nav',hero(),'kitchen','ckCover')
+ const status=x=>x.tried?'Готовила':'Хочу попробовать'
+ const stars=c=>c?.rating?'　★ '+c.rating+'/5':''
+ const meta=x=>[x.method,x.steps.match(/\d{2,3}\s*°[СC]/)?.[0]].filter((v,i)=>v&&(!i||!x.method.includes(v))).join(' · ')
  function cards(){
-  return all().filter(x=>(!tab||[true,!x.tried,x.tried,x.favorite][tab])&&normal([x.title,x.method,x.ingredients,x.note].join(' ')).includes(normal(query.trim()))).map(x=>
-   btn('ckRead',engraving(x.id)+'<span><small>'+(x.favorite?'★　':'')+(x.tried?'Готовила':'Хочу попробовать')+'</small><strong>'+E(x.title)+'</strong>'+E(x.method)+'</span>'+I('next'),x.id,'ckCard')).join('')||'<p class="hint">Здесь пока пусто. Измени фильтр или добавь свой рецепт.</p>'
+  const terms=normal(query.trim()).split(/\s+/)
+  return all().filter(x=>{
+   if(![true,!x.tried,x.tried,x.favorite][tab])return false
+   const index=normal([x.title,meta(x),x.ingredients,x.steps,x.note,...(x.cooks||[]).map(c=>c.note)].join(' '))
+   return terms.every(t=>index.includes(t))
+  }).map(x=>{
+   const p=state(x),last=x.cooks?.[0]
+   const sub=p.active?'Продолжить · шаг '+(p.at+1)+' из '+lines(x.steps).length:last?dateLabel(last.date)+stars(last):status(x)
+   return '<article class="ckTile '+(x.id==='apples'?'ckFruit':'')+'">'+
+    btn('ckRead','<span><small>'+E(sub)+'</small><strong>'+E(x.title)+'</strong>'+E(meta(x))+'</span>'+plate(x.id),x.id,'ckCard')+
+    btn('ckFav','<span aria-label="'+(x.favorite?'Из любимых':'В любимые')+'">'+(x.favorite?'★':'☆')+'</span>',x.id,'ckStar'+(x.favorite?' on':''))+'</article>'
+  }).join('')||'<div class="ckEmpty">'+(query.trim()?'Совпадений нет':tab===3?'Нажми ☆ на карточке любимого блюда.':tab===1?'Добавь рецепт, который хочется попробовать.':tab===2?'Здесь появятся приготовленные блюда.':'Добавь первый рецепт.')+(tab||query?btn('ckClear','Показать все','','link'):'')+'</div>'
  }
  const page=()=>`<section class="ckBook"><div class="line">${btn('area',I('back')+'Пространство','home','link')}${btn('ckEdit',I('plus')+'Рецепт','','primary')}</div>
  <div class="ckCover">${hero()}</div>
- <input type="search" id="ckFind" value="${E(query)}" aria-label="Поиск рецептов" placeholder="Блюдо, продукт или техника">
- <div class="ckTabs">${tabs.map((t,i)=>btn('ckTab',t,String(i),i===tab?'primary':'quiet')).join('')}</div>
+ <div class="ckSearch">${I('search')}<input type="search" id="ckFind" value="${E(query)}" aria-label="Поиск рецептов" placeholder="Блюдо, продукт или техника"></div>
+ <div class="ckFilters">${tabs.map((t,i)=>btn('ckTab',t,String(i),i===tab?'chosen':'')).join('')}</div>
  <div id="ckList">${cards()}</div></section>`
  document.addEventListener('input',e=>{
   if(e.target.id==='ckFind'){query=e.target.value;document.getElementById('ckList').innerHTML=cards()}
  })
  actions.ckTab=i=>{tab=+i;draw()}
- const commit=(rows,msg)=>save(v=>{v.recipes=rows},msg)
- actions.ckRead=id=>{
-  const x=get(id)
-  const section=(name,s)=>'<h3>'+name+'</h3>'+lines(s).map((t,i)=>'<label class="ckStep"><input type="checkbox"><span>'+(name==='Шаги'?(i+1)+'. ':'')+E(t)+'</span></label>').join('')
-  modal(x.title,'<div class="ckDetail"><small>'+E(x.method)+'</small><div class="ckTabs">'+
-   btn('ckFav',x.favorite?'★ Любимое':'☆ В любимые',id,'quiet')+btn('ckEdit','Изменить',id,'quiet')+'</div>'+
-   (x.note?'<p>'+E(x.note)+'</p>':'')+section('Продукты',x.ingredients)+section('Шаги',x.steps)+
-   (x.tried?'':btn('ckTried','Я приготовила',id,'primary fill'))+'</div>')
+ actions.ckClear=()=>{query='';tab=0;draw()}
+ const commit=(rows,msg,stay=false)=>save(v=>{v.recipes=rows},msg,stay)
+ function list(x,k){
+  const p=state(x)
+  return lines(x[k]).map((t,i)=>{
+   const key=k+i
+   return `<label class="ckStep"><input type="checkbox" data-ck="${key}" ${p.checked.includes(key)?'checked':''}><span>${k==='steps'?(i+1)+'. ':''}${E(t)}</span></label>`
+  }).join('')
  }
+ const count=x=>state(x).checked.filter(k=>String(k).startsWith('ingredients')).length+' / '+lines(x.ingredients).length
+ document.addEventListener('change',e=>{
+  const key=e.target.dataset.ck
+  if(!key)return
+  const x=get(e.target.closest('[data-dish]').dataset.dish),p=state(x)
+  p.checked=p.checked.filter(k=>k!==key)
+  if(e.target.checked)p.checked.push(key)
+  document.querySelectorAll('.ckCount').forEach(s=>s.textContent=count(x))
+  sync(x.id)
+ })
+ const notes=x=>x.cooks?.length?'<details class="ckJournal"><summary>История · '+x.cooks.length+'</summary>'+x.cooks.map((c,i)=>'<p><b>'+dateLabel(c.date)+stars(c)+'</b>'+E(c.note)+btn('ckAmend','Исправить',x.id+'/'+i,'link')+'</p>').join('')+'</details>':''
+ actions.ckRead=id=>{
+  const x=get(id),p=state(x)
+  modal(x.title,`<div class="ckDetail" data-dish="${E(id)}">
+   <div class="ckInfo">${plate(id)}<div><small>${status(x)}${stars(x.cooks?.[0])}</small><br>${E(meta(x))}</div></div>
+   ${btn('ckCook',p.active?'Продолжить · шаг '+(p.at+1):'Готовить по шагам',id,'ckGo')}
+   <div class="ckTabs">${btn('ckFav',x.favorite?'★ Любимое':'☆ В любимые',id,'quiet')+btn('ckEdit','Изменить',id,'quiet')}</div>
+   ${notes(x)}${noteFor(x)?'<p>'+E(x.note)+'</p>':''}
+   <details open><summary>Продукты <span class="ckCount">${count(x)}</span></summary>${list(x,'ingredients')}</details>
+   <details open><summary>Шаги</summary>${list(x,'steps')}</details>
+   ${btn('ckTried','Я приготовила',id,'ckGo')+btn('ckReset','Сбросить отметки',id,'link')}</div>`)
+ }
+ actions.ckReset=id=>{sync(id,true);actions.ckRead(id)}
  actions.ckFav=id=>{
   const x=get(id)
-  save(v=>{v.recipes=all().map(r=>r.id===id?{...r,favorite:!r.favorite}:r)},'',true)
-  document.querySelector('#body [data-do="ckFav"]').textContent=x.favorite?'☆ В любимые':'★ Любимое'
+  commit(all().map(r=>r.id===id?{...r,favorite:!r.favorite}:r),'',true)
+  const button=document.querySelector('#body [data-do="ckFav"]')
+  if(button)button.textContent=x.favorite?'☆ В любимые':'★ Любимое'
  }
- actions.ckTried=id=>commit(all().map(x=>x.id===id?{...x,tried:true}:x),'В разделе «Готовила»')
- actions.ckDelete=id=>modal('Удалить рецепт?', '<p>'+E(get(id).title)+'</p>',()=>commit(all().filter(x=>x.id!==id),'Рецепт удалён'),'Удалить')
+ actions.ckCook=id=>{
+  const x=get(id),p=state(x),steps=lines(x.steps)
+  p.at=Math.max(0,Math.min(steps.length-1,p.at))
+  p.active=true;sync(id)
+  modal(x.title,`<div class="ckDetail ckCooking" data-dish="${E(id)}">
+    <small>Шаг ${p.at+1} из ${steps.length}</small>
+    <div class="ckMeter">${steps.map((_,i)=>'<i class="'+(i<=p.at?'lit':'')+'"></i>').join('')}</div>
+    <div class="ckInstruction">${E(steps[p.at]).replace(/\d+(?:[–-]\d+)?\s*(?:°[СC]|минут[уы]?|мин\.)/g,'<mark>$&</mark>')}</div>
+    <div class="ckTabs">${btn(p.at?'ckPrev':'ckRead',p.at?'Назад':'К рецепту',id,'quiet')+btn(p.at===steps.length-1?'ckTried':'ckNext',p.at===steps.length-1?'Готово':'Дальше',id,'ckGo')}</div>
+    <details><summary>Продукты <span class="ckCount">${count(x)}</span></summary>${list(x,'ingredients')}</details>
+    ${x.cooks?.[0]?.note?'<p>В прошлый раз · '+E(x.cooks[0].note)+'</p>':''}
+    ${noteFor(x)?'<p>'+E(x.note)+'</p>':''}
+    ${btn('ckRead','Весь рецепт',id,'link')}</div>`)
+ }
+ actions.ckNext=id=>{
+  const p=state(get(id))
+  if(!p.checked.includes('steps'+p.at))p.checked.push('steps'+p.at)
+  p.at++;actions.ckCook(id)
+ }
+ actions.ckPrev=id=>{state(get(id)).at--;actions.ckCook(id)}
+ actions.ckAmend=key=>{
+  const [id,index]=key.split('/'),x=get(id),c=x.cooks[index]
+  modal(dateLabel(c.date),select('Моя оценка','rating',ratings,c.rating)+
+   '<label>На следующий раз'+textarea('note',c.note,'',800)+'</label>'+btn('ckForget','Удалить эту запись',key,'link'),f=>{
+    const cooks=x.cooks.slice()
+    cooks[index]={...c,rating:+f.rating,note:f.note.trim()}
+    commit(all().map(r=>r.id===id?{...r,cooks}:r),'Запись обновлена')
+    actions.ckRead(id)
+   })
+ }
+ actions.ckForget=key=>{
+  const [id,index]=key.split('/')
+  modal('Удалить запись?', '<p>'+E(get(id).title)+' · '+dateLabel(get(id).cooks[index].date)+'</p>',()=>{
+   commit(all().map(r=>r.id===id?{...r,cooks:r.cooks.filter((_,i)=>i!==+index)}:r),'Запись удалена')
+   actions.ckRead(id)
+  },'Удалить')
+ }
+ const ratings=['Без оценки','★','★★','★★★','★★★★','★★★★★']
+ actions.ckTried=id=>{
+  const x=get(id)
+  modal('Как получилось?',`<div class="ckDetail"><div class="ckInfo">${plate(id)}<b>${E(x.title)}</b></div></div>`+
+   select('Моя оценка','rating',ratings,0)+
+   '<label>На следующий раз'+textarea('note','','Время, температура, что изменить…',800)+'</label>',f=>{
+    const entry={date:today(),rating:+f.rating,note:f.note.trim()}
+    tab=0;query=''
+    commit(all().map(r=>r.id===id?{...r,tried:true,cooks:[entry,...(r.cooks||[])]}:r),'Сохранено в истории рецепта')
+    sync(id,true)
+   },'Сохранить результат')
+ }
+ actions.ckDelete=id=>modal('Удалить рецепт?', '<p>'+E(get(id).title)+' · вместе с историей приготовления</p>',()=>{commit(all().filter(x=>x.id!==id),'Рецепт удалён');sync(id,true)},'Удалить')
  actions.ckEdit=id=>{
   const x=get(id)||{}
   const area=(title,key,max)=>'<label>'+title+textarea(key,x[key]||'','',max)+'</label>'
@@ -79,12 +208,13 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
    field('Блюдо','title',x.title,'text','required maxlength="96"')+
    field('Техника, время и порции','method',x.method,'text','maxlength="60" placeholder="Аэрогриль · 15 мин · 2 порции"')+
    area('Продукты · каждый с новой строки','ingredients',5000)+area('Шаги · каждый с новой строки','steps',5000)+area('Мои заметки','note',1500)+
-   select('Статус','tried',[tabs[1],tabs[2]],x.tried?1:0)+check('favorite','Любимое',x.favorite)+(x.id?btn('ckDelete','Удалить рецепт',id,'link'):''),
+   select('Статус','tried',['Хочу попробовать',tabs[2]],x.tried?1:0)+check('favorite','Любимое',x.favorite)+(x.id?btn('ckDelete','Удалить рецепт',id,'link'):''),
    f=>{
     if(!f.title.trim()||!f.ingredients.trim()||!f.steps.trim())throw Error('Укажи название, продукты и шаги.')
-    const row={id:x.id||crypto.randomUUID(),title:f.title.trim(),method:f.method.trim(),ingredients:f.ingredients.trim(),steps:f.steps.trim(),note:f.note.trim(),tried:f.tried==='1',favorite:!!f.favorite}
+    const row={...x,id:x.id||crypto.randomUUID(),title:f.title.trim(),method:f.method.trim(),ingredients:f.ingredients.trim(),steps:f.steps.trim(),note:f.note.trim(),tried:f.tried==='1',favorite:!!f.favorite}
     tab=0;query=''
     commit(x.id?all().map(r=>r.id===id?row:r):[row,...all()],'Рецепт сохранён')
+    if(x.id&&(row.ingredients!==x.ingredients||row.steps!==x.steps))sync(id,true)
    })
  }
  return {page,preview}

@@ -1,4 +1,4 @@
-const version = "20261229-kitchen-1"
+const version = "20261229-kitchen-2"
 const resources = [
   "index.html",
   "nexus.html",

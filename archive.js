@@ -44,6 +44,7 @@ export function verify(db){
  if(db.recipes!==undefined){
   if(!Array.isArray(db.recipes)||new Set(db.recipes.map(x=>x?.id)).size!==db.recipes.length)bad()
   for(const x of db.recipes){
+   if(x?.cooks!==undefined&&(!Array.isArray(x.cooks)||x.cooks.some(c=>!c||!okDate(c.date)||!text(c.note,800)||!Number.isInteger(c.rating)||c.rating<0||c.rating>5)))bad()
    if(!x||!token(x.id)||!text(x.title,96)||!x.title.trim()||!text(x.method,60)||!text(x.note,1500)||
     !['ingredients','steps'].every(k=>text(x[k],5000)&&x[k].trim())||typeof x.favorite!=='boolean'||typeof x.tried!=='boolean')bad()
   }
