@@ -1,4 +1,4 @@
-const version = "20261230-charsiu-1"
+const version = "20261230-apples-1"
 const resources = [
   "index.html",
   "nexus.html",

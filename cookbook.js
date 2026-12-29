@@ -18,6 +18,30 @@ const charSiu={id:'char-siu',title:'Чар сиу · свинина в медо�
 Проверить термометром самую толстую часть каждой полоски. Если внутри меньше 63 °C, продолжить при 160 °C до достижения этой температуры. Переложить на чистую тарелку и дать отдохнуть минимум 3 минуты.
 Нарезать поперёк волокон. Подать с рисом, огурцами, зелёным луком и кунжутом.`,
  note:'Кантонская кухня · 叉烧 · Char siu. Маринование занимает 8–12 часов. Остатки подойдут для лапши или жареного риса с яйцом.'}
+const appleDraft={id:'apples',title:'Печёные яблоки с мёдом',method:'Аэрогриль · 2 порции',tried:false,favorite:false,
+ ingredients:`2 яблока Голден
+10 г сливочного масла
+Щепотка корицы
+2 ч. л. мёда
+Ванильный пломбир по вкусу`,
+ steps:`Разрезать яблоки пополам и ложкой убрать сердцевины. Положить срезом вверх в жаропрочную форму для аэрогриля.
+Разложить по углублениям масло и посыпать корицей.
+Запекать при 170 °C. Через 12 минут проверить вилкой. Если мякоть ещё твёрдая, добавлять по 2–3 минуты до мягкости.
+Дать яблокам немного остыть, полить мёдом и положить рядом пломбир.`,note:'Пробный режим. Время первой партии можно сохранить в истории.'}
+const bakedApples={id:'apples',title:'Печёные яблоки с мёдом, корицей и пломбиром',method:'Аэрогриль · 5 порций',tried:true,favorite:false,
+ ingredients:`5 яблок среднего размера, лучше плотных
+25 г сливочного масла
+5 ч. л. мёда
+5 небольших щепоток молотой корицы
+Ванильный сахар · по ⅛ ч. л. на яблоко
+Ванильный пломбир для подачи`,
+ steps:`Вымыть яблоки. Срезать верхушки толщиной около 1 см и сохранить их. Ложкой удалить семечки и жёсткие перегородки. Оставить на дне 1–1,5 см мякоти, чтобы сироп остался внутри.
+В каждое углубление положить 5 г сливочного масла и 1 ч. л. мёда. Добавить щепотку корицы и ⅛ ч. л. ванильного сахара. Оставить место для сока и накрыть срезанными верхушками.
+Поставить три яблока в круглую форму на решётку. Выбрать режим «Выпечка» без пара и нижнего ТЭНа. Запекать при 170 °C около 20 минут. Мякоть должна легко прокалываться сбоку.
+Дать яблокам постоять 5–10 минут. Переложить на тарелки и собрать сироп из формы.
+В прогретом аэрогриле запекать оставшиеся два яблока при 170 °C около 15 минут. Мягкие плоды проверить раньше. Если мякоть плотная, добавить 3–5 минут.
+Подать тёплыми с кусочком ванильного пломбира рядом. Полить сиропом из формы.`,
+ note:'Плотные яблоки лучше держат форму. В крупном яблоке сироп может подняться до краёв, поэтому крышечку снимать осторожно.'}
 const first=[
  {id:'salmon',title:'Сёмга с жареными овощами',method:'Сковорода · 2 порции',tried:true,favorite:false,
  ingredients:`2 стейка сёмги
@@ -35,16 +59,7 @@ const first=[
 На другой сковороде разогреть растительное масло на среднем огне. Жарить стейки без крышки примерно по 3–4 минуты с каждой стороны. Толстым кускам дать больше времени, пока середина не станет непрозрачной и мякоть не начнёт легко разделяться на слои.
 Подавать с горячими овощами и холодным соусом.`,
  note:'Перед добавлением грибов картофель должен легко прокалываться вилкой. Для рыбы достаточно растительного масла.'},
- {id:'apples',title:'Печёные яблоки с мёдом',method:'Аэрогриль · 2 порции',tried:false,favorite:false,
- ingredients:`2 яблока Голден
-10 г сливочного масла
-Щепотка корицы
-2 ч. л. мёда
-Ванильный пломбир по вкусу`,
- steps:`Разрезать яблоки пополам и ложкой убрать сердцевины. Положить срезом вверх в жаропрочную форму для аэрогриля.
-Разложить по углублениям масло и посыпать корицей.
-Запекать при 170 °C. Через 12 минут проверить вилкой. Если мякоть ещё твёрдая, добавлять по 2–3 минуты до мягкости.
-Дать яблокам немного остыть, полить мёдом и положить рядом пломбир.`,note:'Пробный режим. Время первой партии можно сохранить в истории.'},
+ bakedApples,
  charSiu
 ]
 // Match only untouched bundled text from the first release. Never rewrite the archive on load.
@@ -59,13 +74,21 @@ const previousDefaults={
   }
 }
 function forDisplay(x){
- const stock=first.find(r=>r.id===x?.id)
+ const stock=x?.id==='apples'?appleDraft:first.find(r=>r.id===x?.id)
  if(!stock||!previousDefaults[x.id])return x
  const old=previousDefaults[x.id]
  return {...x,steps:x.steps===old.steps?stock.steps:x.steps,note:x.note===old.note?stock.note:x.note}
 }
-const defaultNote=first[1].note
-const noteFor=x=>x.cooks?.length&&x.id==='apples'&&x.note===defaultNote?'':x.note
+const noteFor=x=>x.note
+function updateApple(x){
+ if(x.id!=='apples'||x.ingredients!==appleDraft.ingredients||
+    ![appleDraft.steps,previousDefaults.apples.steps].includes(x.steps))return x
+ const next={...x,ingredients:bakedApples.ingredients,steps:bakedApples.steps,tried:true}
+ for(const key of ['title','method','note']){
+  if(x[key]===appleDraft[key]||x[key]===previousDefaults.apples[key])next[key]=bakedApples[key]
+ }
+ return next
+}
 const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean)
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
 function engraving(id){
@@ -101,7 +124,7 @@ function plate(id){
 }
 export function cookbook({actions,items,edition,modal,save,btn,I,field,select,check,textarea,draw}){
  const all=()=>{
-  const rows=items()
+  const rows=items()?.map(updateApple)
   if(!rows)return first
   if(edition()>=2||rows.some(x=>x.id===charSiu.id||/чар[ -]?сиу|char[ -]?siu|叉烧/i.test(x.title)))return rows
   return [...rows,charSiu]
@@ -110,16 +133,17 @@ export function cookbook({actions,items,edition,modal,save,btn,I,field,select,ch
  let tab=0,query=''
  const tabs=['Все','В планах','Приготовлено','Любимые']
  const progress=new Map()
+ const sessionKey=id=>'aeon.kitchen.'+id+(id==='apples'&&get(id)?.steps===bakedApples.steps?'.whole':'')
  function state(x){
   if(!progress.has(x.id)){
    let p
-   try{p=JSON.parse(sessionStorage.getItem('aeon.kitchen.'+x.id))}catch{}
+   try{p=JSON.parse(sessionStorage.getItem(sessionKey(x.id)))}catch{}
    progress.set(x.id,p&&Array.isArray(p.checked)&&Number.isInteger(p.at)&&p.at>=0&&p.at<lines(x.steps).length?p:{checked:[],at:0})
   }
   return progress.get(x.id)
  }
  function sync(id,clear=false){
-  const key='aeon.kitchen.'+id
+  const key=sessionKey(id)
   if(clear)progress.delete(id)
   try{if(clear)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(progress.get(id)))}catch{}
   const list=document.getElementById('ckList')
