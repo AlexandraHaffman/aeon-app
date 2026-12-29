@@ -158,36 +158,160 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
  return {page,preview}
 }
 
-// Small, deterministic sleeves. No network, animations or stored image data.
-function sleeve(name){
+// Fixed seed per artist. Render only visible batches, with a bounded in-memory cache.
+const prints=new Map()
+function sleeve(name,rank=0,large=false){
+ const key=rank+'|'+large+'|'+name
+ if(prints.has(key))return prints.get(key)
  let seed=2166136261
- for(const c of name)seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0
+ for(const c of name.toLowerCase().trim())seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const hue=[205,260,226,314,178,38,243,345,193][Math.floor(rand()*9)]
- const x=27+Math.round(rand()*46),y=23+Math.round(rand()*28),r=13+Math.round(rand()*20)
- const eclipse=rand()>.5
- let sky='',land=''
- for(let i=0;i<24;i++)sky+='<circle cx="'+Math.floor(rand()*100)+'" cy="'+Math.floor(rand()*70)+'" r="'+(rand()>.9?1.1:.43)+'"/>'
- for(let i=0;i<4;i++){
-  const h=57+i*9,phase=rand()*6
-  let d='M0 100'
-  for(let j=0;j<=100;j+=2)d+='L'+j+' '+Math.round(h+10*Math.sin(phase+j/18)+rand()*6)
-  land+='<path d="'+d+'V100Z" fill="hsl('+hue+' 36% '+(35-9*i)+'%)" opacity=".91"/>'
+ const kind=rank?rank-1:seed%24
+ const hue=rank?[38,196,318,176,265,215,16,191,283,343][rank-1]:[182,195,219,245,268,292,326,352,25,40][Math.floor(rand()*10)]
+ const canvas=document.createElement('canvas'),s=rank?480:large?320:132
+ canvas.width=canvas.height=s
+ const c=canvas.getContext('2d'),tau=Math.PI*2
+ c.scale(s/100,s/100)
+ const ink='#06091c',tone=(l,d=0,a=1)=>'hsla('+(hue+d)+',85%,'+l+'%,'+a+')'
+ function grad(g,...p){p.forEach((v,i)=>g.addColorStop(i/(p.length-1),v));return g}
+ function disc(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
+ function glow(x,y,r,d=0,a=.6){disc(x,y,r,grad(c.createRadialGradient(x,y,0,x,y,r),tone(82,d,a),tone(55,d,a*.36),tone(40,d,0)))}
+ function line(points,color,w=.5){c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.strokeStyle=color;c.lineWidth=w;c.stroke()}
+ function star(x,y,r){glow(x,y,r*3);line([[x-r,y],[x+r,y]],'#fff9',r*.09);line([[x,y-r*1.5],[x,y+r*1.5]],'#fff9',r*.09);disc(x,y,r*.2,'white')}
+ const x=38+rand()*24,y=34+rand()*12,tilt=(rand()-.5)*1.3
+ c.fillStyle=grad(c.createLinearGradient(0,0,25,100),ink,tone(22),tone(10,36));c.fillRect(0,0,100,100)
+ for(let i=0;i<8;i++)glow(rand()*100,rand()*100,10+rand()*50,rand()*80-40,.21)
+ for(let i=0;i<(rank?640:135);i++)disc(rand()*100,rand()*100,.06+rand()**5*.6,'#ffffffaa')
+ for(let i=0;i<4;i++)star(rand()*100,rand()*100,1+rand()*2)
+ function planet(a,b,r,ring=false){
+  glow(a,b,r*1.8)
+  disc(a,b,r,grad(c.createLinearGradient(a-r*.6,b-r*.8,a+r*.6,b+r*.8),tone(95),tone(50),tone(17,hue<60?-24:35),ink,ink))
+  c.save();c.translate(a,b);c.rotate(-.43+tilt*.3)
+  if(ring)for(let i=0;i<22;i++){
+   c.beginPath();c.ellipse(0,0,r*(1.4+i*.035),r*(.25+i*.009),0,-.12,3.26);c.strokeStyle=tone(i%4?81:98,0,rand()*.85);c.lineWidth=.85;c.stroke()
+  }
+  c.restore()
  }
- return '<svg class="muSky" viewBox="0 0 100 100" aria-hidden="true" style="--h:'+hue+';--x:'+x+'%;--y:'+y+'%"><g fill="#fff">'+sky+'</g><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="hsl('+hue+' 84% 88%)"/>'+
-  (eclipse?'<circle cx="'+(x+3)+'" cy="'+(y-2)+'" r="'+(r-.6)+'" fill="#12152e"/>':'')+
-  (rand()>.48?'<ellipse cx="'+x+'" cy="'+y+'" rx="'+(r*1.65)+'" ry="5" transform="rotate(-25 '+x+' '+y+')" stroke="#fffe" fill="none"/>':'')+land+'</svg>'
+ function hills(base){
+  for(let j=0;j<4;j++){
+   c.beginPath();c.moveTo(0,100);let z=0
+   for(let i=0;i<=100;i++){z=z*.83+rand()*3-1.5;c.lineTo(i,base+j*8+z+7*Math.sin(i/15+j+tilt))}
+   c.lineTo(100,100);c.fillStyle=tone(25-j*7,20,.94);c.fill()
+  }
+ }
+ c.save()
+ switch(kind){
+ case 0:case 10:case 11:
+  planet(x,49,kind===11?35:23,kind!==11)
+  if(kind===10)hills(72)
+  else {planet(76,73,6);star(28,27,6)}
+  break
+ case 1:case 12:case 13:{
+  c.translate(50,50);c.rotate(tilt-.5);c.scale(1,kind===12?.93:.55)
+  glow(0,0,60)
+  for(let i=0;i<(rank?5800:1700);i++){
+   const r=rand()**1.5*56,t=r*.09+(i%3)*tau/3+rand()**2*1.8
+   disc(Math.cos(t)*r,Math.sin(t)*r,rand()*.88,tone(95-r*.7,i%2?34:-14,rand()*.86))
+  }
+  glow(0,0,19);disc(0,0,kind===13?13:4,kind===13?ink:'white');break}
+ case 2:case 14:case 15:
+  glow(x,y,49);disc(x,y,29,tone(94));disc(x+(kind===14?12:2),y-2,28,ink);star(x-21,y+19,7)
+  if(kind===15)hills(62)
+  else for(let j=0;j<100;j++){const v=65+rand()*35,w=rand()**2*25;line([[x-w+rand()*6,v],[x+w,v]],tone(83,0,rand()*.6),.5)}
+  break
+ case 3:case 16:
+  for(let j=0;j<3;j++)for(let i=0;i<101;i+=.25){
+   const b=39+13*Math.sin(i*.065+tilt+j*.65)+j*7
+   line([[i,b-36],[i,b]],grad(c.createLinearGradient(0,b-36,0,b),tone(55,0,0),tone(72,40*j,.12+.07*Math.sin(i*.22)+rand()*.05)),1.1)
+  }
+  if(kind===16)planet(68,31,13)
+  hills(63);break
+ case 4:case 17:case 18:
+  for(let i=0;i<13;i++){
+   const a=i?rand()*100:38,b=i?rand()*66:53
+   line([[a,b],[a+65,b-50]],grad(c.createLinearGradient(a,b,a+65,b-50),'white',tone(68),tone(45,0,0)),i?.55:3)
+   star(a,b,i?1.4:9)
+  }
+  if(kind===17)planet(63,117,57)
+  else if(kind===18)hills(65)
+  break
+ case 5:case 19:
+  planet(45,123,72);star(47,51,13)
+  if(kind===19)planet(68,24,14,true)
+  else for(let i=0;i<3;i++)planet(25+i*21,27,4+i*2)
+  break
+ case 6:case 20:
+  glow(50,50,59)
+  for(let i=0;i<210;i++){
+   const t=i*.03,r=24+Math.sin(t*5+tilt)*5+rand()*12
+   glow(50+r*Math.cos(t),50+r*Math.sin(t),rand()*16,Math.sin(t)*38,.28)
+  }
+  if(kind===20)disc(50,50,21,ink)
+  else star(50,50,11)
+  break
+ case 7:case 21:
+  for(let j=0;j<39;j++)line(Array.from({length:51},(_,i)=>[i*2,50+Math.sin(i*.14+j*.055+tilt)*(9+j*.45)+j*.66-12]),tone(81,j*1.6,.6),.48)
+  if(kind===21)hills(74)
+  else planet(53,42,16)
+  break
+ case 8:case 22:{
+  const points=Array.from({length:7},(_,i)=>[13+12*i,20+rand()*52])
+  line(points,tone(90),1);for(const [a,b] of points)star(a,b,rand()*4+4)
+  if(kind===22)hills(75)
+  break}
+ case 9:case 23:
+  glow(x,52,55);disc(x,52,32,grad(c.createLinearGradient(0,20,0,84),'#fff7dd',tone(64),tone(43,38)))
+  for(let i=0;i<10;i++)line([[0,50+i*4],[100,50+i*4]],tone(16,32),.6+i*.3)
+  if(kind===23)hills(64)
+  else for(let i=-6;i<=6;i++)line([[50+i*5,78],[50+i*18,100]],tone(78,35),.45)
+ }
+ c.restore()
+ const html='<img alt="" class="muSky" src="'+canvas.toDataURL('image/jpeg',.91)+'">'
+ if(prints.size>=140)prints.delete(prints.keys().next().value)
+ prints.set(key,html)
+ return html
 }
 export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
  const pick=id=>items().find(x=>x.id===id)
- actions.artist=id=>{
+  function gallery(){
+  const ranked=items().filter(x=>x.rank)
+  return '<div class="muHeading"><h2>Моя десятка</h2><span>'+ranked.length+' / 10</span></div><div class="muHall">'+Array.from({length:10},(_,i)=>{
+   const n=i+1,x=ranked.find(a=>a.rank===n),num=String(n).padStart(2,'0')
+   const song=x&&(x.tracks?.trim().split('\n')[0]||songs().find(t=>t.by.includes(x.id))?.title)
+   return act('seat',sleeve(x?.name||'AEON',n)+'<span class="muLabel"><em>'+num+'</em><strong>'+E(x?.name||'Выбрать')+'</strong>'+(song?'<small>'+E(song)+'</small>':'')+'</span>'+(x?'':'<span class="muPlus">＋</span>'),'muSeat '+(x?'taken':'free'),String(n))
+  }).join('')+'</div>'
+ }
+ actions.seat=k=>{
+  const n=Number(k),old=items().find(a=>a.rank===n)
+  modal('Место № '+n,(old?btn('artist','Карточка · '+E(old.name),old.id,'secondary fill')+btn('vacate','Освободить место',k,'link'):'')+
+   '<input type="search" id="muFind" placeholder="Поиск исполнителя" aria-label="Поиск исполнителя"><div id="muMatches"></div>'+btn('newSeat','+ Новый исполнитель',k,'quiet fill'))
+  const input=document.getElementById('muFind')
+  function refresh(){
+   const q=norm(input.value)
+   const choices=items().filter(a=>a!==old&&norm(a.name).includes(q)).sort((a,b)=>Number(norm(b.name)===q)-Number(norm(a.name)===q)||a.name.localeCompare(b.name,'ru'))
+   document.getElementById('muMatches').innerHTML=choices.slice(0,20).map(a=>btn('place',sleeve(a.name)+E(a.name)+(a.rank?' · № '+a.rank:''),k+'|'+a.id,'muChoice')).join('')+(choices.length>20?'<p>Уточните имя, чтобы сузить поиск.</p>':!choices.length?'<p>Совпадений нет</p>':'')
+  }
+  input.oninput=refresh;refresh()
+ }
+ actions.newSeat=k=>actions.artist('',Number(k))
+ actions.vacate=k=>modal('Освободить место № '+k+'?','Исполнитель и треки останутся в медиатеке.',()=>save(v=>{v.artists.find(a=>a.rank===Number(k)).rank=0},'Место свободно'),'Освободить')
+ actions.place=value=>{
+  const n=Number(value.split('|')[0]),id=value.slice(value.indexOf('|')+1),x=pick(id),old=items().find(a=>a.rank===n)
+  const apply=()=>save(v=>{
+   if(old)v.artists.find(a=>a.id===old.id).rank=x.rank||0
+   v.artists.find(a=>a.id===id).rank=n
+  },'Десятка обновлена')
+  if(!old&&!x.rank)return apply()
+  modal('Изменить десятку?','<p>'+E(x.name)+' → № '+n+'</p>'+(old?'<p>'+E(old.name)+(x.rank?' → № '+x.rank:' останется в медиатеке без места в десятке.')+'</p>':'<p>Место № '+x.rank+' освободится.</p>'),apply,'Подтвердить')
+ }
+ actions.artist=(id,slot=0)=>{
   const x=pick(id),related=songs().filter(t=>t.by.includes(id))
   const notes=(name,title)=>'<label>'+title+'<textarea rows="2" maxlength="1500" name="'+name+'">'+E(x?.[name])+'</textarea></label>'
-  modal(x?'Исполнитель':'Новый исполнитель','<div class="tmArt" id="artistCover">'+sleeve(x?.name||'AEON')+'</div>'+
+  modal(x?'Исполнитель':'Новый исполнитель','<div class="tmArt" id="artistCover">'+sleeve(x?.name||'AEON',0,true)+'</div>'+
    field('Исполнитель или группа','artistName',x?.name||'','text','maxlength="96" required placeholder="Название"')+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x?.favorite)+'</div>'+
-   select('Личная десятка','rank',[[0,'Без места'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||0)+
+   select('Личная десятка','rank',[[0,'Без места'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' · '+(items().find(a=>a.rank===i+1)?.name||'Свободно')])],x?.rank||Number(slot)||0)+
    (related.length?'<details class="tmSynopsis"><summary>В коллекции · '+related.length+'</summary>'+related.map(t=>songRow(t,true)).join('')+'</details>':'')+
    notes('albums','Альбомы')+notes('tracks','Любимые песни')+notes('note','Впечатления')+
    (x&&!related.length?btn('artistRemove','Удалить карточку',id,'link'):''),
@@ -209,7 +333,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   let timer
   document.querySelector('[name=artistName]').oninput=e=>{
    clearTimeout(timer)
-   timer=setTimeout(()=>{if(box.isConnected)box.innerHTML=sleeve(e.target.value.trim()||'AEON')},160)
+   timer=setTimeout(()=>{if(box.isConnected)box.innerHTML=sleeve(e.target.value.trim()||'AEON',0,true)},160)
   }
  }
  actions.artistRemove=id=>modal('Удалить исполнителя?',E(pick(id).name)+btn('artist','Отмена',id,'link'),()=>save(v=>{v.artists=v.artists.filter(t=>t.id!==id)},'Карточка удалена'),'Удалить')
@@ -328,9 +452,10 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   const tracks=songs(),favorites=tracks.filter(t=>t.favorite).length
   return '<div class="tmHero tmMusic"><span aria-hidden="true" class="muVinyl"></span><div><h1>Музыка</h1><p>Треков · '+tracks.length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('song',I('plus')+'Трек','','primary')+'</div></div>'+
    '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Моя десятка']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
+   (mode==='top'?gallery():
    '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="'+(mode==='songs'?'Название или исполнитель':'Исполнитель, альбом, песня')+'" value="'+E(query)+'"><div class="tmTabs muTools">'+
    (mode!=='top'?btn('musicFav','♡ Любимые · '+(mode==='songs'?favorites:items().filter(x=>x.favorite).length),'',onlyFav?'quiet active':'link'):'')+
-   (mode==='songs'?btn('musicVerify','◇ Проверить · '+tracks.filter(t=>t.review).length,'',onlyCheck?'quiet active':'link'):btn('artist','+ Исполнитель','','quiet'))+'</div><div id="musicResults">'+results()+'</div>'
+   (mode==='songs'?btn('musicVerify','◇ Проверить · '+tracks.filter(t=>t.review).length,'',onlyCheck?'quiet active':'link'):btn('artist','+ Исполнитель','','quiet'))+'</div><div id="musicResults">'+results()+'</div>')
  }
  return page
 }
