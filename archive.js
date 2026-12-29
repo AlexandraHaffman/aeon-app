@@ -65,7 +65,7 @@ export function verify(db){
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
  }
- if(db.days.filter(d=>d.status==='open').length>1)throw Error('Есть два открытых дня. Завершите текущий день перед объединением.')
+ if(db.days.filter(d=>d.status==='open').length>1)throw Error('Есть два открытых дня. Нужно завершить текущий день перед объединением.')
  for(const k of ['task','license']){
   const ids=db.events.map(e=>e[k]).filter(Boolean)
   if(ids.length!==new Set(ids).size)throw Error('Найдены разные записи для одной задачи или лицензии. Журнал оставлен без изменений.')
@@ -74,7 +74,7 @@ export function verify(db){
  for(const e of db.events){
   if(e.costOf!==undefined){
    const host=db.events.find(x=>x.id===e.costOf)
-   if(!host||host.date!==e.date||host.aspects[0]==='money'||host.costOf||e.type!=='expense'||pairs.has(e.costOf))throw Error('Проверьте связь расхода с записью. Журнал не изменён.')
+   if(!host||host.date!==e.date||host.aspects[0]==='money'||host.costOf||e.type!=='expense'||pairs.has(e.costOf))throw Error('Проверить связь расхода с записью. Журнал не изменён.')
    pairs.add(e.costOf)
   }
   if(e.storyEnd!==undefined&&(!okDate(e.storyEnd)||!e.baseline||e.progress!==100||e.storyEnd<e.date))bad()
@@ -101,7 +101,7 @@ export function verify(db){
   if(!h.week?.length)bad()
   if(h.template==='cycle'&&(h.a!=='sport'||!['run','strength'].includes(h.type)||new Set(h.week).size!==7))bad()
  }
- if(db.habits.filter(h=>h.template==='cycle'&&!h.end).length>1)throw Error('В расписании два активных цикла. Проверьте копию.')
+ if(db.habits.filter(h=>h.template==='cycle'&&!h.end).length>1)throw Error('В расписании два активных цикла. Нужно проверить копию.')
  for(const t of db.tasks){
   if(t.cycle&&(t.a!=='sport'||!['run','strength'].includes(t.type)))bad()
   if(t.recovery&&(!t.cycle||t.state!=='excused'))bad()
@@ -151,13 +151,13 @@ export function write(before,change,storage=localStorage){
  change(next)
  next.revision=before.revision+1
  verify(next)
- if(read(storage).revision!==before.revision)throw Error('Журнал изменился в другой вкладке. Обновите страницу перед записью.')
- try{storage.setItem(dbKey,JSON.stringify(next))}catch{throw Error('Сохранить не удалось. Проверьте доступ к хранилищу и свободное место.')}
+ if(read(storage).revision!==before.revision)throw Error('Журнал изменился в другой вкладке. Перед записью нужно обновить страницу.')
+ try{storage.setItem(dbKey,JSON.stringify(next))}catch{throw Error('Сохранить не удалось. Возможно, хранилище недоступно или закончилось место.')}
  return next
 }
 export function combine(left,right){
  const db=structuredClone(left)
- if(right.workDesk&&left.workDesk&&JSON.stringify(left.workDesk)!==JSON.stringify(right.workDesk))throw Error('Разные настройки Работы. Для полного восстановления выберите одну копию.')
+ if(right.workDesk&&left.workDesk&&JSON.stringify(left.workDesk)!==JSON.stringify(right.workDesk))throw Error('Разные настройки Работы. Для полного восстановления выбрать одну копию.')
  if(right.workDesk&&!left.workDesk)db.workDesk=structuredClone(right.workDesk)
  for(const t of tables){
   const seen=new Set(db[t].map(t==='days'?x=>x.date:key))
@@ -169,7 +169,7 @@ export function combine(left,right){
   for(const x of right[shelf]){
    const old=records.get(x.id)
    if(!old)records.set(x.id,x)
-   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные '+(shelf==='recipes'?'кулинарной книги':'медиатеки')+' для «'+ (old.title||old.name)+'». Выберите одну копию для восстановления.')
+   else if(JSON.stringify(old)!==JSON.stringify(x))throw Error('В копиях различаются данные '+(shelf==='recipes'?'кулинарной книги':'медиатеки')+' для «'+ (old.title||old.name)+'». Выбрать одну копию для восстановления.')
   }
   db[shelf]=[...records.values()]
  }
@@ -179,7 +179,7 @@ export function combine(left,right){
   const own=new Map((db.linkOps||[]).map(o=>[o.id,o]))
   for(const o of right.linkOps||[]){
    const local=own.get(o.id)
-   if(local&&!!local.undone!==!!o.undone)throw Error('В одной копии отменено начисление LINK. Выберите полное восстановление нужной копии.')
+   if(local&&!!local.undone!==!!o.undone)throw Error('В одной копии отменено начисление LINK. Нужно выбрать полное восстановление нужной копии.')
    if(!local){
     if(o.code&&!o.undone&&[...own.values()].some(p=>!p.undone&&p.code===o.code))throw Error('Эта работа уже учтена в другой копии LINK.')
     own.set(o.id,o)
@@ -218,8 +218,8 @@ export function shortcuts(settings){
 }
 export function applySetup(db,settings,period){
  if(period){
-  if(!okDate(period.date)||!okDate(period.end)||period.end<period.date)throw Error('Проверьте дату окончания.')
-  if(db.intervals.some(i=>i.end>=period.date&&i.date<=period.end))throw Error('Уже есть интервал на эти даты. Выберите более раннее окончание.')
+  if(!okDate(period.date)||!okDate(period.end)||period.end<period.date)throw Error('Некорректная дата окончания.')
+  if(db.intervals.some(i=>i.end>=period.date&&i.date<=period.end))throw Error('Уже есть интервал на эти даты. Нужно выбрать более раннее окончание.')
   db.intervals.push(period)
  }
  Object.assign(db.settings,settings,{shortcuts:shortcuts(settings),setupDone:true})
@@ -229,7 +229,7 @@ export function applySetup(db,settings,period){
 // Never import activity, completion, points, money or schedule changes through it.
 export function arrange(original,pack){
  const db=structuredClone(original)
- if(pack.app!=='aeon-structure'||pack.version!==1||!Array.isArray(pack.nodes)||pack.nodes.length>200||!Array.isArray(pack.links)||!pack.links.every(l=>['tasks','events','habits'].includes(l.table)))throw Error('Проверьте файл структуры.')
+ if(pack.app!=='aeon-structure'||pack.version!==1||!Array.isArray(pack.nodes)||pack.nodes.length>200||!Array.isArray(pack.links)||!pack.links.every(l=>['tasks','events','habits'].includes(l.table)))throw Error('Некорректный файл структуры.')
  if(!pack.anchor||!db.events.some(e=>e.id===pack.anchor))throw Error('Эта структура подготовлена для другого журнала.')
  const added=[],targets=new Map()
  for(const n of pack.nodes){
@@ -269,7 +269,7 @@ export function checkTree(events){
  for(const k of edges.keys()){
   const seen=new Set()
   for(let id=k;id;id=edges.get(id)){
-   if(seen.has(id))throw Error('Нельзя вложить направление в само себя. Проверьте связи.')
+   if(seen.has(id))throw Error('Нельзя вложить направление в само себя. Нужно проверить связи.')
    seen.add(id)
   }
  }

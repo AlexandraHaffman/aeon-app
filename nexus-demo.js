@@ -58,7 +58,7 @@ function render(){
  graph=derive(list,'','',new Date((m?dateAt(m):start)+'T12:00:00'))
  space.set(graph,base)
  $('elapsed').textContent=m?monthName(dateAt(m)):'Сегодня'
- $('status').textContent=(personal?'Моя карта':'Демо')+' · '+(m===60?'5 лет':m+' мес.')
+ $('status').textContent=(personal?'Личная карта':'Демо')+' · '+(m===60?'5 лет':m+' мес.')
  $('age').setAttribute('aria-valuetext',$('status').textContent)
  $('count').textContent=stars(graph.nodes.size)+' · '+graph.links.length+' '+plural(graph.links.length,'связь','связи','связей')
 }
@@ -79,7 +79,7 @@ function panel(title,html,detail=false){
 function inspect(id){
  const n=graph.nodes.get(id)
  space.focus(id)
- panel(kinds[n.kind],'<h3 class="starTitle">'+esc(n.title)+'</h3><p>'+n.aspects.map(a=>A[a].name).join(' · ')+'</p><p class="small">'+(n.history.some(e=>e.sim)?'Вымышленное событие':'Из вашей карты')+' · '+n.date+'</p>'+
+ panel(kinds[n.kind],'<h3 class="starTitle">'+esc(n.title)+'</h3><p>'+n.aspects.map(a=>A[a].name).join(' · ')+'</p><p class="small">'+(n.history.some(e=>e.sim)?'Вымышленное событие':'Из личной карты')+' · '+n.date+'</p>'+
  [...n.near].slice(0,8).map((k,i)=>'<button class="row" data-link="'+i+'">'+esc(graph.nodes.get(k).title)+' ›</button>').join(''),true)
  content.querySelectorAll('[data-link]').forEach(el=>el.onclick=()=>inspect([...n.near][el.dataset.link]))
 }
@@ -122,11 +122,11 @@ $('fly').onclick=()=>{
 }
 $('space').addEventListener('pointerdown',()=>{if(flight){stop();space.target={...space.cam}}})
 $('source').onclick=()=>{
- if(personal){original=[];personal=false;$('source').textContent='Моя карта';reset();build();render();return}
- panel('Моя карта','<p>Возьмём звёзды с этого устройства и смоделируем следующие пять лет. В активных Аспектах появится больше событий. Это пример одного возможного пути.</p><p class="small">Демка ничего не записывает в Хронику. На отметке «Сегодня» видны только ваши данные.</p><button class="primary" id="load">Использовать мои записи</button>')
+ if(personal){original=[];personal=false;$('source').textContent='Личная карта';reset();build();render();return}
+ panel('Личная карта','<p>Прогноз на пять лет строится по звёздам с этого устройства. В активных Аспектах появится больше событий. Это пример одного возможного пути.</p><p class="small">Демка ничего не записывает в Хронику. На отметке «Сегодня» видны только данные журнала.</p><button class="primary" id="load">Использовать записи журнала</button>')
  $('load').onclick=()=>{
-  try{original=projected(read().events.filter(e=>e.date<=start))}catch{content.textContent='Не удалось прочитать карту. Ваши записи не изменены.';return}
-  if(!derive(original).nodes.size){content.textContent='Здесь пока нет записей. Откройте демо из настроек Нексуса в том браузере, где ведёте Эон.';return}
+  try{original=projected(read().events.filter(e=>e.date<=start))}catch{content.textContent='Не удалось прочитать карту. Записи не изменены.';return}
+  if(!derive(original).nodes.size){content.textContent='Здесь пока нет записей. Демо доступно в настройках Нексуса в браузере с записями ЭОН.';return}
   personal=true;dialog.close();reset();$('source').textContent='К примеру';$('age').value=0;build();render()
  }
 }

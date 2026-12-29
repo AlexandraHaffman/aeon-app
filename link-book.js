@@ -30,9 +30,9 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='
  const item=recap.find(r=>r.code===code)
  if(!item||handled(db,code))throw Error('Этот результат уже разобран.')
  if(mode==='skip')return record(db,'skip',item.date,item.title,{code})
- if(![item.date,new Date(Date.parse(item.date)-86400000).toISOString().slice(0,10)].includes(date)||date<'2026-12-15'||date>today())throw Error('Проверьте день работы.')
+ if(![item.date,new Date(Date.parse(item.date)-86400000).toISOString().slice(0,10)].includes(date)||date<'2026-12-15'||date>today())throw Error('Нужно проверить день работы.')
  const rows=item.rows?.filter(r=>ids.includes(r.id))||[]
- if(item.rows&&!rows.length)throw Error('Отметьте хотя бы одно событие.')
+ if(item.rows&&!rows.length)throw Error('Нужно отметить хотя бы одно событие.')
  const title=item.rows?'Хронология · +'+rows.length:item.title
  const note=(item.category+' · '+(item.rows?rows.map(r=>r.title).join(' • '):item.title)).slice(0,1000)
  if(mode==='note'){
@@ -40,11 +40,11 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='
   db.notes.push(n)
   return record(db,'note',date,title,{code,note:n.id,stamp:JSON.stringify(n),rows})
  }
- if(mode!=='credit'||![1,2,3,4].includes(weight))throw Error('Проверьте вид записи.')
- if(!Object.hasOwn(A,aspect)||aspect!=='art'&&(!parent||item.rows))throw Error('Проверьте выбранный Аспект.')
+ if(mode!=='credit'||![1,2,3,4].includes(weight))throw Error('Недопустимый вид записи.')
+ if(!Object.hasOwn(A,aspect)||aspect!=='art'&&(!parent||item.rows))throw Error('Нужно проверить выбранный Аспект.')
  const target=db.events.findLast(e=>['topic','project'].includes(e.kind)&&key(e)===parent&&e.aspects.includes(aspect))
  const secondary=aspect==='art'?target?.aspects.find(a=>a!=='art'):aspect
- if(parent&&!target)throw Error('Выберите существующее направление.')
+ if(parent&&!target)throw Error('Нужно выбрать существующее направление.')
  const site=['Сайт','Главное меню','Карта'].includes(item.category)
  const event={id:id(),date,kind:'activity',title:title.slice(0,90),note,source:'aeon-link',created:new Date().toISOString(),
   type:site?'site':'world',skill:site?'Разработка сайта':'Миростроение',weight,aspects:secondary?['art',secondary]:['art']}
@@ -52,7 +52,7 @@ export function retrospective(db,code,{mode,date,parent,ids=[],weight=1,aspect='
  if(item.rows){
   const used=new Set(db.events.flatMap(e=>e.timelineIds||[]))
   if(rows.some(r=>used.has(r.id)))throw Error('Среди выбранных есть уже зачтённые события.')
-  if(!parent||parent!==db.timelineLink?.parent)throw Error('Подключите хронологию во вкладке «Подключения».')
+  if(!parent||parent!==db.timelineLink?.parent)throw Error('Нужно подключить хронологию во вкладке «Подключения».')
   // These IDs already belong to the initial snapshot. Never add to the live count or generate old tasks.
   Object.assign(event,{retroCount:true,weight:0,skill:'Хронология',count:rows.length,timelineIds:rows.map(r=>r.id)})
  }
@@ -63,7 +63,7 @@ export function undoOperation(db,k){
  preserve(db)
  const op=db.linkOps.find(o=>o.id===k)
  if(!op||op.undone)throw Error('Эта операция уже отменена.')
- const conflict=()=>{throw Error('Запись после начисления меняли вручную. Проверьте её в Хронике, чтобы сохранить правки.')}
+ const conflict=()=>{throw Error('После начисления запись изменена вручную. Нужно проверить её в Хронике, чтобы сохранить правки.')}
  const e=db.events.find(e=>e.id===op.event)
  if(op.kind==='note'){
   const n=db.notes.find(n=>n.id===op.note)

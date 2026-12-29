@@ -57,11 +57,11 @@ function buttons(){
  $('empty').hidden=!!graph.nodes.size
  if(!graph.nodes.size){
   if(loadFailed){
-   $('empty').innerHTML='<h2>Журнал недоступен</h2><p>Запись заблокирована для сохранности данных. Проверьте доступ к хранилищу и откройте карту снова.</p>'
+   $('empty').innerHTML='<h2>Журнал недоступен</h2><p>Запись заблокирована для сохранности данных. Проверить доступ к хранилищу и открыть карту снова.</p>'
    return
   }
   const filtered=!!(year||until)
-  $('empty').innerHTML=icon('star')+'<h2>'+(filtered?'За этот период звёзд нет':'Первая звезда')+'</h2><p>'+(filtered?'Попробуйте другой период.':'Здесь появятся ваши результаты. Добавьте достижение или запишите занятие на Горизонте.')+'</p><button id="start" class="primary">'+(filtered?'Показать всё':'Добавить запись')+'</button>'
+  $('empty').innerHTML=icon('star')+'<h2>'+(filtered?'За этот период звёзд нет':'Первая звезда')+'</h2><p>'+(filtered?'Можно выбрать другой период.':'Здесь появятся достижения и занятия, записанные на Горизонте.')+'</p><button id="start" class="primary">'+(filtered?'Показать всё':'Добавить запись')+'</button>'
   click('start',()=>{if(filtered){year='';until='';reload()}else form()})
  }
 }
@@ -189,7 +189,7 @@ function search(initial=space.group||'',back=null,previous=null){
   const list=[...graph.nodes.values()].filter(n=>(!filterA||n.aspects.includes(filterA))&&(!kind||n.kind===kind)&&
   (!q||n.title.toLowerCase().includes(q)||n.history.some(e=>(e.title+' '+(e.note||'')+' '+(e.result||'')).toLowerCase().includes(q))))
   .sort((a,b)=>(a.kind==='month')-(b.kind==='month')||b.date.localeCompare(a.date))
-  $('searchlist').innerHTML='<div class="small">'+stars(list.length)+'</div>'+list.map(entryRow).join('')+(!list.length?'<p>Попробуйте изменить запрос или фильтры.</p>':'')
+  $('searchlist').innerHTML='<div class="small">'+stars(list.length)+'</div>'+list.map(entryRow).join('')+(!list.length?'<p>Можно изменить запрос или фильтры.</p>':'')
   bindStars($('searchlist'),()=>{dismiss();search(filterA,back,{q,kind})})
  }
  $('query').oninput=find;$('byA').onchange=find;$('byK').onchange=find
@@ -320,7 +320,7 @@ function form(edit=null,update=null,back=null,aspect=null){
  function adjust(){
   const kind=$('etype').value
   $('baseL').hidden=kind!=='project'||!!update
-  $('desc').textContent=({activity:'Войдёт в звезду месяца без отдельной звезды.',record:'Одинаковое название и Аспекты объединяют результаты в историю одного рекорда.',project:'При обновлении проекта используйте прежнее название и те же Аспекты.',topic:'Объединяет связанные достижения, например в беге или испанском языке.',achievement:'Значимый результат получит собственную звезду.'})[kind]
+  $('desc').textContent=({activity:'Войдёт в звезду месяца без отдельной звезды.',record:'Одинаковое название и Аспекты объединяют результаты в историю одного рекорда.',project:'При обновлении проекта использовать прежнее название и те же Аспекты.',topic:'Объединяет связанные достижения, например в беге или испанском языке.',achievement:'Значимый результат получит собственную звезду.'})[kind]
   for(const [k,id] of [['project','progress'],['record','result']]){
    $(k+'L').hidden=kind!==k;$(id).disabled=kind!==k;$(id).required=kind===k
   }
@@ -354,7 +354,7 @@ function form(edit=null,update=null,back=null,aspect=null){
   }
   if(fact.kind==='record')fact.result=$('result').value.trim()
   if($('parent').value&&$('parent').value!==key(fact))fact.parent=$('parent').value
-  if(!valid(fact)){$('err').textContent='Проверьте название и обязательные поля.';return}
+  if(!valid(fact)){$('err').textContent='Проверить название и обязательные поля.';return}
   try{
    const prev=derive(personal).nodes.get(key(fact))
    const changesKey=edit&&key(edit)!==key(fact)&&!personal.some(f=>f!==edit&&key(f)===key(edit))

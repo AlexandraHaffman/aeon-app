@@ -346,7 +346,7 @@ function starscape(){
 }
 const glow=d=>'--beam:'+(d.leaders[0]?.color||'#b7bfff')+';--echo:'+(d.leaders[1]?.color||'#9b86fa')
 export function sealCard(d){
- return '<section class="sealCard" style="'+glow(d)+'">'+starscape()+'<button class="sealHeading" data-do="signature">Сигнатура'+icon('expand')+'</button><canvas tabindex="0" aria-label="Вращайте сигнатуру пальцем или стрелками"></canvas><span class="sealTitle">'+title(d.level)+'　·　'+d.level+'</span><small>'+caption(d)+'</small><button class="sealHistory" data-do="signature">Эволюция по месяцам　→</button></section>'
+ return '<section class="sealCard" style="'+glow(d)+'">'+starscape()+'<button class="sealHeading" data-do="signature">Сигнатура'+icon('expand')+'</button><canvas tabindex="0" aria-label="Вращать сигнатуру пальцем или стрелками"></canvas><span class="sealTitle">'+title(d.level)+'　·　'+d.level+'</span><small>'+caption(d)+'</small><button class="sealHistory" data-do="signature">Эволюция по месяцам　→</button></section>'
 }
 export function drawSeal(d,canvas){
  plasma(canvas,d,()=>canvas.parentElement.querySelector('button').click())
@@ -365,7 +365,7 @@ export function explore(live,openDay,archive={},month=''){
  dialog.style.cssText=glow(d)
  dialog.innerHTML='<header><b>'+(d.example?'Пример · '+d.example:'Сигнатура')+'</b><button autofocus aria-label="Закрыть">'+icon('close')+'</button></header>'+
  '<div class="sealTime"><button aria-label="Назад">‹</button><select aria-label="Версия сигнатуры">'+keys.map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')+'</select><button aria-label="Вперёд">›</button></div>'+
- '<div class="sealStage">'+starscape()+'<canvas tabindex="0" aria-label="Вращайте пальцем или стрелками. Выберите поток касанием или кнопкой ниже."></canvas>'+
+ '<div class="sealStage">'+starscape()+'<canvas tabindex="0" aria-label="Вращать пальцем или стрелками. Выбрать поток касанием или кнопкой ниже."></canvas>'+
  '<div class="sealTurn"><button data-turn="Home">Сбросить ракурс</button><button data-turn="Pause">Пауза</button></div></div>'+
  '<div class="sealPicker">'+d.rays.map((a,i)=>'<button aria-label="'+a.name+'" title="'+a.name+'" data-ray="'+(i+1)+'" style="--ray:'+a.color+'">'+glyph(a.id)+'</button>').join('')+'</div>'+
  '<div class="sealParts">'+['Цвет','Форма','Награды'].map((name,i)=>'<button data-ray="'+(i+9)+'">'+name+'</button>').join('')+'</div>'+
@@ -430,7 +430,7 @@ export function explore(live,openDay,archive={},month=''){
   else if(k===10)paint('Форма · '+title(d.level),forms[d.stage]+' Частота записей задаёт скорость течения, результаты меняют изгибы.')
   else if(k===11){
    paint('Награды · '+d.awards.length,'Каждый из первых 24 артефактов добавляет золотую искру.',d.awards.length&&!d.example?'<small>'+d.awards.slice(-3).map(a=>esc(a.name)).join(' · ')+'</small>':'')
-  }else paint(title(d.level)+'　·　Уровень '+d.level,d.example?forms[d.stage]:d.month?'Слепок на конец месяца. Выберите поток для подробностей.':keys.length===1?'Вращайте пальцем. Первый слепок появится в новом месяце, когда все начатые дни закрыты.':'Выберите месяц или коснитесь потока.','<small>'+(d.example?d.elapsed+' · ':'' )+caption(d)+'</small>')
+  }else paint(title(d.level)+'　·　Уровень '+d.level,d.example?forms[d.stage]:d.month?'Слепок на конец месяца. Выбрать поток для подробностей.':keys.length===1?'Вращать пальцем. Первый слепок появится в новом месяце, когда все начатые дни закрыты.':'Выбрать месяц или коснуться потока.','<small>'+(d.example?d.elapsed+' · ':'' )+caption(d)+'</small>')
  }
  dialog.querySelectorAll('[data-ray]').forEach(b=>b.onclick=()=>{
   const k=+b.dataset.ray

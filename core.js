@@ -40,11 +40,11 @@ export function checkBaselines(events){
  const starts=new Map()
  for(const e of events)if(e.baseline){
   const k=key(e)
-  if(starts.has(k))throw Error('Для этого проекта уже указано начальное состояние. Откройте его для исправления.')
+  if(starts.has(k))throw Error('Для этого проекта уже указано начальное состояние. Нужно открыть его для исправления.')
   starts.set(k,e.date)
  }
  for(const e of events)if(e.kind==='project'&&!e.baseline&&starts.get(key(e))>e.date)
-  throw Error('Начальное состояние должно предшествовать результатам проекта. Проверьте дату.')
+  throw Error('Начальное состояние должно предшествовать результатам проекта. Нужно проверить дату.')
 }
 export function derive(events,year='',until='',now=new Date()){
  const today=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)

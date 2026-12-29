@@ -48,7 +48,7 @@ export function dailyPair(db){
 // unrelated routines and ambiguous matches alone.
 export function setDailyPair(db,date){
  const pair=dailyPair(db),day=getDay(db,date)
- if(!pair)throw Error('Проверьте расписание публикаций и писательства.')
+ if(!pair)throw Error('Нужно проверить расписание публикаций и писательства.')
  const start=closed(day)?shift(date,1):date
  for(const h of pair){
   h.week=[0,1,2,3,4,5,6]
@@ -59,7 +59,7 @@ export function setDailyPair(db,date){
   let t=tasks.find(t=>t.habit===h.id)
   if(!t){
    const matches=tasks.filter(x=>!x.habit&&!x.from&&(h.type==='post'?isThreads(x):norm(x.title)===norm(h.title)&&(!x.parent||x.parent===h.parent)))
-   if(matches.length>1)throw Error('В плане несколько подходящих задач. Настройте расписание со следующего дня.')
+   if(matches.length>1)throw Error('В плане несколько подходящих задач. Нужно настроить расписание со следующего дня.')
    t=matches[0]
    if(t)t.habit=h.id
   }
@@ -76,7 +76,7 @@ export function setDailyPair(db,date){
 // Dates, other routines and the recorded word count stay intact.
 export function linkWriting(db,project,date){
  const h=templateHabit(db,'write')
- if(!h?.wordGoal||project.kind!=='project'||!project.aspects.includes('art'))throw Error('Проверьте шаблон писательства и проект.')
+ if(!h?.wordGoal||project.kind!=='project'||!project.aspects.includes('art'))throw Error('Нужно проверить шаблон писательства и проект.')
  const parent=key(project)
  if(h.parent&&h.parent!==parent)throw Error('Изменить текущий проект можно в плане недели.')
  moveStart(db,textKey(h.title),parent)
@@ -84,7 +84,7 @@ export function linkWriting(db,project,date){
  if(getDay(db,date)?.status!=='open')return
  const matches=db.tasks.filter(t=>t.date===date&&!t.state&&!t.from&&t.type==='write'&&t.a==='art'&&
   (!t.parent||t.parent===parent)&&norm(t.title)===norm(h.title)&&(!t.habit||t.habit===h.id))
- if(matches.length>1)throw Error('В плане несколько подходящих задач. Оставьте привязку для плана недели.')
+ if(matches.length>1)throw Error('В плане несколько подходящих задач. Нужно оставить привязку для плана недели.')
  if(matches.length){
   const t=matches[0]
   Object.assign(t,{habit:h.id,parent,wordGoal:h.wordGoal})
@@ -95,7 +95,7 @@ export function linkWriting(db,project,date){
 export function moveStart(db,from,to){
  const m=db.manuscripts
  if(!from||!to||from===to||m?.[from]==null)return
- if(m[to]!=null&&m[to]!==m[from])throw Error('Для обоих текстов уже задан начальный объём. Сначала сверьте значения в Творчестве.')
+ if(m[to]!=null&&m[to]!==m[from])throw Error('Для обоих текстов уже задан начальный объём. Сначала сверить значения в Творчестве.')
  m[to]=m[from]
  delete m[from]
 }
@@ -147,25 +147,25 @@ export function volumes(db,area,date){
 export function setPeriod(db,start,end,context){
  const current=interval(db,start)
  if(end<start||db.intervals.some(i=>i!==current&&i.date<=end&&i.end>=start))
-  throw Error('Проверьте даты в «Интервалах». Периоды не должны пересекаться.')
+  throw Error('Проверить даты в «Интервалах». Периоды не должны пересекаться.')
  if(current){
-  if(current.context!==context)throw Error('На эту дату уже выбран другой интервал. Измените его в «Интервалах».')
+  if(current.context!==context)throw Error('На эту дату уже выбран другой интервал. Нужно изменить его в «Интервалах».')
   current.end=end
  }else db.intervals.push({id:id(),date:start,end,context,title:contexts[context],note:''})
 }
 const selectedTier=(value,fallback)=>{
  const tier=Number(value??fallback)
- if(![0,1,2].includes(tier))throw Error('Выберите уровень плана.')
+ if(![0,1,2].includes(tier))throw Error('Нужно выбрать уровень плана.')
  return tier
 }
 export function applyWeek(db,f,date){
  const start=f.start
- if(start<date||!start)throw Error('Укажите дату начала расписания.')
+ if(start<date||!start)throw Error('Нужно указать дату начала расписания.')
  const cycle=cycleHabit(db),floating=f.trainingMode==='cycle'
  if(f.trainingMode&&cycle&&!floating)cycle.end=start
  if(floating){
   const first=f.cycleFirst||cycle?.type||'strength'
-  if(!['run','strength'].includes(first))throw Error('Выберите первую тренировку.')
+  if(!['run','strength'].includes(first))throw Error('Нужно выбрать первую тренировку.')
   const tier=selectedTier(f.cycleTier,cycle?.tier??0)
   if(cycle){
    cycle.tier=tier
@@ -187,18 +187,18 @@ export function applyWeek(db,f,date){
    continue
   }
   const week=[0,1,2,3,4,5,6].filter(n=>f[type+n])
-  if(!week.length)throw Error('Выберите дни для задачи «'+name+'».')
+  if(!week.length)throw Error('Нужно выбрать дни для задачи «'+name+'».')
   const title=type==='write'?f.writing.trim()||name:old?.title||name
   if(db.habits.some(h=>h!==old&&!h.end&&h.a===a&&norm(h.title)===norm(title)))
-   throw Error('В расписании уже есть «'+title+'». Проверьте список привычек.')
+   throw Error('В расписании уже есть «'+title+'». Проверить список привычек.')
   const rule={title,a,type,week,template:type,tier:selectedTier(f[type+'Tier'],old?.tier??tier)}
   if(type==='spanish'&&f.syncSpanish)db.settings.languageGoal=week.length
   if(type==='write'){
    rule.wordGoal=Number(f.wordGoal)
-   if(!Number.isInteger(rule.wordGoal)||rule.wordGoal<1||rule.wordGoal>999999)throw Error('Укажите цель в словах.')
+   if(!Number.isInteger(rule.wordGoal)||rule.wordGoal<1||rule.wordGoal>999999)throw Error('Нужно указать цель в словах.')
    rule.parent=f.writingProject||''
    if(rule.parent&&!old?.parent)moveStart(db,textKey(title),rule.parent)
-   if(rule.parent&&!db.events.some(e=>e.kind==='project'&&key(e)===rule.parent))throw Error('Выберите доступный проект.')
+   if(rule.parent&&!db.events.some(e=>e.kind==='project'&&key(e)===rule.parent))throw Error('Нужно выбрать доступный проект.')
   }
   if(old){
    if(old.date>date&&start===date)old.date=start
@@ -246,7 +246,7 @@ export function diagnostic(db,model,date,build){
 
 // Quick start edits only running and strength training. Other templates stay intact.
 export function startRotation(db,date,first){
- if(!['run','strength'].includes(first))throw Error('Выберите первую тренировку.')
+ if(!['run','strength'].includes(first))throw Error('Нужно выбрать первую тренировку.')
  const start=closed(getDay(db,date))?shift(date,1):date
  const h=cycleHabit(db)
  if(!h){

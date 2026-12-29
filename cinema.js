@@ -1,5 +1,5 @@
 import {esc as E} from './ui.js'
-const authKey='aeon.tmdb.read',states={want:'Хочу',watch:'Смотрю',done:'Просмотрено'}
+const authKey='aeon.tmdb.read',states={want:'В планах',watch:'Идёт просмотр',done:'Просмотрено'}
 const credits='<footer class="tmCredit"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img width="78" alt="TMDB" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg"></a> Данные и изображения · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>'
 const tv=x=>x.id.startsWith('tv-')
 const type=x=>tv(x)?'Сериал':'Фильм'
@@ -11,9 +11,9 @@ async function request(path,params={},key=token()){
   const url=new URL('https://api.themoviedb.org/3/'+path)
   url.search=new URLSearchParams({language:'ru-RU',...params})
   const res=await fetch(url,{headers:{Authorization:'Bearer '+key},cache:'no-store',redirect:'error',signal:abort.signal})
-  if(!res.ok)throw Error(res.status===401?'Проверь длинный API Read Access Token.':res.status===429?'Слишком много запросов. Попробуй через минуту.':'TMDB не ответил · '+res.status)
+  if(!res.ok)throw Error(res.status===401?'Неверный токен. Для доступа нужен API Read Access Token.':res.status===429?'Слишком много запросов. Повторная попытка возможна через минуту.':'TMDB не ответил · '+res.status)
   return await res.json()
- }catch(e){throw Error(e.name==='Error'?e.message:'Нет связи с TMDB. Проверь интернет и повтори попытку.')}
+ }catch(e){throw Error(e.name==='Error'?e.message:'Нет связи с TMDB. Для повторной попытки нужно подключение к интернету.')}
  finally{clearTimeout(timer)}
 }
 const picture=(path,wide=false)=>/^\/[\w.-]+\.(jpg|png|webp)$/i.test(path)?'<img loading="lazy" alt="" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/'+(wide?'w780':'w342')+path+'">':''
@@ -52,7 +52,7 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
    '<div class="tmHero">'+picture(list[0]?.backdrop,true)+'<div><h1>Медиатека</h1><p>'+(list.length?'В коллекции · '+list.length+' &nbsp; Просмотров · '+views:'Фильмы и сериалы')+'</p>'+btn('tmSearch',I('plus')+'Добавить','','primary')+'</div></div>'+
    '<div class="tmTabs">'+Object.entries({all:'Все',heart:'♥ Любимые',...states,movie:'Фильмы',tv:'Сериалы'}).map(([k,s])=>btn('tmFilter',s,k,k===filter?'quiet active':'link')).join('')+'</div>'+
    (list.length?'<input type="search" id="tmLocal" placeholder="Название, подборка, жанр" aria-label="Поиск в медиатеке">':'')+
-   '<div class="tmGrid">'+filtered.map(card).join('')+'</div><p id="tmEmpty" '+(filtered.length?'hidden':'')+'>'+(list.length?'Здесь пока нет совпадений.':'Добавь первый фильм в «Хочу» или выбери «Просмотрено».')+'</p>'+credits+'</section>'
+   '<div class="tmGrid">'+filtered.map(card).join('')+'</div><p id="tmEmpty" '+(filtered.length?'hidden':'')+'>'+(list.length?'Здесь пока нет совпадений.':'Фильмы и сериалы можно добавить через поиск.')+'</p>'+credits+'</section>'
  }
  document.addEventListener('input',e=>{
   if(e.target.id!=='tmLocal')return
@@ -79,7 +79,7 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
   finally{delete m.dataset.busy}
  }
  actions.tmSetup=()=>{
-  modal('Подключение TMDB','<p>Скопируй длинный <b>API Read Access Token</b> из <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">настроек TMDB</a>.</p>'+
+  modal('Подключение TMDB','<p>Для подключения нужен <b>API Read Access Token</b> из <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">настроек TMDB</a>.</p>'+
    field('Токен доступа','tmSecret','','password','required autocomplete="off" autocapitalize="none" spellcheck="false"')+
    check('remember','Запомнить в этом браузере')+
    '<small>По умолчанию действует в этой вкладке. Сохранённый токен доступен скриптам этого домена. В копию журнала он не входит. Поиск отправляет в TMDB только запрос и параметры каталога.</small>'+
@@ -101,7 +101,7 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
  }
  function showHits(){
   const box=document.getElementById('tmHits')
-  box.innerHTML=hits.map(x=>act('tmOpen',poster(x)+'<span>'+E(x.title)+'<small>'+E(caption(x))+(find(x.id)?' · В коллекции':'')+'</small></span>','tmHit',x.id)).join('')||'<p>Ничего не найдено. Попробуй оригинальное название.</p>'
+  box.innerHTML=hits.map(x=>act('tmOpen',poster(x)+'<span>'+E(x.title)+'<small>'+E(caption(x))+(find(x.id)?' · В коллекции':'')+'</small></span>','tmHit',x.id)).join('')||'<p>Ничего не найдено. Можно искать по оригинальному названию.</p>'
  }
  actions.tmSearch=()=>{
   if(!token())return actions.tmSetup()
@@ -128,9 +128,9 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
    '<div class="tmDetail">'+picture(x.backdrop,true)+poster(x)+'<div><small>'+E(caption(x))+(x.score?' · TMDB '+E(x.score):'')+'</small><h2>'+E(x.title)+'</h2><small>'+E(x.original!==x.title?x.original:'')+'</small></div></div>'+
    '<p>'+E(x.genres)+'</p><small>'+E(x.info)+'</small>'+
    '<details class="tmSynopsis"><summary>О фильме или сериале</summary><p>'+E(x.overview||'Описание на русском пока недоступно.')+'</p><small>'+E(x.cast)+'</small></details>'+
-   '<div class="pair">'+select('Статус','status',Object.entries(states),x.status)+select('Моя оценка','rating',[[0,'—'],...Array.from({length:10},(_,i)=>[10-i,(10-i)+' / 10'])],x.rating)+'</div>'+
+   '<div class="pair">'+select('Статус','status',Object.entries(states),x.status)+select('Личная оценка','rating',[[0,'—'],...Array.from({length:10},(_,i)=>[10-i,(10-i)+' / 10'])],x.rating)+'</div>'+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x.favorite)+'</div>'+
-   (tv(x)?field('Где остановились','progress',x.progress,'text','maxlength="50" placeholder="Сезон 2, серия 5"'):'')+
+   (tv(x)?field('Последняя серия','progress',x.progress,'text','maxlength="50" placeholder="Сезон 2, серия 5"'):'')+
    '<div id="tmDates"></div>'+btn('tmDate',I('plus')+'Дата просмотра (по желанию)','','link')+
    field('Подборка','collection',x.collection,'text','maxlength="80" placeholder="Например, космическая фантастика"')+
    '<label>Впечатления<textarea name="note" maxlength="2000">'+E(x.note)+'</textarea></label>'+
@@ -188,7 +188,7 @@ export function artists({I,items,actions,btn,act,modal,save,check,field}){
    (x?btn('artistRemove','Удалить карточку',id,'link'):''),
    f=>{
     const name=f.artistName.trim()
-    if(!name)throw Error('Укажи имя исполнителя.')
+    if(!name)throw Error('Не указано имя исполнителя.')
     if(items().some(t=>t.id!==id&&norm(t.name)===norm(name)))throw Error('Этот исполнитель уже в медиатеке.')
     const record={id:x?.id||crypto.randomUUID(),name,albums:f.albums.trim(),tracks:f.tracks.trim(),note:f.note.trim(),favorite:!!f.favorite}
     save(v=>{v.artists=[record,...(v.artists||[]).filter(t=>t.id!==id)]},'Исполнитель сохранён')
@@ -204,7 +204,7 @@ export function artists({I,items,actions,btn,act,modal,save,check,field}){
  function page(){
   const list=[...items()].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'ru'))
   return '<div class="tmHero tmMusic">'+sleeve(list[0]?.name||'AEON')+'<div><h1>Музыка</h1><p>Исполнителей · '+list.length+'</p>'+btn('artist',I('plus')+'Исполнитель','','primary')+'</div></div>'+
-   (list.length?'<input type="search" style="margin-top:18px" id="tmArtists" aria-label="Поиск музыки" placeholder="Исполнитель, альбом, песня">':'<p>Введи имя группы или исполнителя. Эон создаст обложку прямо на устройстве.</p>')+
+   (list.length?'<input type="search" style="margin-top:18px" id="tmArtists" aria-label="Поиск музыки" placeholder="Исполнитель, альбом, песня">':'<p>Для начала достаточно названия группы или имени исполнителя. ЭОН создаст обложку прямо на устройстве.</p>')+
    '<div class="tmGrid">'+list.map(x=>act('artist','<span class="tmArt">'+sleeve(x.name)+'</span><strong>'+(x.favorite?'♥ ':'')+E(x.name)+'</strong><small>'+E((x.albums||x.tracks).split('\n')[0].slice(0,60))+'</small>','tmTile',x.id)).join('')+'</div>'
  }
  document.addEventListener('input',e=>{

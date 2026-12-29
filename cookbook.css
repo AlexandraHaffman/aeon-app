@@ -58,3 +58,9 @@ dialog:has(.ckDetail) h2{overflow-wrap:anywhere}
 .ckInfo div{display:block}
 .ckDetail summary{min-height:46px}
 .ckBook button:focus-visible,.ckDetail button:focus-visible{outline:2px solid #ffcf98;outline-offset:2px}
+
+@media(max-width:370px){
+ .ckFilters{display:grid;grid-template-columns:1fr 1fr}
+ .ckFilters button{font-size:13px}
+ .ckHeading>span{display:block;font-size:12px}
+}

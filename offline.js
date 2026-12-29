@@ -1,5 +1,5 @@
 (()=>{
- const api=window.aeonUpdate={build:'20261229-kitchen-2',status:'Подключение…',ready:false}
+ const api=window.aeonUpdate={build:'20261229-neutral-1',status:'Подключение…',ready:false}
  let registration,applying=false
  const signal=(status,ready=false)=>{
   Object.assign(api,{status,ready})
@@ -12,32 +12,32 @@
    if(worker.state==='installed'&&navigator.serviceWorker.controller)pending()
    if(worker.state==='activating'&&!applying)signal('Подключение…')
    if(worker.state==='activated'&&!applying)signal('Доступно без сети')
-   if(worker.state==='redundant'&&!applying)signal('Загрузка прервалась. Повторите проверку.')
+   if(worker.state==='redundant'&&!applying)signal('Загрузка прервалась. Можно повторить проверку.')
   }
   worker.addEventListener('statechange',changed)
   changed()
  }
  api.check=async()=>{
   if(registration?.waiting)return pending()
-  if(!navigator.onLine)return signal('Нет сети. Проверьте позже.')
-  signal('Проверяем обновления…')
+  if(!navigator.onLine)return signal('Нет сети. Проверить позже.')
+  signal('Проверка обновлений…')
   try{
    if(!registration)await register()
    await registration.update()
    if(registration.waiting)pending()
-   else signal(registration.installing?'Загружаем файлы…':'Установлена последняя версия')
-  }catch{signal('Нет связи с сайтом. Повторите позже.')}
+   else signal(registration.installing?'Загрузка файлов…':'Установлена последняя версия')
+  }catch{signal('Нет связи с сайтом. Повторить позже.')}
  }
  api.apply=()=>{
   if(!registration?.waiting)return api.check()
   applying=true
-  signal('Обновляем…')
+  signal('Обновление…')
   registration.waiting.postMessage('AEON_ACTIVATE')
-  setTimeout(()=>{if(applying){applying=false;signal('Закройте AEON и откройте снова.')}},10000)
+  setTimeout(()=>{if(applying){applying=false;signal('Закрыть AEON и открыть снова.')}},10000)
  }
  async function register(){
   registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
-  registration.addEventListener('updatefound',()=>{signal('Загружаем файлы…');watch(registration.installing)})
+  registration.addEventListener('updatefound',()=>{signal('Загрузка файлов…');watch(registration.installing)})
   if(registration.waiting)pending()
   else if(registration.installing)watch(registration.installing)
   else signal('Доступно без сети')

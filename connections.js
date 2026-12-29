@@ -35,13 +35,13 @@ export function setCost(db,v,f){
  if(v.baseline||v.kind==='topic'||v.aspects[0]==='money')throw Error('Расход можно добавить к результату или делу.')
  if(!old&&f.costId){
   const c=db.events.find(e=>e.id===f.costId)
-  if(!c||!freeCost(c)||c.date!==v.date)throw Error('Выберите свободную операцию за этот день.')
+  if(!c||!freeCost(c)||c.date!==v.date)throw Error('Нужно выбрать свободную операцию за этот день.')
   c.costOf=v.id
   return
  }
  const amount=Number(f.costValue)
- if(!(amount>0&&amount<=1e12)||!expenseCats.includes(f.costCategory))throw Error('Проверьте сумму и категорию расхода.')
- if(!old&&!f.extraCost&&db.events.some(c=>freeCost(c)&&c.date===v.date&&(matches(v,c)||c.amount===amount&&c.category===f.costCategory)))throw Error('Похожая трата уже есть. Выберите её в списке или подтвердите отдельный платёж.')
+ if(!(amount>0&&amount<=1e12)||!expenseCats.includes(f.costCategory))throw Error('Для расхода нужны положительная сумма и категория.')
+ if(!old&&!f.extraCost&&db.events.some(c=>freeCost(c)&&c.date===v.date&&(matches(v,c)||c.amount===amount&&c.category===f.costCategory)))throw Error('Похожая трата уже есть. Нужно выбрать её в списке или подтвердить отдельный платёж.')
  const c=old||{id:id(),created:v.created,source:'aeon',kind:'activity',type:'expense',aspects:['money'],weight:0,costOf:v.id}
  Object.assign(c,{date:v.date,time:f.costTime||v.time,title:old&&!old.generatedCost?old.title:v.title,amount,category:f.costCategory,note:f.costNote||'',impulse:!!f.costImpulse})
  if(!old){c.generatedCost=true;db.events.push(c)}
@@ -93,7 +93,7 @@ export function applyGroup(db,p,end,art=false){
   if(t&&!t.parent)t.parent=e.parent
  }
  if(end&&root.baseline){
-  if(end<p.rows.at(-1).date)throw Error('Проверьте дату завершения.')
+  if(end<p.rows.at(-1).date)throw Error('Некорректная дата завершения.')
   root.storyEnd=end;root.progress=100;delete root.ongoing
  }
 }

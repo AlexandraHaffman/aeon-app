@@ -113,11 +113,11 @@ export function changeWorkout(db,k,action){
   if(day.quest===t.id){t.wasQuest=true;delete day.quest}
  }else if(action==='swap'){
   t.type=otherWorkout(t.type);t.title=workoutName(t.type)
- }else throw Error('Выберите действие.')
+ }else throw Error('Не выбрано действие.')
 }
 export function openDay(db,day,morning){
  const old=getDay(db,day.date)
- if(!old&&db.days.some(d=>d.status==='open'))throw Error('Сначала завершите открытый день.')
+ if(!old&&db.days.some(d=>d.status==='open'))throw Error('Сначала нужно завершить открытый день.')
  if(old)Object.assign(old,day)
  else db.days.push({...day,status:'open'})
  addScheduled(db,day.date,dueHabits(db,day.date,morning))
@@ -154,7 +154,7 @@ function completedTasks(tasks,events){
  return new Set(events.filter(e=>e.task&&(!byId.has(e.task)||fraction(byId.get(e.task),e)>=1)).map(e=>e.task))
 }
 export function moveTask(db,t,to,reason=''){
- if(t.cycle)throw Error('Выберите день отдыха. Очередь тренировки сохранится.')
+ if(t.cycle)throw Error('Выбрать день отдыха. Очередь тренировки сохранится.')
  if(to<=t.date)throw Error('Новая дата должна быть позже исходной.')
  if(t.state||completedTasks([t],db.events).has(t.id))throw Error('Эта задача уже разобрана.')
  const next={...t,date:to,id:id(),from:t.id}

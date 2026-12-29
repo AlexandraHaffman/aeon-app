@@ -28,7 +28,7 @@ export async function fetchTimeline(){
    if(r.ok)return snapshot(await r.json())
   }catch{}finally{clearTimeout(timer)}
  }
- throw Error('Не удалось проверить хронологию. Проверьте сеть и повторите позже.')
+ throw Error('Не удалось проверить хронологию. Повторная попытка возможна после восстановления связи.')
 }
 
 export const isTimeline=x=>x.kind==='topic'&&x.aspects[0]==='art'&&/хронологи|timeline/i.test(x.title)
@@ -60,9 +60,9 @@ export function connect(db,items,date,target){
   if(!byKey(db,root)?.aspects.includes('art'))throw Error('Не найден проект')
   topic=db.events.find(e=>e.parent===root&&isTimeline(e))||node('Хронология','topic',{scoped:true,parent:root})
  }else topic=byKey(db,target)
- if(topic?.kind!=='topic'||topic.aspects[0]!=='art')throw Error('Выберите направление Творчества')
+ if(topic?.kind!=='topic'||topic.aspects[0]!=='art')throw Error('Нужно выбрать направление Творчества')
  const parent=key(topic),active=counter(db,parent)
- if(active.length>1||active.length&&!compatible(active[0]))throw Error('Проверьте счётчик направления. Нужен один счётчик в событиях.')
+ if(active.length>1||active.length&&!compatible(active[0]))throw Error('Проверить счётчик направления. Нужен один счётчик в событиях.')
  let h=active[0]
  if(!h){
   h={id:id(),date,parent,title:topic.title,a:'art',type:'world',tier:1,weight:0,week:[0,1,2,3,4,5,6],countGoal:5,countUnit:'событий',microCount:true}
@@ -89,9 +89,9 @@ function credit(db,date,items,auto,overlap=0){
  const link=db.timelineLink,topic=linkTarget(db),t=taskFor(db,date)
  if(!topic||!t||!items.length||!getDay(db,date)||date>today())throw Error('Нужна активная задача счётчика за этот день.')
  const known=accounted(db)
- if(new Set(items.map(r=>r.id)).size!==items.length||items.some(r=>known.has(r.id)))throw Error('Эти события уже обработаны. Проверьте историю LINK.')
+ if(new Set(items.map(r=>r.id)).size!==items.length||items.some(r=>known.has(r.id)))throw Error('Эти события уже обработаны. Нужно проверить историю LINK.')
  const {count,linked,manual}=planCounts(db,date)
- if(count<linked||!Number.isSafeInteger(overlap)||overlap<0||overlap>Math.min(items.length,manual))throw Error('Проверьте число событий, уже внесённых в план.')
+ if(count<linked||!Number.isSafeInteger(overlap)||overlap<0||overlap>Math.min(items.length,manual))throw Error('Нужно проверить число событий, уже внесённых в план.')
  preserve(db)
  let event=db.events.find(e=>e.task===t.id)
  if(!event){
@@ -108,7 +108,7 @@ function credit(db,date,items,auto,overlap=0){
 }
 export function resolve(db,ids,date,overlap){
  const l=db.timelineLink,chosen=new Set(ids),rows=l.pending.filter(e=>chosen.has(e.id))
- if(!rows.length||rows.length!==chosen.size)throw Error('Проверьте выбранные события.')
+ if(!rows.length||rows.length!==chosen.size)throw Error('Нужно проверить выбранные события.')
  if(date){
   const {manual}=planCounts(db,date)
   credit(db,date,rows,false,overlap??Math.min(rows.length,manual))
@@ -117,7 +117,7 @@ export function resolve(db,ids,date,overlap){
 }
 export function reconcile(db,items,date=linkDay(db)){
  const l=db.timelineLink
- if(!l?.enabled||!linkTarget(db))throw Error('Проверьте направление и счётчик в AEON LINK.')
+ if(!l?.enabled||!linkTarget(db))throw Error('Нужно проверить направление и счётчик в AEON LINK.')
  const seen=new Set(l.seen),now=new Set(items.map(e=>e.id))
  const booked=accounted(db),pending=new Set(l.pending.map(r=>r.id))
  const fresh=items.filter(e=>!seen.has(e.id)&&!booked.has(e.id)&&!pending.has(e.id))

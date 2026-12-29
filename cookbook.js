@@ -12,23 +12,40 @@ const first=[
 1½ ст. л. растительного масла для овощей и немного для рыбы
 1 ч. л. паприки, ½ ч. л. орегано, по ⅓ ч. л. тимьяна и базилика, соль и перец
 Соус · 190 г греческого йогурта, 2 ст. л. укропа, зубчик чеснока и 1½ ч. л. сока лимона`,
- steps:`Смешай йогурт с рубленым укропом, тёртым чесноком и лимонным соком. Посоли, поперчи и убери в холодильник.
-Нарежь картошку небольшими кубиками. Обжарь на растительном масле почти до мягкости.
-Добавь лук и шампиньоны на 5–7 минут. Затем положи перец и специи. Когда перец смягчится, добавь половинки черри и чеснок ещё на 4 минуты.
-На другой сковороде разогрей растительное масло на среднем огне. Жарь стейки без крышки примерно по 3–4 минуты с каждой стороны. Толстым кускам дай больше времени, пока середина не станет непрозрачной и мякоть не начнёт легко разделяться на слои.
-Подавай с горячими овощами и холодным соусом.`,
- note:'Проверь картошку вилкой до добавления грибов. Для рыбы достаточно растительного масла.'},
+ steps:`Смешать йогурт с рубленым укропом, тёртым чесноком и лимонным соком. Посолить, поперчить и убрать в холодильник.
+Нарезать картошку небольшими кубиками. Обжарить на растительном масле почти до мягкости.
+Добавить лук и шампиньоны на 5–7 минут. Затем положить перец и специи. Когда перец станет мягче, добавить половинки черри и чеснок ещё на 4 минуты.
+На другой сковороде разогреть растительное масло на среднем огне. Жарить стейки без крышки примерно по 3–4 минуты с каждой стороны. Толстым кускам дать больше времени, пока середина не станет непрозрачной и мякоть не начнёт легко разделяться на слои.
+Подавать с горячими овощами и холодным соусом.`,
+ note:'Перед добавлением грибов картофель должен легко прокалываться вилкой. Для рыбы достаточно растительного масла.'},
  {id:'apples',title:'Печёные яблоки с мёдом',method:'Аэрогриль · 2 порции',tried:false,favorite:false,
  ingredients:`2 яблока Голден
 10 г сливочного масла
 Щепотка корицы
 2 ч. л. мёда
 Ванильный пломбир по вкусу`,
- steps:`Разрежь яблоки пополам и ложкой убери сердцевины. Положи срезом вверх в жаропрочную форму для аэрогриля.
-Разложи по углублениям масло и посыпь корицей.
-Запекай при 170 °C. Через 12 минут проверь вилкой. Если мякоть ещё твёрдая, добавляй по 2–3 минуты до мягкости.
-Дай яблокам немного остыть, полей мёдом и положи рядом пломбир.`,note:'Пробный режим. После первой партии запиши, сколько минут понадобилось.'}
+ steps:`Разрезать яблоки пополам и ложкой убрать сердцевины. Положить срезом вверх в жаропрочную форму для аэрогриля.
+Разложить по углублениям масло и посыпать корицей.
+Запекать при 170 °C. Через 12 минут проверить вилкой. Если мякоть ещё твёрдая, добавлять по 2–3 минуты до мягкости.
+Дать яблокам немного остыть, полить мёдом и положить рядом пломбир.`,note:'Пробный режим. Время первой партии можно сохранить в истории.'}
 ]
+// Match only untouched bundled text from the first release. Never rewrite the archive on load.
+const previousDefaults={
+  "salmon": {
+    "steps": "Смешай йогурт с рубленым укропом, тёртым чесноком и лимонным соком. Посоли, поперчи и убери в холодильник.\nНарежь картошку небольшими кубиками. Обжарь на растительном масле почти до мягкости.\nДобавь лук и шампиньоны на 5–7 минут. Затем положи перец и специи. Когда перец смягчится, добавь половинки черри и чеснок ещё на 4 минуты.\nНа другой сковороде разогрей растительное масло на среднем огне. Жарь стейки без крышки примерно по 3–4 минуты с каждой стороны. Толстым кускам дай больше времени, пока середина не станет непрозрачной и мякоть не начнёт легко разделяться на слои.\nПодавай с горячими овощами и холодным соусом.",
+    "note": "Проверь картошку вилкой до добавления грибов. Для рыбы достаточно растительного масла."
+  },
+  "apples": {
+    "steps": "Разрежь яблоки пополам и ложкой убери сердцевины. Положи срезом вверх в жаропрочную форму для аэрогриля.\nРазложи по углублениям масло и посыпь корицей.\nЗапекай при 170 °C. Через 12 минут проверь вилкой. Если мякоть ещё твёрдая, добавляй по 2–3 минуты до мягкости.\nДай яблокам немного остыть, полей мёдом и положи рядом пломбир.",
+    "note": "Пробный режим. После первой партии запиши, сколько минут понадобилось."
+  }
+}
+function forDisplay(x){
+ const stock=first.find(r=>r.id===x?.id)
+ if(!stock)return x
+ const old=previousDefaults[x.id]
+ return {...x,steps:x.steps===old.steps?stock.steps:x.steps,note:x.note===old.note?stock.note:x.note}
+}
 const defaultNote=first[1].note
 const noteFor=x=>x.cooks?.length&&x.id==='apples'&&x.note===defaultNote?'':x.note
 const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean)
@@ -68,7 +85,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  const all=()=>items()??first
  const get=id=>all().find(x=>x.id===id)
  let tab=0,query=''
- const tabs=['Все','Хочу','Готовила','Любимые']
+ const tabs=['Все','В планах','Приготовлено','Любимые']
  const progress=new Map()
  function state(x){
   if(!progress.has(x.id)){
@@ -85,9 +102,9 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
   const list=document.getElementById('ckList')
   if(list)list.innerHTML=cards()
  }
- const hero=()=>'<span class="ckHeading"><small>Пространство　/　Кухня</small><strong>Кулинарная книга</strong><span>Рецептов · '+all().length+'　 Готовила · '+all().filter(x=>x.tried).length+'</span></span>'+engraving()
+ const hero=()=>'<span class="ckHeading"><small>Пространство　/　Кухня</small><strong>Кулинарная книга</strong><span>Рецептов · '+all().length+'　 Приготовлено · '+all().filter(x=>x.tried).length+'</span></span>'+engraving()
  const preview=()=>btn('nav',hero(),'kitchen','ckCover')
- const status=x=>x.tried?'Готовила':'Хочу попробовать'
+ const status=x=>x.tried?'Приготовлено':'В планах'
  const stars=c=>c?.rating?'　★ '+c.rating+'/5':''
  const meta=x=>[x.method,x.steps.match(/\d{2,3}\s*°[СC]/)?.[0]].filter((v,i)=>v&&(!i||!x.method.includes(v))).join(' · ')
  function cards(){
@@ -102,7 +119,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
    return '<article class="ckTile '+(x.id==='apples'?'ckFruit':'')+'">'+
     btn('ckRead','<span><small>'+E(sub)+'</small><strong>'+E(x.title)+'</strong>'+E(meta(x))+'</span>'+plate(x.id),x.id,'ckCard')+
     btn('ckFav','<span aria-label="'+(x.favorite?'Из любимых':'В любимые')+'">'+(x.favorite?'★':'☆')+'</span>',x.id,'ckStar'+(x.favorite?' on':''))+'</article>'
-  }).join('')||'<div class="ckEmpty">'+(query.trim()?'Совпадений нет':tab===3?'Нажми ☆ на карточке любимого блюда.':tab===1?'Добавь рецепт, который хочется попробовать.':tab===2?'Здесь появятся приготовленные блюда.':'Добавь первый рецепт.')+(tab||query?btn('ckClear','Показать все','','link'):'')+'</div>'
+  }).join('')||'<div class="ckEmpty">'+(query.trim()?'Совпадений нет':tab===3?'Звёздочка на карточке добавляет блюдо в любимые.':tab===1?'Здесь появятся рецепты со статусом «В планах».':tab===2?'Здесь появятся приготовленные блюда.':'Новый рецепт можно добавить кнопкой «+ Рецепт».')+(tab||query?btn('ckClear','Показать все','','link'):'')+'</div>'
  }
  const page=()=>`<section class="ckBook"><div class="line">${btn('area',I('back')+'Пространство','home','link')}${btn('ckEdit',I('plus')+'Рецепт','','primary')}</div>
  <div class="ckCover">${hero()}</div>
@@ -134,7 +151,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  })
  const notes=x=>x.cooks?.length?'<details class="ckJournal"><summary>История · '+x.cooks.length+'</summary>'+x.cooks.map((c,i)=>'<p><b>'+dateLabel(c.date)+stars(c)+'</b>'+E(c.note)+btn('ckAmend','Исправить',x.id+'/'+i,'link')+'</p>').join('')+'</details>':''
  actions.ckRead=id=>{
-  const x=get(id),p=state(x)
+  const x=forDisplay(get(id)),p=state(x)
   modal(x.title,`<div class="ckDetail" data-dish="${E(id)}">
    <div class="ckInfo">${plate(id)}<div><small>${status(x)}${stars(x.cooks?.[0])}</small><br>${E(meta(x))}</div></div>
    ${btn('ckCook',p.active?'Продолжить · шаг '+(p.at+1):'Готовить по шагам',id,'ckGo')}
@@ -142,7 +159,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
    ${notes(x)}${noteFor(x)?'<p>'+E(x.note)+'</p>':''}
    <details open><summary>Продукты <span class="ckCount">${count(x)}</span></summary>${list(x,'ingredients')}</details>
    <details open><summary>Шаги</summary>${list(x,'steps')}</details>
-   ${btn('ckTried','Я приготовила',id,'ckGo')+btn('ckReset','Сбросить отметки',id,'link')}</div>`)
+   ${btn('ckTried','Приготовлено',id,'ckGo')+btn('ckReset','Сбросить отметки',id,'link')}</div>`)
  }
  actions.ckReset=id=>{sync(id,true);actions.ckRead(id)}
  actions.ckFav=id=>{
@@ -152,7 +169,7 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
   if(button)button.textContent=x.favorite?'☆ В любимые':'★ Любимое'
  }
  actions.ckCook=id=>{
-  const x=get(id),p=state(x),steps=lines(x.steps)
+  const x=forDisplay(get(id)),p=state(x),steps=lines(x.steps)
   p.at=Math.max(0,Math.min(steps.length-1,p.at))
   p.active=true;sync(id)
   modal(x.title,`<div class="ckDetail ckCooking" data-dish="${E(id)}">
@@ -173,8 +190,8 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  actions.ckPrev=id=>{state(get(id)).at--;actions.ckCook(id)}
  actions.ckAmend=key=>{
   const [id,index]=key.split('/'),x=get(id),c=x.cooks[index]
-  modal(dateLabel(c.date),select('Моя оценка','rating',ratings,c.rating)+
-   '<label>На следующий раз'+textarea('note',c.note,'',800)+'</label>'+btn('ckForget','Удалить эту запись',key,'link'),f=>{
+  modal(dateLabel(c.date),select('Личная оценка','rating',ratings,c.rating)+
+   '<label>Заметка на будущее'+textarea('note',c.note,'',800)+'</label>'+btn('ckForget','Удалить эту запись',key,'link'),f=>{
     const cooks=x.cooks.slice()
     cooks[index]={...c,rating:+f.rating,note:f.note.trim()}
     commit(all().map(r=>r.id===id?{...r,cooks}:r),'Запись обновлена')
@@ -191,9 +208,9 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  const ratings=['Без оценки','★','★★','★★★','★★★★','★★★★★']
  actions.ckTried=id=>{
   const x=get(id)
-  modal('Как получилось?',`<div class="ckDetail"><div class="ckInfo">${plate(id)}<b>${E(x.title)}</b></div></div>`+
-   select('Моя оценка','rating',ratings,0)+
-   '<label>На следующий раз'+textarea('note','','Время, температура, что изменить…',800)+'</label>',f=>{
+  modal('Результат приготовления',`<div class="ckDetail"><div class="ckInfo">${plate(id)}<b>${E(x.title)}</b></div></div>`+
+   select('Личная оценка','rating',ratings,0)+
+   '<label>Заметка на будущее'+textarea('note','','Время, температура, что изменить…',800)+'</label>',f=>{
     const entry={date:today(),rating:+f.rating,note:f.note.trim()}
     tab=0;query=''
     commit(all().map(r=>r.id===id?{...r,tried:true,cooks:[entry,...(r.cooks||[])]}:r),'Сохранено в истории рецепта')
@@ -202,15 +219,15 @@ export function cookbook({actions,items,modal,save,btn,I,field,select,check,text
  }
  actions.ckDelete=id=>modal('Удалить рецепт?', '<p>'+E(get(id).title)+' · вместе с историей приготовления</p>',()=>{commit(all().filter(x=>x.id!==id),'Рецепт удалён');sync(id,true)},'Удалить')
  actions.ckEdit=id=>{
-  const x=get(id)||{}
+  const x=forDisplay(get(id))||{}
   const area=(title,key,max)=>'<label>'+title+textarea(key,x[key]||'','',max)+'</label>'
   modal(x.id?'Изменить рецепт':'Новый рецепт',
    field('Блюдо','title',x.title,'text','required maxlength="96"')+
    field('Техника, время и порции','method',x.method,'text','maxlength="60" placeholder="Аэрогриль · 15 мин · 2 порции"')+
-   area('Продукты · каждый с новой строки','ingredients',5000)+area('Шаги · каждый с новой строки','steps',5000)+area('Мои заметки','note',1500)+
-   select('Статус','tried',['Хочу попробовать',tabs[2]],x.tried?1:0)+check('favorite','Любимое',x.favorite)+(x.id?btn('ckDelete','Удалить рецепт',id,'link'):''),
+   area('Продукты · каждый с новой строки','ingredients',5000)+area('Шаги · каждый с новой строки','steps',5000)+area('Заметки','note',1500)+
+   select('Статус','tried',['В планах',tabs[2]],x.tried?1:0)+check('favorite','Любимое',x.favorite)+(x.id?btn('ckDelete','Удалить рецепт',id,'link'):''),
    f=>{
-    if(!f.title.trim()||!f.ingredients.trim()||!f.steps.trim())throw Error('Укажи название, продукты и шаги.')
+    if(!f.title.trim()||!f.ingredients.trim()||!f.steps.trim())throw Error('Для сохранения нужны название, продукты и шаги.')
     const row={...x,id:x.id||crypto.randomUUID(),title:f.title.trim(),method:f.method.trim(),ingredients:f.ingredients.trim(),steps:f.steps.trim(),note:f.note.trim(),tried:f.tried==='1',favorite:!!f.favorite}
     tab=0;query=''
     commit(x.id?all().map(r=>r.id===id?row:r):[row,...all()],'Рецепт сохранён')

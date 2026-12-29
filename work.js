@@ -46,7 +46,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
   if(reversible){undo={before,revision:V().revision};document.getElementById('toast').insertAdjacentHTML('beforeend',b('Undo','Отменить','','link'))}
  }
  A.wkUndo=()=>{if(!undo||undo.revision!==V().revision)return toast('Данные уже изменились');const prev=undo.before;undo=null;save(v=>{for(const k of ['tasks','days','events','workDesk'])v[k]=structuredClone(prev[k])},'Изменение отменено')}
- const editable=t=>{if(closed(getDay(V(),t.date)))throw Error('День уже закрыт. Перенесите дело на открытый день.');if(t.date!==D())throw Error('Сначала перенесите задачу на текущий день.')}
+ const editable=t=>{if(closed(getDay(V(),t.date)))throw Error('День уже закрыт. Нужно перенести дело на открытый день.');if(t.date!==D())throw Error('Сначала перенести задачу на текущий день.')}
  function hero(d,a){
   const n=a.filter(done).length,active=a.filter(t=>!done(t)),stats=[active.filter(t=>t.due&&t.due<=d),active.filter(t=>t.wControl),active.filter(t=>!t.wControl&&(t.progress||t.workActive))]
   return '<div class="wSky"><canvas id="dust"></canvas><div class="skyline"><div><div class="eyebrow">'+date(d).toLocaleDateString('ru',{weekday:'long'})+'</div><h2>'+fmt(d,'long')+'</h2><div class="sub">'+modes[mode(V(),d)]+'</div></div><div class="orb">'+orbit(a.length?100*n/a.length:0)+'<b>'+n+' / '+a.length+'</b><small>выполнено</small></div></div><div class="stats">'+stats.map((s,i)=>b('Filter','<b>'+s.length+'</b>'+['Срок подошёл','На контроле','В работе'][i],String(i),'')).join('')+'</div></div>'
@@ -64,7 +64,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  const list=a=>a.map(line).join('')
  function editor(t,r){
   const k=t.id
-  if(t.study&&!r.done&&t.date===D()&&!closed(getDay(V(),t.date)))return ['Помню легко','С трудом','Забыто'].map((l,i)=>b('Rating',l,k+'|'+['easy','hard','lost'][i],'soft wide')).join('')
+  if(t.study&&!r.done&&t.date===D()&&!closed(getDay(V(),t.date)))return ['Легко','С трудом','Забыто'].map((l,i)=>b('Rating',l,k+'|'+['easy','hard','lost'][i],'soft wide')).join('')
   if(r.done)return b('Reopen','Вернуть в работу',k,'soft wide')
   let h=t.wNote?hint(E(t.wNote)):''
   if(closed(getDay(V(),t.date)))return b('Now','Вернуть в текущий план',k,'soft wide')
@@ -161,7 +161,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  function finish(k,force=false){let t=get(k);editable(t)
   let m=fact(t)?.minutes||W().series.find(r=>r.id===t.series)?.minutes,done=t.wType!=='free'||force
   if(m)return complete(k,m,done)
-  modal('Затрачено сегодня','<div class="wk"><div class="chips">'+[5,15,30,60,120].map(m=>b('QuickTime',m+' мин',k+'|'+m+'|'+Number(done),'choice')).join('')+'</div></div>'+num('Или укажите минуты','tm','',1440),f=>complete(k,+f.tm,done),done?'Завершить':'Сохранить')
+  modal('Затрачено сегодня','<div class="wk"><div class="chips">'+[5,15,30,60,120].map(m=>b('QuickTime',m+' мин',k+'|'+m+'|'+Number(done),'choice')).join('')+'</div></div>'+num('Или указать минуты','tm','',1440),f=>complete(k,+f.tm,done),done?'Завершить':'Сохранить')
  }
  A.wkFinish=k=>finish(k)
  A.wkQuickTime=x=>{let[k,m,y]=x.split('|');complete(k,+m,!!+y)}
@@ -182,19 +182,19 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
    (t?'':select('Измерять прогресс','tracking',types,'one')+'<div id="wExtra"></div>'+select('Повтор','freq',[['','Один раз'],['daily','По рабочим дням'],['week','Раз в неделю'],['1','Раз в месяц'],['3','Раз в квартал'],['6','Раз в полгода'],['12','Раз в год']],'')+check('already','Уже выполнено')+num('Фактически затрачено, мин','tm','',1440))+
    textarea('note',t?.wNote||'','Заметка')+(!t?check('again','Сохранить и добавить ещё'):'')
   ),f=>{
-   if(!f.name.trim())throw Error('Введите название задачи.')
-   if(f.dueType!=='soft'&&!f.due)throw Error('Укажите срок.')
+   if(!f.name.trim())throw Error('Не указано название задачи.')
+   if(f.dueType!=='soft'&&!f.due)throw Error('Срок не указан.')
    if(f.dueType==='exact')f.date=f.due
    if(f.dueType==='range'){
     if(!f.from||f.from>f.due)throw Error('Начало периода должно быть не позже срока.')
     if((f.date<f.from||f.date>f.due)&&!(t&&t.date===f.date&&t.wFrom===f.from&&t.due===f.due))throw Error('Дата выполнения должна приходиться на выбранный период.')
    }else delete f.from
-   if(f.due&&f.due<f.date&&(!t||t.due!==f.due||f.date!==t.date))throw Error('Срок раньше даты выполнения. Проверьте месяц и год.')
-   if(!f.date||closed(getDay(V(),f.date))||f.date<D()&&f.date!==t?.date)throw Error('Выберите открытый или будущий день.')
-   if(f.reminder&&f.due&&f.reminder>f.due)throw Error('Напоминание позже срока. Проверьте даты.')
-   if(f.reminder&&f.reminder<D()&&f.reminder!==t?.reminder)throw Error('Дата напоминания уже прошла. Проверьте месяц и год.')
-   if(f.already&&f.date>D())throw Error('Для результата выберите сегодняшний день.')
-   if(t&&fact(t)&&f.date!==t.date)throw Error('Для переноса начатого дела используйте «Отложить».')
+   if(f.due&&f.due<f.date&&(!t||t.due!==f.due||f.date!==t.date))throw Error('Срок раньше даты выполнения. Возможна ошибка в месяце или годе.')
+   if(!f.date||closed(getDay(V(),f.date))||f.date<D()&&f.date!==t?.date)throw Error('Доступен только открытый или будущий день.')
+   if(f.reminder&&f.due&&f.reminder>f.due)throw Error('Напоминание позже срока. Нужно проверить даты.')
+   if(f.reminder&&f.reminder<D()&&f.reminder!==t?.reminder)throw Error('Дата напоминания уже прошла. Возможна ошибка в месяце или годе.')
+   if(f.already&&f.date>D())throw Error('Для результата выбрать сегодняшний день.')
+   if(t&&fact(t)&&f.date!==t.date)throw Error('Для переноса начатого дела использовать «Отложить».')
    commit((v,w)=>{
     let a=t?get(t.id,v):makeTask(f.name.trim(),f.date,{wType:f.tracking,wMax:f.tracking==='num'?+f.max||10:undefined,wExplicit:true})
     let parent=f.parent||f.g||(t?.parent&&t.parent!==t.wGroup&&!projects().some(p=>key(p)===t.parent)?t.parent:undefined)
@@ -204,7 +204,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
     }
     Object.assign(a,{title:f.name.trim(),wGroup:f.g,parent,wPriority:f.priority,wFrom:f.from,dueType:f.dueType,wStrict:f.dueType==='hard',wOrigin:f.origin,due:f.due||undefined,reminder:f.reminder,estimate:+f.estimate,wNote:f.note,date:f.date,test:f.test})
     if(!t){
-     if(f.tracking==='steps'){a.steps=f.steps.split('\n').map(n=>n.trim()).filter(Boolean).map(name=>({name,ok:false}));if(!a.steps.length)throw Error('Введите этапы по одному на строку')}
+     if(f.tracking==='steps'){a.steps=f.steps.split('\n').map(n=>n.trim()).filter(Boolean).map(name=>({name,ok:false}));if(!a.steps.length)throw Error('Каждый этап указывается с новой строки.')}
      if(f.freq){a.series=id();w.series.push({id:a.series,title:a.title,g:f.g,start:f.date,freq:f.freq,strict:a.wStrict,example:structuredClone(a)})}
      v.tasks.push(a);if(f.already){a.unplanned=true;writeWork(v,a,+f.tm,true)}
     }
@@ -229,7 +229,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
     els.date.value=els.from.value<D()?D():els.from.value
    }
    const k=exact?els.due.value:els.date.value
-   document.getElementById('wPlanDate').textContent=k?'В плане · '+fmt(k,'long')+' '+k.slice(0,4):'Укажите дату'
+   document.getElementById('wPlanDate').textContent=k?'В плане · '+fmt(k,'long')+' '+k.slice(0,4):'Указать дату'
   }
   els.date.onchange=()=>{chosen=true;dates()}
   for(const el of [els.dueType,els.from,els.due,els.already])if(el)el.onchange=dates
@@ -260,8 +260,8 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  A.wkNow=k=>{next=false;move(k,D(),'')}
  A.wkDelay=k=>modal('Отложить',dateField('d',nextDay(V(),D()),'Вернуть в план',true)+hint('Срок сдачи не изменится.'),f=>move(k,f.d,'delay'))
  A.wkReceive=k=>update(k,t=>{t.wControl=null;t.workActive=true},'Ответ получен',true)
- A.wkControl=k=>modal('На контроль',dateField('d',D(),'Следующий контроль',true)+hint('Срок сдачи не изменится.'),f=>{if(f.d<D())throw Error('Выберите будущую дату');if(get(k).due&&f.d>get(k).due)throw Error('Дата контроля позже срока. Сначала уточните срок.');move(k,f.d,'control')})
- A.wkPing=k=>modal('Напоминание',dateField('d',nextDay(V(),D()),'Следующий контроль',true),f=>{let t=get(k);if(f.d<=D())throw Error('Выберите дату после сегодняшней')
+ A.wkControl=k=>modal('На контроль',dateField('d',D(),'Следующий контроль',true)+hint('Срок сдачи не изменится.'),f=>{if(f.d<D())throw Error('Нужна будущая дата');if(get(k).due&&f.d>get(k).due)throw Error('Дата контроля позже срока. Сначала уточнить срок.');move(k,f.d,'control')})
+ A.wkPing=k=>modal('Напоминание',dateField('d',nextDay(V(),D()),'Следующий контроль',true),f=>{let t=get(k);if(f.d<=D())throw Error('Нужна дата после сегодняшней')
    commit(v=>{let q=get(k,v);(q.wNotes??=[]).push({date:D(),text:'Отправлено напоминание'});q.wControl=q.due&&q.due<f.d&&q.due>D()?q.due:f.d;q.workActive=true;let dy=getDay(v,D());if(dy)dy.workPresent=true;expanded=''},'Контроль перенесён',true)})
  const busy=()=>V().events.find(e=>e.wBusy&&e.date===D())
  const busyLabel=()=>busy()?busy().minutes+' мин':'добавить'
@@ -273,7 +273,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
    document.querySelector('#form select').onchange=()=>document.querySelector('#form input[name=amount]').value=0}
  function wizard(j){
   if(j===5)return commit((v,w)=>w.walk=5,'Работа настроена')
-  let xs=[['Направления','Используйте условные названия. Нажмите на карточку для прогресса. Свайп вправо открывает результат, влево — действия.','Groups'],['График','Проверьте рабочую неделю. По умолчанию суббота сокращённая, воскресенье свободно.','Week'],['Регулярные дела','В новой задаче откройте «Подробности» и выберите повтор.','Add'],['Поручения','Перенесите дела из блокнота. Существующие задачи без направления видны в общих.','Add'],['Проверки и дежурства','Внесите проверку или выберите в календаре дату заступления.','NewCheck']]
+  let xs=[['Направления','Рекомендуются условные названия. Нажатие на карточку открывает прогресс. Свайп вправо открывает результат, влево — действия.','Groups'],['График','Рабочая неделя настраивается отдельно. По умолчанию суббота сокращённая, воскресенье свободно.','Week'],['Регулярные дела','В новой задаче открыть «Подробности» и выбрать повтор.','Add'],['Поручения','Перенести дела из блокнота. Существующие задачи без направления видны в общих.','Add'],['Проверки и дежурства','Внести проверку или выбрать в календаре дату заступления.','NewCheck']]
   let [n,txt,a]=xs[j]
   modal((j+1)+' из 5 · '+n,hint(txt)+wide('SetupAct',n,String(j))+(j===4?wide('Cal','Календарь',D()):'')+wide('Walk',j===4?'Завершить':'Дальше',String(j+1))+wide('Walk','Пропустить настройку','5'))
  }
@@ -285,7 +285,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  A.wkDir=k=>{
   let g=groups().find(q=>q.id===k),idx=groups().length
   modal('Направление',title('name',g?.name||'')+select('Вложить в','parent',[['','Верхний уровень'],...groups().filter(q=>!q.parent&&q.id!==k).map(q=>[q.id,q.name])],g?.parent||'')+field('Цвет','color',g?.color||colorset[idx%6],'color')+select('Символ','icon',['Слои','Орбита','Кристалл','Звезда'],g?.symbol??idx%4)+num('Порядок','order',g?.order??idx+1,999)+(g?check('hide','Архивировать'):''),
-   f=>{if((f.hide||f.parent)&&groups().some(q=>k&&q.parent===k))throw Error('Сначала переместите поднаправления')
+   f=>{if((f.hide||f.parent)&&groups().some(q=>k&&q.parent===k))throw Error('Сначала переместить поднаправления')
     commit((v,w)=>{let o=w.groups.find(q=>q.id===k),node=v.events.find(e=>key(e)===k)
      if(!o){node=event(v,D(),f.name,{kind:'topic',weight:0,scoped:true});o={id:key(node)};w.groups.push(o)}
      Object.assign(o,{name:f.name.trim(),color:f.color,symbol:+f.icon,parent:f.parent,order:+f.order,hidden:!!f.hide})
@@ -331,11 +331,11 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  }
  A.wkAttach=k=>add('',actual(),null,key(projects().find(x=>x.id===k)))
  A.wkTemplate=k=>{let p=projects().find(x=>x.id===k),a=tasks().filter(t=>t.parent===key(p))
- if(!a.length)throw Error('Сначала добавьте задачи')
+ if(!a.length)throw Error('Сначала добавить задачи')
  modal('Шаблон',title('name',p.title)+dateField('offer','','Предложить снова'),f=>commit((v,w)=>w.templates.push({id:id(),title:f.name,offer:f.offer,items:a.map(t=>({title:t.title,wGroup:t.wGroup,wType:t.wType,wMax:t.wMax,steps:t.steps?.map(s=>({name:s.name,ok:false})),offset:t.due?Math.round((Date.parse(t.due)-Date.parse(t.date))/86400000):null}))}),'Шаблон сохранён'))}
  A.wkTemplates=()=>modal('Шаблоны',W().templates.map(t=>wide('Launch',E(t.title),t.id)).join(''))
  A.wkLaunch=k=>{let o=W().templates.find(x=>x.id===k)
- modal('Новый проект',title('name',o.title.slice(0,72)+' · '+fmt(actual()))+dateField('d',actual(),'Начало',true)+o.items.map((t,i)=>field('Задача '+(i+1),'t'+i,t.title,'text','maxlength="90"')+(t.wMax?num('Объём','m'+i,t.wMax,999,1):'')+dateField('due'+i,t.offset==null?'':shift(actual(),t.offset),'Срок')).join('')+hint('Очистите название ненужной задачи.'),f=>commit((v,w)=>{
+ modal('Новый проект',title('name',o.title.slice(0,72)+' · '+fmt(actual()))+dateField('d',actual(),'Начало',true)+o.items.map((t,i)=>field('Задача '+(i+1),'t'+i,t.title,'text','maxlength="90"')+(t.wMax?num('Объём','m'+i,t.wMax,999,1):'')+dateField('due'+i,t.offset==null?'':shift(actual(),t.offset),'Срок')).join('')+hint('Очистить название ненужной задачи.'),f=>commit((v,w)=>{
  let p=event(v,D(),f.name,{kind:'project',progress:0,weight:0});if(projects().some(q=>key(q)===key(p)))throw Error('Такой проект уже существует')
  o.items.forEach((t,i)=>{if(f['t'+i].trim())v.tasks.push(makeTask(f['t'+i],f.d,{...structuredClone(t),title:f['t'+i].trim(),parent:key(p),due:f['due'+i]||undefined,wMax:+f['m'+i]||t.wMax}))});w.templates.find(t=>t.id===k).offer=''
  },'Проект создан'))}
@@ -381,7 +381,7 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  function closeFields(r){
   if(!V().workDesk||r.date<W().start)return ''
   let p=planStatus(V(),r.day,r.tasks,r.events).work
-  return (p?.cap&&!p.present&&p.md!=='out'?check('worked','Рабочий день отработан'):'')+(['in','out'].includes(p?.md)?check('shiftDone',p.md==='in'?'Заступление состоялось':'Дежурство сдано',true)+(p.md==='out'?select('Нагрузка','load',['Не указана','Спокойная','Обычная','Напряжённая','Экстремальная'],0):''):'')+late(r).map((t,i)=>select(t.title+' · срок '+fmt(t.due),'late'+i,[['','Без отметки'],['external','Внешние обстоятельства'],['priority','Смена приоритетов'],['moved','Официальный перенос'],['own','Моя ошибка · −3 п. п.']],t.wControl?'external':'')).join('')
+  return (p?.cap&&!p.present&&p.md!=='out'?check('worked','Рабочий день отработан'):'')+(['in','out'].includes(p?.md)?check('shiftDone',p.md==='in'?'Заступление состоялось':'Дежурство сдано',true)+(p.md==='out'?select('Нагрузка','load',['Не указана','Спокойная','Обычная','Напряжённая','Экстремальная'],0):''):'')+late(r).map((t,i)=>select(t.title+' · срок '+fmt(t.due),'late'+i,[['','Без отметки'],['external','Внешние обстоятельства'],['priority','Смена приоритетов'],['moved','Официальный перенос'],['own','Личная ошибка · −3 п. п.']],t.wControl?'external':'')).join('')
  }
  function late(r){return tasks().filter(t=>t.wStrict&&t.due&&t.due<=r.date&&t.penalized!==t.due&&!done(t)&&t.date<=r.date)}
  function collect(f,r,closing){
