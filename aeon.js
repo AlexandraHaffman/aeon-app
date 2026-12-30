@@ -3103,7 +3103,7 @@ async function syncLink(manual=false){
  if(manual&&page==='link'&&linkTab==='overview')draw()
  const active=()=>rev===db.revision&&!document.hidden&&!document.querySelector('dialog[open]')
  try{
-  const items=await fetchTimeline()
+  const items=await fetchTimeline(db.timelineLink.visible)
   if(!active()){linkAttempt=0;return}
   const link=db.timelineLink,date=linkDay(db)
   if(!manual&&link.recapChecked&&link.date===date&&items.length===link.visible.length&&items.every((e,i)=>e.id===link.visible[i])){

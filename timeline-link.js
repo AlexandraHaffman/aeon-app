@@ -1,4 +1,4 @@
-// AEON LINK: read public data only. No account, journal or query parameters.
+// AEON LINK: read public data only. No account or journal data leaves the device.
 import {record,preserve,relatedWork} from './link-book.js'
 import {key} from './core.js'
 import {id,today} from './archive.js'
@@ -18,14 +18,22 @@ export function snapshot(rows){
  if(!items.length)throw Error('Нет открытых событий')
  return items
 }
-export async function fetchTimeline(){
- const sources=['https://alexandrahaffman.github.io/divided-world/timeline/data/events.json',
- 'https://raw.githubusercontent.com/AlexandraHaffman/divided-world/main/timeline/data/events.json']
- for(const url of sources){
+export async function fetchTimeline(previous=[]){
+ // Pages can lag behind main even on HTTP 200. Only send a public time bucket.
+ const sources=['https://raw.githubusercontent.com/AlexandraHaffman/divided-world/main/timeline/data/events.json',
+ 'https://alexandrahaffman.github.io/divided-world/timeline/data/events.json']
+ for(const source of sources){
+  const url=source+'?v='+Math.floor(Date.now()/15000)
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000)
   try{
    const r=await fetch(url,{signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'})
-   if(r.ok)return snapshot(await r.json())
+   if(!r.ok)continue
+   const items=snapshot(await r.json())
+   if(source===sources[1]){
+    const ids=new Set(items.map(e=>e.id))
+    if(previous.some(k=>!ids.has(k)))continue
+   }
+   return items
   }catch{}finally{clearTimeout(timer)}
  }
  throw Error('Не удалось проверить хронологию. Повторная попытка возможна после восстановления связи.')
