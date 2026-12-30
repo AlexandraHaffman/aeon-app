@@ -50,10 +50,18 @@ export function verify(db){
   }
  }
  if(db.songs!==undefined){
+  const trackIds=new Set()
+  function invalidSource(y){
+   if(y===undefined)return false
+   if(typeof y?.id!=='string'||!/^\d{1,20}$/.test(y.id)||trackIds.has(y.id)||!text(y.title,250)||
+    !Array.isArray(y.likes)||!y.likes.length||y.likes.some(d=>typeof d!=='string'||!Number.isFinite(Date.parse(d))||new Date(d).toISOString()!==d))return true
+   trackIds.add(y.id)
+   return false
+  }
   const artists=new Set((db.artists||[]).map(x=>x.id))
   if(!Array.isArray(db.songs)||new Set(db.songs.map(x=>x?.id)).size!==db.songs.length||db.songs.some(x=>
     !x||!token(x.id)||!text(x.title,250)||!x.title.trim()||!text(x.credits,500)||!text(x.origin,200)||
-    typeof x.favorite!=='boolean'||typeof x.review!=='boolean'||!Array.isArray(x.by)||!x.by.length||
+    typeof x.favorite!=='boolean'||typeof x.review!=='boolean'||!Array.isArray(x.by)||invalidSource(x.yandex)||(!x.by.length&&!(x.yandex&&x.review&&!x.credits))||
     x.by.some(k=>!artists.has(k))))bad()
  }
  if(db.artists!==undefined){

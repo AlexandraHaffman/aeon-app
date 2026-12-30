@@ -417,7 +417,64 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   }
   return {added,tracks,skipped:pack.tracks.length-tracks.length}
  }
+ function reconcile(pack){
+  const invalid=()=>{throw Error('Не удалось проверить файл сверки. Данные не изменены.')}
+  if(!Array.isArray(pack.tracks)||!pack.tracks.length||pack.tracks.length>5000||!/^\d{4}-\d\d-\d\d$/.test(pack.snapshot))invalid()
+  const current=songs(),next=structuredClone(current),ids=new Set(),origins=new Map(),claimed=new Set()
+  const known=new Map(next.filter(t=>t.yandex).map(t=>[t.yandex.id,t]))
+  for(const t of next){
+   if(origins.has(t.origin))origins.set(t.origin,null)
+   else origins.set(t.origin,t)
+  }
+  let updated=0,skipped=0,matched=0
+  const pending=[]
+  for(const x of pack.tracks){
+   if(typeof x?.id!=='string'||!/^\d{1,20}$/.test(x.id)||ids.has(x.id)||typeof x.title!=='string'||!x.title.trim()||x.title.length>250||
+    !Array.isArray(x.likes)||!x.likes.length||x.likes.length>500||x.likes.some(d=>typeof d!=='string'||!Number.isFinite(Date.parse(d))||new Date(d).toISOString()!==d))invalid()
+   ids.add(x.id)
+   const origin=x.pos?'Яндекс Музыка · '+pack.snapshot+' · № '+x.pos+' · '+Math.floor(x.sec/60)+':'+String(x.sec%60).padStart(2,'0'):''
+   const base=origins.get(origin)
+   const t=known.get(x.id)||(x.part!==2&&base)
+   const yandex={id:x.id,title:x.title,likes:[...new Set(x.likes)].sort()}
+   if(!t){
+    if(x.pos&&(!base||x.part!==2)){skipped++;continue}
+    pending.push({base,yandex});continue
+   }
+   if(claimed.has(t.id)||(t.yandex&&t.yandex.id!==x.id))invalid()
+   claimed.add(t.id)
+   if(x.pos&&x.part!==2)matched++
+   if(t.yandex)yandex.likes=[...new Set([...t.yandex.likes,...yandex.likes])].sort()
+   if(JSON.stringify(t.yandex)!==JSON.stringify(yandex)){
+    t.yandex=yandex;updated++
+    if(x.part===1&&t.title===x.original)t.title=x.title
+   }
+  }
+  if(!matched||matched<pack.tracks.filter(x=>x.pos&&x.part!==2).length*.9)
+   throw Error('Открой сверку в браузере с исходной коллекцией Яндекс Музыки.')
+  const loose=new Set(next.filter(t=>!t.yandex).map(t=>norm(t.title)))
+  for(const {base,yandex} of pending){
+   if(loose.has(norm(yandex.title))||(base&&!claimed.has(base.id))){skipped++;continue}
+   next.push({id:crypto.randomUUID(),title:yandex.title,credits:base?.credits||'',by:base?.by.slice()||[],
+    origin:'Яндекс Музыка · ID '+yandex.id,review:true,manualStars:true,favorite:false,yandex})
+  }
+  const count=next.length-current.length
+  const notice=skipped?'<p>Пропущено · '+skipped+' (удалённые или неоднозначные записи)</p>':''
+  if(!updated&&!count)return modal('Сверка','Новых изменений нет.'+notice)
+  modal('Сверка с Яндекс Музыкой','<p>Обновятся даты · '+updated+'<br>Новых треков · '+count+
+   '<br>Из них без исполнителя · '+next.slice(current.length).filter(t=>!t.by.length).length+'</p>'+notice+
+   '<p>Даты лайков появятся в карточках треков. Избранное, Пантеон и XP сохранятся.</p>',()=>{
+    if(songs()!==current)throw Error('Открой файл заново.')
+    save(v=>{v.songs=next},'Сверка завершена')
+   },'Применить сверку')
+ }
+ function likeInfo(y){
+  if(!y)return ''
+  const dates=y.likes.map(d=>new Date(d).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}))
+  return '<p>Добавлено в «Мне нравится» · '+dates[0]+(dates.length>1?'<br>Последний лайк · '+dates[dates.length-1]+' · всего '+dates.length:'')+
+   '</p><a target="_blank" rel="noopener noreferrer" href="https://music.yandex.ru/track/'+y.id+'">Открыть в Яндекс Музыке ↗</a>'
+ }
  actions.musicImport=pack=>{
+    if(pack?.app==='aeon-music'&&pack.version===2)return reconcile(pack)
     const {added,tracks,skipped}=prepare(pack)
     if(!tracks.length)return modal('Музыка','Все треки уже в медиатеке.')
     modal('Яндекс Музыка · Мне нравится','<p>Новых треков · '+tracks.length+'<br>Новых исполнителей · '+added.length+'<br>Уже есть · '+skipped+'<br>К проверке · '+tracks.filter(t=>t.review).length+'</p><p>Песни добавятся без отметки «Любимые». Мой пантеон, XP и история дней останутся без изменений.</p>',()=>{
@@ -426,9 +483,9 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
     },'Добавить в медиатеку')
  }
  function songRow(t,compact=false){
-  const content='<span class="muText"><b>'+E(t.title)+'</b><small>'+E(t.credits)+'</small></span>'+(t.review?'<span class="muReview" aria-label="Проверить">◇</span>':'')
+  const content='<span class="muText"><b>'+E(t.title)+'</b><small>'+E(t.credits||'Уточнить исполнителя')+'</small></span>'+(t.review?'<span class="muReview" aria-label="Проверить">◇</span>':'')
   if(compact)return act('song',content,'songRow',t.id)
-  return '<div class="muSong">'+act('song',sleeve(t.credits)+content,'songRow',t.id)+
+  return '<div class="muSong">'+act('song',sleeve(t.credits||t.title)+content,'songRow',t.id)+
    '<button type="button" class="muHeart" data-do="musicHeart" data-id="'+E(t.id)+'" aria-label="Любимый трек · '+E(t.title)+'" aria-pressed="'+t.favorite+'"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 21C9 18 2 14 2 8.3A5.4 5.4 0 0 1 12 5.4A5.4 5.4 0 0 1 22 8.3C22 14 15 18 12 21Z" stroke="currentColor" stroke-width="1.5"/></svg></button></div>'
  }
  actions.musicHeart=id=>{
@@ -441,7 +498,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  }
  actions.song=id=>{
   const x=songs().find(t=>t.id===id)
-  modal(x?'Карточка трека':'Новый трек',(x?'<small>'+E(x.origin)+'</small>':'')+
+  modal(x?'Карточка трека':'Новый трек',(x?'<small>'+E(x.origin)+'</small>'+likeInfo(x.yandex):'')+
    field('Название','title',x?.title||'','text','required maxlength="250"')+
    field('Исполнители через запятую','credits',x?.credits||'','text','required maxlength="500"')+
    check('favorite','♥ В любимых',x?.favorite??false)+check('review','Требует проверки',x?.review)+
@@ -457,7 +514,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
      return a.id
     })
     if(!by.length)throw Error('Не указан исполнитель.')
-    const row={title,credits,by:[...new Set(by)],id:x?.id||crypto.randomUUID(),favorite:!!f.favorite,manualStars:true,review:!!f.review,origin:x?.origin||'Добавлено вручную'}
+    const row={...x,title,credits,by:[...new Set(by)],id:x?.id||crypto.randomUUID(),favorite:!!f.favorite,manualStars:true,review:!!f.review,origin:x?.origin||'Добавлено вручную'}
     save(v=>{
      v.artists=[...(v.artists||[]),...added]
      v.songs=x?v.songs.map(t=>t.id===id?row:t):[row,...(v.songs||[])]
