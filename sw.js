@@ -1,4 +1,4 @@
-const version = "20261230-music-3"
+const version = "20261230-rest-1"
 const resources = [
   "index.html",
   "nexus.html",
@@ -19,6 +19,8 @@ const resources = [
   "evolution.html",
   "film.js",
   "cookbook.js", "cookbook.css",
+  "rest-core.js", "rest.js", "rest-album.js", "rest-vinyl.js", "rest.css",
+  "assets/haven.webp", "assets/vinyl.webp", "assets/trio.webp",
   "cinema.js", "cinema.css",
   "archive.js",
   "timeline-link.js",

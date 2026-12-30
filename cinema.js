@@ -1,3 +1,4 @@
+import {countEpisodes,suggestions} from './rest-core.js'
 import {esc as E} from './ui.js'
 const authKey='aeon.tmdb.read',states={want:'В планах',watch:'Идёт просмотр',done:'Просмотрено'}
 const credits='<footer class="tmCredit"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img width="78" alt="TMDB" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg"></a> Данные и изображения · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>'
@@ -24,12 +25,17 @@ function basic(x,kind){
 function details(x,kind){
  const names=list=>(list||[]).map(v=>v.name).join(', ')
  const makers=kind==='movie'?x.credits?.crew?.filter(p=>p.job==='Director'):x.created_by
- return {...basic(x,kind),genres:names(x.genres),overview:(x.overview||'').slice(0,4000),
+ return {...basic(x,kind),seasons:kind==='tv'?seasonSizes(x):undefined,genres:names(x.genres),overview:(x.overview||'').slice(0,4000),
   info:[kind==='tv'?(x.number_of_seasons?'Сезонов · '+x.number_of_seasons+' / Серий · '+x.number_of_episodes:''):x.runtime?x.runtime+' мин':'',names(makers)].filter(Boolean).join(' · '),
   cast:names(x.credits?.cast?.slice(0,5)),score:x.vote_count?x.vote_average.toFixed(1):'',
   status:'want',rating:0,note:'',collection:'',progress:'',history:[]}
 }
-export function cinema({music,actions,items,modal,save,btn,act,I,field,select,check,today,draw,close,toast}){
+function seasonSizes(x){
+ const list=[]
+ for(const s of x.seasons||[])if(s.season_number>0)list[s.season_number-1]=s.episode_count
+ return Array.from(list,n=>Number.isInteger(n)?n:0)
+}
+export function cinema({logMedia,music,actions,items,modal,save,btn,act,I,field,select,check,today,draw,close,toast}){
  let sound=false
  actions.tmMode=k=>{sound=k==='music';draw()}
  let query='',hits=[]
@@ -46,9 +52,10 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
  function page(){
   const tabs='<div class="tmModes">'+btn('tmMode','Кино и сериалы','films',sound?'link':'quiet')+btn('tmMode','Музыка','music',sound?'quiet':'link')+'</div>'
   if(sound)return '<section class="tmPage">'+btn('area',I('back')+'Отдых','rest','link')+tabs+music()+'</section>'
-  const list=items(),views=list.reduce((n,x)=>n+x.history.length,0)
+  const picks=suggestions(items()),list=items(),views=list.reduce((n,x)=>n+x.history.length,0)
   return '<section class="tmPage"><div class="line">'+btn('area',I('back')+'Отдых','rest','link')+btn('tmSetup','TMDB · '+(token()?'Настройки':'Подключить'),'','quiet')+'</div>'+tabs+
    '<div class="tmHero">'+picture(list[0]?.backdrop,true)+'<div><h1>Медиатека</h1><p>'+(list.length?'В коллекции · '+list.length+' &nbsp; Просмотров · '+views:'Фильмы и сериалы')+'</p>'+btn('tmSearch',I('plus')+'Добавить','','primary')+'</div></div>'+
+   (picks.length?'<h3>На вечер · из твоих планов</h3><div class="tmGrid rtPicks">'+picks.map(t=>card(t.x)).join('')+'</div>':'')+
    (list.length?'<div class="tmBar"><select aria-label="Формат" id="tmKind"><option value="">Все виды</option><option value="movie">Фильмы</option><option value="tv">Сериалы</option></select>'+
     '<select aria-label="Статус просмотра" id="tmStatus"><option value="">Все статусы</option>'+Object.entries(states).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>'+
     '<button type="button" aria-label="Только любимые" aria-pressed="false" data-do="tmFilter">♡</button></div>'+
@@ -60,11 +67,11 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
   if(!local)return
   const q=local.value.toLowerCase().trim(),kind=document.getElementById('tmKind').value,status=document.getElementById('tmStatus').value
   const fav=document.querySelector('.tmBar button').getAttribute('aria-pressed')==='true'
-  document.querySelectorAll('.tmGrid button').forEach(b=>{
+  document.querySelectorAll('.tmGrid:not(.rtPicks) button').forEach(b=>{
    const x=find(b.dataset.id)
    b.hidden=!!((fav&&!x.favorite)||(kind&&kind!==(tv(x)?'tv':'movie'))||(status&&status!==x.status)||![x.title,x.original,x.collection,x.genres,x.cast].join(' ').toLowerCase().includes(q))
   })
-  document.querySelector('#tmEmpty').hidden=!!document.querySelector('.tmGrid button:not([hidden])')
+  document.querySelector('#tmEmpty').hidden=!!document.querySelector('.tmGrid:not(.rtPicks) button:not([hidden])')
  }
  document.addEventListener('input',e=>{if(e.target.id==='tmLocal')refine()})
  document.addEventListener('change',e=>{if(e.target.matches('.tmBar select'))refine()})
@@ -132,13 +139,21 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
  }
  function edit(x){
   const old=!!find(x.id),history=[...x.history]
+  let counts=x.seasons||[],replays=[...(x.replays||[])]
+  const prev=x.progress?.match(/(\d+)\D+(\d+)/)
+  const nums=(a,b,s,e)=>'<div class="pair">'+field('Сезон',a,s||'','number','min="1" max="999"')+field('Серия',b,e||'','number','min="1" max="99999"')+'</div>'
   modal(old?'В медиатеке':'В коллекцию',(old?'':btn('tmSearch',I('back')+'Результаты поиска','','link'))+
    '<div class="tmDetail">'+picture(x.backdrop,true)+poster(x)+'<div><small>'+E(caption(x))+(x.score?' · TMDB '+E(x.score):'')+'</small><h2>'+E(x.title)+'</h2><small>'+E(x.original!==x.title?x.original:'')+'</small></div></div>'+
    '<p>'+E(x.genres)+'</p><small>'+E(x.info)+'</small>'+
    '<details class="tmSynopsis"><summary>О фильме или сериале</summary><p>'+E(x.overview||'Описание на русском пока недоступно.')+'</p><small>'+E(x.cast)+'</small></details>'+
    '<div class="pair">'+select('Статус','status',Object.entries(states),x.status)+select('Личная оценка','rating',[[0,'—'],...Array.from({length:10},(_,i)=>[10-i,(10-i)+' / 10'])],x.rating)+'</div>'+
    '<div class="tmLove">'+check('favorite','♥  В любимых',x.favorite)+'</div>'+
-   (tv(x)?field('Последняя серия','progress',x.progress,'text','maxlength="50" placeholder="Сезон 2, серия 5"'):'')+
+   (tv(x)?'<h3>Последняя просмотренная серия</h3>'+nums('season','episode',prev?.[1],prev?.[2])+
+   '<small id="rtCount"></small>'+(!prev&&x.progress?'<p>'+E(x.progress)+'</p>':'')+
+   btn('rtSeasons','Обновить сезоны из TMDB','','link')+feedback()+
+   '<details id="rtRepeat"><summary>Пересмотры · '+replays.length+'</summary><div id="rtReplays"></div>'+nums('repeatS','repeatE')+
+   field('Дата пересмотра','repeatDay',today(),'date','max="'+today()+'"')+btn('addReplay','＋ Сохранить пересмотр','','quiet')+'</details>':'')+
+   check('restToday','Записать в Отдых за сегодня')+
    '<div id="tmDates"></div>'+btn('tmDate',I('plus')+'Дата просмотра (по желанию)','','link')+
    field('Подборка','collection',x.collection,'text','maxlength="80" placeholder="Например, космическая фантастика"')+
    '<label>Впечатления<textarea name="note" maxlength="2000">'+E(x.note)+'</textarea></label>'+
@@ -147,9 +162,47 @@ export function cinema({music,actions,items,modal,save,btn,act,I,field,select,ch
     const dates=[...form.querySelectorAll('[name=viewDate]')].map(i=>i.value).sort()
     if(new Set(dates).size!==dates.length)throw Error('Эта дата уже есть в истории.')
     const row={...x,favorite:!!f.favorite,status:f.status,rating:+f.rating,note:f.note.trim(),collection:f.collection.trim(),progress:f.progress?.trim()||'',history:dates}
-    save(v=>{v.cinema=[row,...(v.cinema||[]).filter(i=>i.id!==x.id)]},old?'Карточка обновлена':'Добавлено в медиатеку')
+    if(tv(x)){
+     row.seasons=counts;row.replays=replays
+     if(f.season||f.episode){
+      if(!f.season||!f.episode)throw Error('Укажи сезон и серию вместе.')
+      row.progress='Сезон '+f.season+', серия '+f.episode
+      if(counts.length)row.episodesSeen=countEpisodes(counts,+f.season,+f.episode)
+     }else{
+      row.progress=prev?'':x.progress;delete row.episodesSeen
+     }
+    }
+    if(tv(x)&&row.episodesSeen&&row.episodesSeen===counts.reduce((s,n)=>s+n,0))row.status='done'
+    else if(tv(x)&&row.episodesSeen&&row.status==='want')row.status='watch'
+    if(f.restToday&&!row.history.includes(today()))row.history.push(today())
+    save(v=>{if(f.restToday)logMedia(v,row,tv(x)?'series':'movie',today());v.cinema=[row,...(v.cinema||[]).filter(i=>i.id!==x.id)]},old?'Карточка обновлена':'Добавлено в медиатеку')
    },old?'Сохранить':'Добавить в медиатеку')
   const form=document.getElementById('form'),box=form.querySelector('#tmDates')
+  if(tv(x)){
+   const el=form.elements,h=form.querySelector('#rtCount')
+   const update=()=>{
+    try{
+     const total=counts.reduce((s,n)=>s+n,0)
+     h.textContent=!total?'Для подсчёта обнови сезоны':(el.season.value||el.episode.value?countEpisodes(counts,+el.season.value,+el.episode.value):el.status.value==='done'?total:0)+' из '+total+' серий · без спецвыпусков'
+    }catch(e){h.textContent=e.message}
+   }
+   el.episode.oninput=el.season.oninput=el.status.onchange=update;update()
+   actions.rtSeasons=()=>run(()=>request('tv/'+x.id.slice(3)),data=>{counts=seasonSizes(data);update()})
+   if(old&&token()&&!counts.length)actions.rtSeasons()
+   const render=()=>{
+    form.querySelector('#rtRepeat summary').textContent='Пересмотры · '+replays.length
+    form.querySelector('#rtReplays').innerHTML=replays.map((r,i)=>btn('rmReplay',r.s+' × '+r.e+' · '+E(r.date)+' ×',String(i),'link')).join('')
+   }
+   actions.rmReplay=i=>{replays.splice(+i,1);render()}
+   actions.addReplay=()=>{
+    const s=+el.repeatS.value,e=+el.repeatE.value,date=el.repeatDay.value
+    if(!date||date>today()||!Number.isInteger(s)||!Number.isInteger(e)||s<1||e<1)throw Error('Укажи сезон, серию и дату.')
+    if(counts.length)countEpisodes(counts,s,e)
+    if(!replays.some(r=>r.s===s&&r.e===e&&r.date===date))replays.push({s,e,date})
+    el.repeatS.value=el.repeatE.value='';render()
+   }
+   render()
+  }
   function addDate(date){
    box.insertAdjacentHTML('beforeend','<div class="tmDate">'+field('Дата просмотра','viewDate',date,'date','required max="'+today()+'"')+'<button type="button" aria-label="Убрать дату">×</button></div>')
    const row=box.lastElementChild
@@ -280,7 +333,7 @@ function sleeve(name,rank=0,large=false){
  prints.set(key,html)
  return html
 }
-export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
+export function artists({feature=()=>"",history=()=>[],I,songs,select,draw,items,actions,btn,act,modal,save,check,field}){
  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ')
  const pick=id=>items().find(x=>x.id===id)
  const pinned=x=>x?.pin&&songs().find(t=>t.id===x.pin&&t.by.includes(x.id))?.title
@@ -459,12 +512,22 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
   }
   const count=next.length-current.length
   const notice=skipped?'<p>Пропущено · '+skipped+' (удалённые или неоднозначные записи)</p>':''
-  if(!updated&&!count)return modal('Сверка','Новых изменений нет.'+notice)
-  modal('Сверка с Яндекс Музыкой','<p>Обновятся даты · '+updated+'<br>Новых треков · '+count+
+  const unique=new Set(history().map(r=>r.id)),logs=[]
+  if(pack.history!==undefined){
+   if(!Array.isArray(pack.history)||pack.history.length>10000)invalid()
+   for(const h of pack.history){
+    if(!/^\d{1,20}$/.test(h?.id)||typeof h.title!=='string'||h.title.length>250||!Number.isFinite(Date.parse(h.timestamp)))invalid()
+    const ms=Date.parse(h.timestamp),id=h.id+'_'+ms
+    if(!unique.has(id))logs.push({id,title:h.title,track:String(h.id),date:new Date(ms+10800000).toISOString().slice(0,10)})
+    unique.add(id)
+   }
+  }
+  if(!updated&&!count&&!logs.length)return modal('Сверка','Новых изменений нет.'+notice)
+  modal('Сверка с Яндекс Музыкой','<p>Обновятся даты · '+updated+'<br>Новых треков · '+count+'<br>Новых воспроизведений · '+logs.length+
    '<br>Из них без исполнителя · '+next.slice(current.length).filter(t=>!t.by.length).length+'</p>'+notice+
    '<p>Даты лайков появятся в карточках треков. Избранное, Пантеон и XP сохранятся.</p>',()=>{
     if(songs()!==current)throw Error('Открой файл заново.')
-    save(v=>{v.songs=next},'Сверка завершена')
+    save(v=>{v.songs=next;v.listens=[...(v.listens||[]),...logs].sort((a,b)=>a.date.localeCompare(b.date))},'Сверка завершена')
    },'Применить сверку')
  }
  function likeInfo(y){
@@ -502,7 +565,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
    field('Название','title',x?.title||'','text','required maxlength="250"')+
    field('Исполнители через запятую','credits',x?.credits||'','text','required maxlength="500"')+
    check('favorite','♥ В любимых',x?.favorite??false)+check('review','Требует проверки',x?.review)+
-   (x?btn('deleteSong','Удалить трек',id,'link'):''),f=>{
+   (x?btn('rtPlay','Отметить прослушивание за выбранный день',id,'quiet fill')+btn('deleteSong','Удалить трек',id,'link'):''),f=>{
     const title=f.title.trim(),credits=f.credits.trim()
     if(!title||!credits)throw Error('Не указано название или исполнитель.')
     if(songs().some(t=>t.id!==id&&signature(title,credits)===signature(t.title,t.credits)))throw Error('Такой трек уже есть в коллекции.')
@@ -562,7 +625,7 @@ export function artists({I,songs,select,draw,items,actions,btn,act,modal,save,ch
  function page(){
   const tracks=songs(),favorites=tracks.filter(t=>t.favorite).length
   return '<div class="tmHero tmMusic"><span aria-hidden="true" class="muVinyl"></span><div><h1>Музыка</h1><p>Треков · '+tracks.length+' &nbsp; Исполнителей · '+items().length+'</p>'+btn('song',I('plus')+'Трек','','primary')+'</div></div>'+
-   '<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Мой пантеон']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
+   feature()+btn('rtStats','Саундтрек месяца','','link')+'<div class="tmModes">'+[['artists','Исполнители'],['songs','Треки'],['top','Мой пантеон']].map(([k,t])=>btn('musicMode',t,k,mode===k?'quiet':'link')).join('')+'</div>'+
    (mode==='top'?gallery():
    '<input type="search" id="tmArtists" aria-label="Поиск музыки" placeholder="'+(mode==='songs'?'Название или исполнитель':'Исполнитель, альбом, песня')+'" value="'+E(query)+'"><div class="tmTabs muTools">'+
    (mode!=='top'?btn('musicFav','♡ Любимые · '+(mode==='songs'?favorites:items().filter(x=>x.favorite).length),'',onlyFav?'quiet active':'link'):'')+

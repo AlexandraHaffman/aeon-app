@@ -1,0 +1,76 @@
+.rtHero,.rtFeature,.rtPost,.rtBlock,.rtTile,.rtTicket,.rtRelic{position:relative;overflow:hidden;border:1px solid #aebeff42;border-radius:20px;text-align:left;background:#101931;color:#f4f6ff;box-shadow:inset 0 1px 2px #cdd9ff0e}
+.rtHero,.rtPost{margin:10px 0 14px;padding:24px;min-height:188px;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;background-repeat:no-repeat;text-shadow:0 2px 12px #020629}
+.rtHero h1{font-size:clamp(29px,7vw,42px);margin:7px 0 20px;letter-spacing:-.04em}
+.rtHero small,.rtPost small{color:#d8e1ff}
+.rtHero .rtCorner{position:absolute;right:12px;top:12px;width:40px;height:40px;display:grid;place-items:center;border:1px solid #fff3;border-radius:50%;background:#090f2399;color:#edf0ff;padding:0}
+.rtBlock{padding:0 14px;background:linear-gradient(115deg,#182648eb,#0c1027d6)}
+.rtBlock .row{padding-block:14px}
+.rtTiles,.rtRack,.rtScenes,.rtPhotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.rtTile{display:flex;align-items:flex-start;flex-direction:column;justify-content:flex-end;min-height:116px;padding:16px 13px;background:radial-gradient(ellipse at 10% -30%,#273969,#101931 72%,#0c1128)}
+.rtTile:before{content:"";position:absolute;pointer-events:none;width:155px;height:90px;right:-46px;top:-50px;transform:rotate(-25deg);border:1px solid #a4befc33;border-radius:50%;box-shadow:0 0 0 6px #9fabff0d,0 0 0 12px #9fabff0a}
+.rtTile:after{content:"✦";position:absolute;right:29%;top:30px;font-size:10px;color:#c7d7ff;text-shadow:0 0 9px #bdcfff}
+.rtTile:nth-child(even):before{transform:rotate(25deg)}
+.rtTile:nth-child(even):after{right:13%;top:42px}
+.rtTile svg,.rtBlock svg:first-child,.rtWin svg{width:24px;height:24px;color:#b1c9ff;filter:drop-shadow(0 0 7px #708cff7d)}
+.rtTile svg{margin:0 0 14px}
+.rtTile b,.rtSleeve b{font-size:clamp(13px,3.55vw,16px);letter-spacing:-.02em;overflow-wrap:anywhere}
+.rtTile small,.rtWin small,.rtSleeve small{display:block;color:#aab8d9;font-size:12px;margin-top:4px;text-align:inherit;font-weight:400}
+.rtFeature{isolation:isolate;width:100%;display:flex;align-items:center;padding:22px;min-height:148px;margin:5px 0 12px;background:linear-gradient(80deg,#121a36,#10162b50),url(assets/trio.webp) center 62%/cover}
+.rtFeature>span:first-child{display:grid;gap:4px;width:58%;text-shadow:0 2px 12px #000}
+.rtFeature small{letter-spacing:.15em;font-size:10px;color:#c8d6ff}
+.rtFeature b{font-size:26px}
+.rtFeature em{font-size:14px;font-style:normal;color:#e3e7fb}
+.rtFeature>.rtDisc{position:absolute;width:43%;max-width:230px;right:1.5%;z-index:-1}
+.rtDisc{display:block;position:relative;aspect-ratio:1;border-radius:50%;box-shadow:0 10px 19px #010416af,0 0 0 1px #bbcaff33;background:#090c17;isolation:isolate;transform:rotate(var(--spin,0deg))}
+.rtDisc i,.rtDisc:after,.rtDisc:before{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.rtDisc i{background:url(assets/vinyl.webp) var(--dx) var(--dy)/300% 400%;clip-path:circle(48%);filter:brightness(1.22)}
+.rtDisc .rtBlank{display:grid;place-items:center;background:radial-gradient(circle,#253057 0 25%,#070917 28%,#111426 49%,#040511 95%);color:#e1ddff;font:italic 24px Georgia}
+.rtDisc:before,.rtDisc:after{content:"";z-index:2}
+.rtDisc:before{background:repeating-radial-gradient(circle,#cecdfe12 0 .45px,transparent .85px 2px);mask-image:radial-gradient(circle,transparent 0 39%,black 42%)}
+.rtDisc:after{background:conic-gradient(from calc(36deg - var(--spin,0deg)),transparent,#cedef51c,transparent 17%,transparent 44%,#d1d9ff22,transparent 70%);box-shadow:inset 0 0 8px #0009}
+.rtDisc:not(.d0):before{inset:4%;border:2px double #c2cce48c;outline:1px dotted #bcd6ffaa;outline-offset:3px}
+.rtDisc:not(.d0,.d1) i{filter:brightness(1.48) saturate(1.45)}
+.rtDisc:not(.d0,.d1,.d2):before{border:3px double #dfbd80;box-shadow:0 0 7px #c4985177}
+.rtDisc:is(.d4,.d5,.d6,.d7):after{box-shadow:inset 3px 4px 7px #ced8fb70,inset -4px -6px 6px #000, inset 0 0 0 8px #03030a70}
+.rtDisc:is(.d5,.d6,.d7){background:#998fbc;box-shadow:0 0 25px #aeb9fc50}
+.rtDisc:is(.d5,.d6,.d7) i{opacity:.79}
+.rtDisc:is(.d6,.d7):before{inset:8%;outline:3px double #e6d2a4;outline-offset:7px}
+.rtDisc.d7{box-shadow:0 0 0 2px #e6ce97,0 0 0 6px #161d38,0 0 0 7px #ada6c2,0 0 36px #98aaffaa}
+.rtSleeve{min-width:0;display:block;text-align:center;background:none;border:0;color:#e9edff;padding:8px 4px}
+.rtSleeve .rtDisc{margin:0 auto 15px;width:94%;max-width:218px}
+.rtRack{border-bottom:1px solid #d2dcff2f;padding-bottom:12px;box-shadow:0 7px 8px -8px #000}
+.rtTriple,.rtPhotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rtTriple b,.rtTriple small{font-size:11px}
+.rtTriptych{display:block;width:100%;aspect-ratio:2.35;background:url(assets/trio.webp) center/cover;border-radius:15px;position:relative;border:1px solid #b8c5ed5e}
+.rtTriptych span{position:absolute;bottom:0;left:0;right:0;font-size:12px;text-align:center;padding:19px 0 9px;background:linear-gradient(transparent,#03091fad);color:white}
+.rtWide{overflow:auto;border-radius:16px}
+.rtWide .rtTriptych{width:max(155%,650px);aspect-ratio:2.55}
+.rtPlayer{text-align:center}
+#rtSpinner{touch-action:none;width:min(78%,320px);margin:14px auto 28px}
+.rtPlayer input[type=range]{width:100%;accent-color:#b3baff}
+.rtTicket{display:grid;width:100%;gap:8px;padding:18px;margin:12px 0;background:linear-gradient(105deg,#142443f2,#080e24b3),url(assets/haven.webp) center bottom/100% 200%}
+.rtTicket b{font-size:19px;max-width:78%}
+.rtTicket small,.rtTicket span{font-size:13px;color:#c0cbea}
+.rtTicket:after{content:"";position:absolute;inset:10px 12px 10px auto;width:12%;border-left:1px dashed #d3dcff77;background:repeating-linear-gradient(90deg,transparent 0 3px,#c3cfff66 3px 4px,transparent 4px 8px,#c3cfff66 8px 11px);background-clip:content-box;padding:10px 0 10px 10px}
+.rtTicket.trip:after,.rtTicket.leisure:after{content:'✧';display:grid;place-items:center;font-size:28px;inset:20px 10px auto auto;transform:rotate(-15deg);border:3px double #c3d6fd66;background:none;border-radius:50%;width:51px;height:51px;padding:0}
+.rtScenes button,.rtPhotos button{border:0;background:none;color:white;padding:2px;position:relative}
+.rtScenes span,.rtPhotos img{display:block;aspect-ratio:1.7;border-radius:10px;width:100%;object-fit:cover}
+.rtPhotos img{aspect-ratio:1}
+.rtPhotos b{position:absolute;right:8px;top:5px;text-shadow:0 0 5px #030415}
+.rtPicture{position:relative;overflow:hidden;border-radius:16px;display:grid;gap:8px}
+.rtPicture img{width:100%;max-height:58vh;object-fit:contain}
+.rtWin{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #b2c4fa24}
+.rtWin span{flex:1}
+.rtWin svg{flex-shrink:0;opacity:.5}.rtWin.won svg{opacity:1;color:#e0c397}
+.rtRelic,.rtCover{display:grid;align-content:center;justify-items:center;gap:14px;padding:12px;border-radius:5px 12px 12px 5px;background:linear-gradient(120deg,#0d1736,#27346488),url(assets/trio.webp) center/cover;aspect-ratio:3/4;border-left:5px double #9fa4bc;box-shadow:4px 5px 0 #090f24,6px 7px 0 #4c5371}
+.rtCover{width:48px;flex-shrink:0;padding:0;overflow:hidden}
+.rtCover img{width:100%;height:100%;object-fit:cover}
+.rtRelic.film,.rtCover.game{border-left:0;border-radius:10px;border-block:4px dotted #adb0c5}
+@media(min-width:700px){.rtTiles{grid-template-columns:repeat(4,1fr)}.rtHero{height:clamp(220px,32vw,350px);padding:36px}.rtBlock{display:grid;grid-template-columns:1fr 1fr}.rtHero h1{font-size:44px}}
+@media(prefers-reduced-motion:no-preference){.rtMovie img{animation:rtDrift 4.5s ease-out both}@keyframes rtDrift{from{transform:scale(.97);opacity:.2}to{transform:scale(1);opacity:1}}}
+.rtPlayer .rtDisc:not(.d0,.d1):before{background:conic-gradient(from calc(45deg - var(--spin,0deg)),#94d4ff33,#ccc9ff09,#bc8af045,#8ef8ed13,#94d4ff33);mix-blend-mode:screen;mask-image:radial-gradient(circle,#fff 26%,transparent 34%,transparent 57%,#fff 63%)}
+.rtPlayer .rtDisc.d7:before{background:repeating-conic-gradient(from var(--spin,0deg),#f7d48666 0deg 1deg,transparent 1deg 9deg),radial-gradient(circle,#ede7b346,transparent 40%)}
+.rtPost,.rtWin,.rtTicket,.rtPicture,.rtFeature,.rtPlayer{overflow-wrap:anywhere}
+.rtBlock .row,.rtHero .primary,.rtTile,.rtFeature,.rtSleeve,.rtTicket,.rtTriptych{cursor:pointer}
+.rtPlayer input[type=range]{padding-inline:0}
+.rtHero .rtCorner svg{height:20px;width:20px}

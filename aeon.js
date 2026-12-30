@@ -1,3 +1,5 @@
+import {rest} from './rest.js'
+import {milestones} from './rest-core.js'
 import {cookbook} from './cookbook.js'
 import {cinema,artists} from './cinema.js'
 import {systemProject,organize,releases} from './releases.js'
@@ -83,6 +85,7 @@ function initCeremonies(){
   if(Array.isArray(existing))witnessed=new Set(existing)
  }catch{}
  if(!witnessed)remember(awards())
+ else remember(awards().filter(a=>a.aspect==='rest'&&a.date<today()))
 }
 actions.replayAward=i=>{
  const a=awards()[Number(i)]
@@ -433,7 +436,7 @@ function horizon(){
  const side=panel(profileLine(),'compact pathsPanel')
  const running=db.days.find(v=>v.status==='open'&&v.date!==selected)
  return (selected<today()&&!running&&canJumpToToday()?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
- hero+state+linkNotice()+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+'</div><div class="stack">'+side+'</div></div>'
+ hero+state+haven.reminders(selected)+linkNotice()+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+'</div><div class="stack">'+side+'</div></div>'
 }
 const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||(a.due||'9999').localeCompare(b.due||'9999')
 function upcoming(){
@@ -923,8 +926,9 @@ actions.closeState=()=>modal('Состояние',sub('Шаг 2 из 3 · '+date
  metrics(stat('Энергия',day.hp==null?'—':day.hp+' HP')+stat('Сон',sleepText(day.day)))+
  btn('health','Уточнить сон или нагрузку','','link')+sub('Напряжение')+feelings('tension',tension,0)+
  select('Сладкое','sweet',['Не отмечено','0 · Без сладкого','1 · Немного','2 · Умеренно','3 · Много','4 · Очень много'],0)+
+ select('Прокрастинация помешала планам?','distraction',[['','Пропустить'],['no','Нет'],['yes','Да']],day.day.distraction||'')+
  check('breach','Было существенное нарушение с последствиями без объективной причины')+hint('До −5 квантов. Перенос, отдых и пропуск главного квеста сами по себе не требуют этой отметки.'),
- f=>{desk.collect(f,day,closing);Object.assign(closing,{tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
+ f=>{desk.collect(f,day,closing);Object.assign(closing,{distraction:f.distraction,tension:+f.tension,sweet:+f.sweet,breach:!!f.breach});closeMood()},'К атмосфере')
 const hues=[42,27,269,165,204,224,237,38,355,198,252]
 function moodArt(n){
  const orbit=(r,x=0,y=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
@@ -1014,7 +1018,7 @@ actions.dayInfo=(date,play=false)=>{
  (closed(d)?volumes(db,'art',date).filter(g=>g.today&&db.manuscripts?.[g.id]!=null).map(g=>bookSummary(g,g.label)).join(''):'')+
  (closed(d)?imprint(d)+(d.mood==null?hint('Атмосфера · Без отметки'):'')+(!d.tension?hint('Напряжение · Без отметки'):'')+(d.sweet?hint('Сладкое · '+(d.sweet-1)+' из 4'):'')+hint(E(d.note||''))+
  '<details><summary>Как рассчитаны итоги</summary>'+(r.parts?hint('План · '+r.parts.plan+'/60<br>Баланс · '+r.parts.balance+'/10<br>Объём работы · '+r.parts.effort+'/19<br>Перевыполнение · '+r.parts.extra+'/4<br>Результат · '+r.parts.result+'/10'+(r.reason?' · '+E(r.reason):'')+'<br>Предел дня · '+r.limit)+hint('Объём учитывает до 250 XP без надбавок. Засчитывается один лучший результат — рекорд, достижение или завершение проекта со сложностью «Сложная» (+5) или «Крупная» (+10). Для DIVINE нужны +10 и весь план с главным квестом.'):d.rules==='12.1'?hint('Без задач в плане оценка ограничена 84 баллами.'):'')+hint('Результативность · '+(r.performance??'—')+'<br>Баланс · '+(r.balance??'—')+(currentRules(d)?'<br>Снижение за главный квест · ':'<br>Снижение за отставание · ')+r.penaltyScore+
- '<br>Награда за день · '+r.reward.q+' квантов<br>Штраф · '+r.penalty+'<br>Лишние минуты · '+r.extra.over)+Object.entries(r.scores).map(([a,x])=>hint(A[a].name+' · '+x)).join('')+hint('В расчёт входят доступные задачи и значимые результаты. Напряжение и атмосфера сами по себе не влияют на оценку.')+'</details>':'')+
+ '<br>Награда за день · '+r.reward.q+' квантов<br>Штраф · '+r.penalty+(r.extra.over?'<br>Лишние минуты · '+r.extra.over:''))+Object.entries(r.scores).map(([a,x])=>hint(A[a].name+' · '+x)).join('')+hint('В расчёт входят доступные задачи и значимые результаты. Напряжение и атмосфера сами по себе не влияют на оценку.')+'</details>':'')+
  unified(r.events).map(eventLine).join('')+r.notes.map(noteLine).join('')+btn('date','К плану дня',date,'secondary fill')+(date!==today()&&canJumpToToday()?btn('date','К сегодняшнему дню',today(),'primary fill'):''))
 }
 
@@ -1048,13 +1052,6 @@ actions.napTime=n=>{
  input.value=n;input.oninput()
 }
 actions.restFun=()=>modal('Цифровой отдых',Object.entries(fun).map(([k,v])=>cardLink('entry',I('plus'),v,'','rest/'+k)).join(''))
-actions.restLog=()=>modal('Отдых · '+todayLabel(selected),
- cardLink('nap',I('moon'),'Дневной сон',day.day?sleepInfo(day.day):'Не заполнено состояние дня')+
- cardLink('nav',I('book'),'Медиатека','Кино, сериалы и музыка','cinema')+
- cardLink('entry',I('horizon'),'Свободное время','Прогулка, встреча, восстановление','rest/leisure')+
- cardLink('entry',I('orbit'),'Поездка','','rest/trip')+
- cardLink('entry',I('xp'),'Концерт или спектакль','','rest/show')+
- cardLink('restFun',I('grid'),'Цифровой отдых','Игры, ленты и короткие видео'))
 actions.log=a=>a==='rest'?actions.restLog():eventEditor(null,a)
 
 actions.project=()=>page==='area'?actions.projectArea(area):modal('Выбор Аспекта',areaButtons().replaceAll('data-do="area"','data-do="projectArea"'))
@@ -1187,6 +1184,7 @@ function balance(data){
 }
 
 function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='activity',container=null,preset=null){
+ if(event?.restKind&&['show','trip','leisure'].includes(event.restKind))return actions.rtTicket(event.id)
  if(event?.costOf)return actions.event(event.costOf)
  if(event?.wRef||event?.wBusy||event?.wAgain){
   modal(event.title,hint('Рабочая запись · параметры работы меняются в Горизонте.')+field('Дата','date',event.date,'date','readonly')+field('Задача','title',event.title,'text','readonly')+costBox(event),f=>save(d=>setCost(d,event,f),'Расходы обновлены'))
@@ -1298,6 +1296,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
     if(before!==after&&v.kind==='project'&&!data.events.some(x=>key(x)===before))moveStart(data,before,after)
     if(before!==after&&!data.events.some(x=>key(x)===before))for(const x of [...data.events,...data.tasks,...data.habits]){if(x.parent===before)x.parent=after;if(Array.isArray(x.alsoUnder))x.alsoUnder=x.alsoUnder.map(p=>p===before?after:p)}
    }else data.events.push(v)
+   if(e.restKind)Object.assign(v,{restKind:e.restKind,mediaId:e.mediaId,finished:e.finished})
    if(e.storyEnd&&v.baseline&&v.progress===100)v.storyEnd=e.storyEnd
    if(e.releaseArchive&&v.baseline)v.releaseArchive=true
    if(e.memories&&v.kind==='project')v.memories=e.memories
@@ -1431,7 +1430,7 @@ function eventEditor(event=null,a=event?.aspects[0]||'work',t=null,initial='acti
    if(a==='work')html+=minutes+num('Единиц работы','count',e.count)+select('Физическая нагрузка','load',['Без нагрузки','Очень лёгкая','Лёгкая','Обычная','Тяжёлая','Предельная'],e.load||0)
    if(a==='media')html+=(ty==='post'?num('Постов','posts',e.posts??1,999999,1,true)+(t?hint('Нужен итог по задаче. Если уже учтён один пост из пяти, итог — 5.'):''):'')+field('Площадка','category',e.category??'Threads','text','maxlength="45"')+pair(num('Просмотры','views',e.views),num('Подписчики','followers',e.followers))
    if(a==='home')html+=minutes+field('Комната или зона','category',e.category||'','text','maxlength="60"')
-   if(a==='rest')html+=num('Длительность, мин','minutes',e.minutes,1440,1,!!fun[ty])+(fun[ty]?hint('Дневной лимит · '+db.settings[ty]+' мин. Общий лимит · '+db.settings.total+' мин.'):'')
+   if(a==='rest')html+=num('Минуты по желанию','minutes',e.minutes,1440,1,false)
    if(a==='money'){
     const available=db.orders.filter(o=>o.unit==='s'&&!db.events.some(x=>x.license===o.id&&x.id!==e.id))
     html+=num('Сумма, ₽','amount',e.amount,1e10,.01,true,true)
@@ -2090,17 +2089,18 @@ function panorama(a,week,todayEvents,monthEvents){
    value=amount(todayEvents.filter(e=>!e.baseline&&['routine','repair','upgrade'].includes(e.type)).length,'дело','дела','дел')
    break
   case 'rest':
-   caption='Развлечения сегодня'
-   value=fmt(sum(model.byDate.get(today()).extra.mins))+' из '+fmt(db.settings.total)+' мин'
+   caption='Впечатления за месяц'
+   value=fmt(db.events.filter(e=>e.aspects[0]==='rest'&&e.date.startsWith(today().slice(0,7))).length)
    break
  }
  return '<section class="trackHero"><div class="trackName">'+glyph(a.id)+'<h1>'+a.name+'</h1></div>'+
   '<div class="trackStatus"><small>'+caption+'</small><b>'+E(value)+'</b></div>'+
   btn('log',I('plus')+'Запись',a.id,'primary')+'</section>'
 }
-const musicPage=artists({I,select,draw,songs:()=>db.songs||[],items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
+const haven=rest({get:()=>db,actions,modal,act,btn,cardLink,I,field,select,check,save,today,selected:()=>selected,nav,landscapeNow,sleep:()=>day.day?sleepInfo(day.day):'Состояние дня',fail,toast})
+const musicPage=artists({feature:haven.feature,history:()=>db.listens||[],I,select,draw,songs:()=>db.songs||[],items:()=>db.artists||[],actions,btn,act,modal,save,check,field})
 const kitchen=cookbook({actions,items:()=>db.recipes,edition:()=>db.recipeEdition,modal,save,btn,I,field,select,check,textarea,pair,draw})
-const movies=cinema({music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
+const movies=cinema({logMedia:haven.logMedia,music:musicPage,actions,items:()=>db.cinema||[],modal,save,btn,act,I,field,select,check,today,draw,close,toast})
 function aspectPage(){
  if(area==='work')return desk.page()
  const a=A[area],events=model.rows.flatMap(r=>r.events).filter(e=>e.aspects.includes(area)).reverse()
@@ -2124,10 +2124,6 @@ function aspectPage(){
   const recent=tally(week)
   more=head('Творческая неделя')+hint('Дней с любым творчеством · '+counts+' из '+db.settings.artGoal)+bar(counts,db.settings.artGoal,a.color)+metrics(stat('Слов во всех текстах',fmt(recent.words))+stat('Завершено проектов',recent.projects))
  }
- if(area==='rest'){
-  const x=model.byDate.get(today()).extra
-  more=head('Развлечения сегодня')+sub('Всего · '+sum(x.mins)+' из '+db.settings.total+' мин')+bar(sum(x.mins),db.settings.total,a.color)+(x.prepaid?hint('Куплено дополнительно · '+x.prepaid+' мин'):'')+Object.keys(fun).map((k,i)=>sub(fun[k]+' · '+x.mins[i]+' из '+db.settings[k]+' мин')+bar(x.mins[i],db.settings[k],a.color)).join('')+hint('За пределами лимита · '+x.over+' мин<br>Списано квантов · '+x.cost)+btn('nav','Дополнительное время','shop')
- }
  if(area==='media')more=head('Все площадки')+metrics(stat('Постов',fmt(all.posts))+stat('Просмотры',fmt(sum(events,e=>e.views)))+stat('Аудитория',fmt(events.find(e=>e.followers!=null)?.followers)))
  if(area==='home')more=(systemProject(db)?.releaseArchive?cardLink('projectHistory',glyph('home'),'История AEON','Открыть этапы развития',systemProject(db).id):'')+head('Последний раз')+([...new Set(events.map(e=>e.title))].slice(0,6).map(k=>{
   const e=events.find(e=>e.title===k),days=span(e.date,today())
@@ -2135,9 +2131,9 @@ function aspectPage(){
  }).join('')||hint('По мере выполнения здесь появятся даты домашних дел.'))
  if(area==='work')more=head('Рабочий план')+metrics(stat('Выполнено',db.tasks.filter(t=>t.a===area&&model.complete.has(t.id)).length)+stat('Осталось',db.tasks.filter(t=>t.a===area&&!t.state&&!model.complete.has(t.id)).length))
  const skills=[...model.skills.values()].filter(s=>s.a===area)
- return '<div class="aspectInside '+(area==='sport'?'trackPage':'scenePage')+'" data-scene="'+area+'" style="--tone:'+a.color+'">'+backTo('areas')+(area==='sport'?sportHero(events):panorama(a,week,todayEvents,monthEvents))+
+ return '<div class="aspectInside '+(area==='sport'?'trackPage':'scenePage')+'" data-scene="'+area+'" style="--tone:'+a.color+'">'+backTo('areas')+(area==='rest'?haven.page():area==='sport'?sportHero(events):panorama(a,week,todayEvents,monthEvents))+
  '<div class="areaActions">'+btn('task',I('plus')+'Задача','','quiet')+btn('areaTools',I('more')+'Проекты и ещё','','link')+'</div>'+
- '<div class="columns"><div class="stack">'+(area==='home'?kitchen.preview():'')+(area==='rest'?panel(cardLink('nap',I('moon'),'Дневной сон · '+todayLabel(selected),day.day?sleepInfo(day.day):'Состояние дня', '',I('plus')),'compact')+movies.preview():'')+(['art','media'].includes(area)?volumePanel(area):'')+(area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
+ '<div class="columns"><div class="stack">'+(area==='home'?kitchen.preview():'')+(['art','media'].includes(area)?volumePanel(area):'')+(area==='rest'?'':area==='sport'?sportPanel(events):panel(more,'focusArea'))+'</div><div class="stack">'+treePanel(area)+
  (events.length?panel(fold('Последние записи',events.slice(0,12).map(eventLine).join('')+btn('nav','Вся хроника','log','link'),true),'compact'):'')+
  panel(fold('Статистика и мастерство',totals+(area==='learn'?metrics(stat('Обучение',mins(all.study))+stat('Задания',sum(events,e=>e.drills??e.count))):'')+skills.map(skillLine).join('')),'compact')+
  '</div></div></div>'
@@ -2162,7 +2158,7 @@ function profilePage(){
 }
 function awards(){
  const yearly=db.reports.find(r=>r.period==='year'&&r.opened&&r.summary.score>=60)
- const all=[...model.achievements,...db.events.filter(e=>e.storyEnd).map(e=>({name:e.title,date:e.storyEnd,label:'Проект завершён',design:'project',aspect:e.aspects[0]}))]
+ const all=[...model.achievements,...milestones(db,today()).filter(x=>x.date).map(x=>({date:x.date,name:x.name,label:x.info,aspect:'rest',design:'personal'})),...db.events.filter(e=>e.storyEnd).map(e=>({name:e.title,date:e.storyEnd,label:'Проект завершён',design:'project',aspect:e.aspects[0]}))]
  return yearly?[...all,{name:'Первая Эпоха',label:'Реликвия · SELECT',date:yearly.date,design:'epoch'}]:all
 }
 function badgeList(collection=false){
@@ -2376,6 +2372,7 @@ actions.report=(k,original=false)=>{
  modal(periodNames[p]+' · '+report.date.slice(0,4),
  (p==='year'?'<div class="epoch">'+cosmos(null)+'<b>ЭПОХА</b></div>':'')+
  (p==='month'&&db.signatures?.[report.date.slice(0,7)]?btn('signature',I('star')+'Сигнатура месяца',report.date.slice(0,7),'secondary fill'):'')+
+ btn('restFilm',I('star')+'Мои фотографии',report.date+'|'+report.end,'quiet fill')+
  btn('repeatFilm',I('star')+'Смотреть снова',k,'secondary fill')+
  sub(dateLabel(report.date)+' — '+dateLabel(report.end))+summaryBody({...s,reward:report.summary.reward},true)+hint('Зафиксированная награда начислена один раз при закрытии периода.')+
  (prev.observed?hint('Предыдущий период · '+fmt(prev.xp)+' XP за '+prev.observed+' дн.'): '')+
@@ -2386,15 +2383,15 @@ actions.report=(k,original=false)=>{
 actions.openEpoch=k=>actions.report(k,true)
 actions.original=k=>actions.report(k,true)
 function storePage(){
- const goods=Object.entries(trade)
+ const goods=Object.entries(trade).filter(([k])=>k!=='play')
  const block=(unit)=>goods.filter(([k,g])=>g.unit===unit).map(([k,g])=>{
   const owned=g.color&&db.orders.some(o=>o.item===k)
   return cardLink(owned?'theme':'buy',g.color?'<span class="swatch themeStone" style="--tone:'+g.color+'"></span>':I(unit==='s'?'orb':k==='shield'?'shield':'clock'),g.name,g.desc,k,owned?'Выбрать':'<span class="fund '+unit+'">'+I(unit==='q'?'q':'orb')+g.price+'</span>')
  }).join('')
  return pageHead('Атриум',btn('nav',I('cup')+'Сокровищница','vault'))+
  '<div class="columns"><div class="stack">'+panel(head('Возможности',funds(model.q,model.s))+block('q'))+panel(fold('Лицензии',hint('Разрешения на необязательные покупки. Бюджет проверяется отдельно.')+block('s')))+'</div><div class="stack">'+
- panel(head('Кошелёк')+'<div class="balances">'+funds(model.q,model.s)+'</div>'+hint('Кванты оплачивают игровое время и предметы. Сферы открывают лицензии.')+
- (model.q<0||model.s<0?hint('Отрицательный баланс — игровой долг. Поступления этой валюты сначала погашают долг.'):'')+btn('ledger','История операций','q','secondary fill'))+panel(head('Развлечения')+hint('Сверх лимита сегодня · '+model.byDate.get(today()).extra.over+' мин')+btn('area','Время отдыха','rest'))+'</div></div>'
+ panel(head('Кошелёк')+'<div class="balances">'+funds(model.q,model.s)+'</div>'+hint('Кванты оплачивают предметы. Сферы открывают лицензии.')+
+ (model.q<0||model.s<0?hint('Отрицательный баланс — игровой долг. Поступления этой валюты сначала погашают долг.'):'')+btn('ledger','История операций','q','secondary fill'))+panel(head('Развлечения')+hint('Отдых не требует ежедневных отметок.')+btn('area','Время отдыха','rest'))+'</div></div>'
 }
 function vaultPage(){
  const unused=db.orders.filter(o=>!o.used&&!db.events.some(e=>e.license===o.id)&&o.item!=='play')
@@ -2580,13 +2577,13 @@ actions.setup=()=>{
    ()=>check('morning','Добавлять утреннюю зарядку в план',draft.morning)+counter('Испанский','languageGoal','learn')+counter('Творчество','artGoal','art')+hint('От 0 до 7 дней. Два занятия за день засчитываются как один день практики. Конкретные дни выбираются отдельно в «Привычках».'),
    ()=>'<div class="picks setupPicks">'+aspects.map(a=>areaControl('none',a.id,quickLabels[a.id],'tiny').replace('data-do="none"','data-pick aria-pressed="'+draft.shortcuts.includes(a.id)+'"')).join('')+'</div><p class="hint" role="status" id="picked">Выбрано '+draft.shortcuts.length+' из 4</p>'+hint('В плане создавать задачу на будущее. Для уже сделанного нажимать быструю кнопку. Если задача есть в плане, её можно закрыть той же записью.'),
    ()=>'<div class="setupRecap"><b>'+E(contexts[mode])+(mode&&!existing?' · по '+dateLabel(end):'')+'</b>'+hint('Зарядка '+(draft.morning?'включена':'выключена')+' · Испанский '+draft.languageGoal+'/7 · Творчество '+draft.artGoal+'/7')+'<div class="picks">'+draft.shortcuts.map(k=>'<span class="previewKey">'+glyph(k)+quickLabels[k]+'</span>').join('')+'</div></div>'+
-    '<details><summary>Развлечения · минуты в день</summary>'+Object.entries(fun).map(([key,n])=>num(n,key,draft[key],1440,0,true)).join('')+num('Общий лимит','total',draft.total,1440,0,true)+hint('Изменение лимитов пересчитает списания за прошлые дни.')+'</details>'+
+
     '<details><summary>Финансы · ₽</summary>'+num('Остаток до первой записи','cash',draft.cash,1e10,0,true,true)+pair(num('Резерв за месяц','reserve',draft.reserve,1e10,0,true,true),num('Буфер за месяц','buffer',draft.buffer,1e10,0,true,true))+hint('Остаток на начало учёта. Доходы и расходы учитываются отдельно.')+'</details>'
   ]
   const remember=()=>{
    if($('form').elements.end)end=$('form').elements.end.value
    if(step===1)draft.morning=$('form').elements.morning.checked
-   if(step===3)for(const k of [...Object.keys(fun),'total','cash','reserve','buffer']){
+   if(step===3)for(const k of ['cash','reserve','buffer']){
     const input=$('form').elements[k]
     if(input.validity.valid)draft[k]=Number(input.value)
    }
@@ -2631,9 +2628,9 @@ actions.goals=()=>{
  pair(num('Испанский','languageGoal',g.languageGoal,7,0,true),num('Творчество','artGoal',g.artGoal,7,0,true))+
  sub('Финансы · ₽')+num('Остаток до первой записи','cash',g.cash,1e10,0,true,true)+
  pair(num('Резерв за месяц','reserve',g.reserve,1e10,0,true),num('Буфер за месяц','buffer',g.buffer,1e10,0,true))+
- sub('Развлечения · минут в день')+Object.entries(fun).map(([k,n])=>num(n,k,g[k],1440,0,true)).join('')+num('Общий лимит','total',g.total,1440,0,true)+hint('Изменение лимитов пересчитает списания за все дни.'),
+ hint('Отдых отмечается по желанию. Лимитов на время нет.'),
  f=>save(v=>{
-  for(const k of ['languageGoal','artGoal','cash','reserve','buffer','total',...Object.keys(fun)])v.settings[k]=Number(f[k])
+  for(const k of ['languageGoal','artGoal','cash','reserve','buffer'])v.settings[k]=Number(f[k])
   v.settings.morning=!!f.morning
  },'Настройки сохранены'))
 }

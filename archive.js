@@ -1,3 +1,4 @@
+import {trackRanks,checkRest} from './rest-core.js'
 import {key as nodeKey,valid,checkBaselines,unpack,A,aspects} from './core.js'
 import {trade,types,moods} from './rules.js'
 
@@ -19,6 +20,7 @@ export function verify(db){
  const index=(v,n)=>v==null||Number.isInteger(v)&&v>=0&&v<=n
  if(!db||Object.hasOwn(db,'__proto__')||db.app!=='aeon'||db.version!==2||!okDate(db.since)||!Number.isSafeInteger(db.revision)||!db.settings)bad()
  for(const k of Object.keys(defaults))if(k==='theme'?!['iris','ice','rose'].includes(db.settings[k]):!number(db.settings[k])||db.settings[k]<0)bad()
+ checkRest(db,bad,okDate,text,token)
  if(db.workDesk){
   const w=db.workDesk
   if(!okDate(w.start)||!['groups','week','duties','series','checks','templates'].every(k=>Array.isArray(w[k]))||!w.exceptions||w.week.length!==7||!w.week.every(x=>index(x,2))||!w.duties.every(okDate)||w.groups.some(g=>!g||!text(g.name,90))||w.series.some(r=>!r||!okDate(r.start))||w.checks.some(c=>!c||!okDate(c.date)))bad()
@@ -172,6 +174,8 @@ export function read(storage=localStorage){
 export function write(before,change,storage=localStorage){
  const next=structuredClone(before)
  change(next)
+ trackRanks(before,next,today())
+ if(!next.fullHall&&next.artists?.filter(a=>a.rank).length===12)next.fullHall=next.vinyl.filter(r=>next.artists.some(a=>a.rank&&a.id===r.id)).map(r=>r.first).sort().at(-1)
  next.revision=before.revision+1
  verify(next)
  if(read(storage).revision!==before.revision)throw Error('Журнал изменился в другой вкладке. Перед записью нужно обновить страницу.')
@@ -187,7 +191,7 @@ export function combine(left,right){
   for(const row of right[t])if(!seen.has(t==='days'?row.date:row.id))db[t].push(row)
  }
  if(!tables.some(k=>left[k].length))db.settings=right.settings
- for(const shelf of ['cinema','artists','recipes','songs'])if(right[shelf]){
+ for(const shelf of ['cinema','artists','recipes','songs','vinyl','pastimes','outings','listens'])if(right[shelf]){
   const records=new Map((db[shelf]||[]).map(x=>[x.id,x]))
   for(const x of right[shelf]){
    const old=records.get(x.id)
@@ -196,6 +200,7 @@ export function combine(left,right){
   }
   db[shelf]=[...records.values()]
  }
+ if(!db.fullHall&&right.fullHall)db.fullHall=right.fullHall
  if(right.signatures)db.signatures={...right.signatures,...db.signatures}
  if(right.manuscripts)db.manuscripts={...right.manuscripts,...db.manuscripts}
  if(right.linkOps||db.linkOps){

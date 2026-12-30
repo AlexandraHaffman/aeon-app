@@ -1,3 +1,4 @@
+import {milestones} from './rest-core.js'
 import {controls,sliders,tune} from './optics.js'
 import {changes,calm} from './dawn.js'
 import {parentField,bindParent} from './hints.js'
@@ -20,7 +21,10 @@ const space=new Space($('space'),$('labels'),{select:openStar,aspect:goTo,empty:
 for(const k in space.opts)if(typeof space.opts[k]==='boolean'&&typeof prefs[k]==='boolean')space.opts[k]=prefs[k]
 for(const [k,,min,max] of controls)if(Number.isFinite(prefs[k]))space.opts[k]=Math.max(min,Math.min(max,prefs[k]))
 function savePrefs(){try{localStorage.setItem(stateKey,JSON.stringify(space.opts))}catch{}}
-function journal(){return projected(personal)}
+function journal(){
+ const prizes=db?milestones(db,localDate()).map((x,i)=>x.date?{id:'rest-prize-'+i,kind:'achievement',aspects:['rest'],date:x.date,title:x.name,note:x.info,autoRest:true,weight:0}:null).filter(Boolean):[]
+ return projected(personal).concat(prizes)
+}
 function commit(data){
  if(loadFailed)throw Error('Не удалось прочитать прошлые данные. Запись заблокирована для их сохранности.')
  checkTree(data)
@@ -209,7 +213,7 @@ function openStar(id,back=null){
  (n.kind==='record'?'<p>Результат · <b>'+esc(n.result)+'</b></p>':'')+
  (!history[0].auto&&['project','record','topic'].includes(n.kind)?'<button id="update" class="secondary">'+(n.kind==='record'?'Обновить рекорд':'Добавить результат')+'</button>':'')+
  (history.length>4?'<details><summary>История · '+history.length+'</summary>':history.length>1?'<h3>История</h3>':'')+
- history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+'<button data-edit="'+e.id+'">Изменить</button></div>'+
+ history.map(e=>'<div class="history" style="--shade:'+color+'85"><div class="small">'+dateLabel(e.date)+(e.autoRest?' · Отдых':'<button data-edit="'+e.id+'">Изменить</button>')+'</div>'+
  (n.kind==='month'?'<b>'+esc(e.title)+'</b> ':'')+(e.kind==='record'?esc(e.result):e.ongoing?'В развитии':e.kind==='project'?(e.baseline?'Начальное состояние · ':'')+e.progress+'%':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div>').join('')+
  (history.length>4?'</details>':'')+
  (related.length?'<details><summary>Связанные звёзды · '+related.length+'</summary>'+related.map(entryRow).join('')+'</details>':'')

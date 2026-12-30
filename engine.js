@@ -179,6 +179,7 @@ export function streak(db,hid){
 }
 export function extra(db,date,events){
  const mins=Object.keys(fun).map(k=>sum(events.filter(e=>e.type===k),e=>e.minutes))
+ if(date>='2026-12-30')return {mins,prepaid:0,over:0,cost:0}
  const excess=sum(mins,(n,i)=>Math.max(0,n-db.settings[Object.keys(fun)[i]]))
  const prepaid=db.orders.filter(o=>o.item==='play'&&o.date===date).length*30
  const over=Math.max(0,Math.max(excess,sum(mins)-db.settings.total)-prepaid)
@@ -404,6 +405,7 @@ export function build(db,now=today()){
   const counterXP=new Map()
   const creative=creativeAwards(es,taskIndex,projects,modern,legacySeries)
   const impact={points:0,reason:'',base:new Map()}
+  let restXP=0
   let jobMinutes=0,jobXP=0
   let gained=0,small=0,recordReward=0
   for(const e of es){
@@ -428,6 +430,10 @@ export function build(db,now=today()){
     jobMinutes+=Math.max(0,e.minutes||0)
     const target=Math.min(240,Math.round(jobMinutes*.6))
     credit=Math.max(0,target-jobXP);jobXP+=credit
+   }
+   if(a==='rest'&&e.restKind&&e.date>=db.since&&!times){
+    credit=Math.min(15-restXP,e.type==='trip'||e.type==='show'?10:5)
+    restXP+=credit
    }
    const basic=credit
    if(modern&&credit&&!micro)credit+=Math.round(credit*.2*surplus(taskIndex.get(e.task),e))
