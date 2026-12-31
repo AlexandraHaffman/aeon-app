@@ -1,5 +1,6 @@
-const version = "20261231-solstice-1"
+const version = "20261231-helios-1"
 const resources = [
+  "helios.js", "assets/valley-12.webp", "assets/valley-01.webp",
   "index.html",
   "nexus.html",
   "manifest.webmanifest",

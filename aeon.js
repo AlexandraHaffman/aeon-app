@@ -1,3 +1,4 @@
+import {helios} from './helios.js'
 import {rest} from './rest.js'
 import {milestones} from './rest-core.js'
 import {cookbook} from './cookbook.js'
@@ -202,6 +203,11 @@ function draw(){
  $('top').innerHTML='<div class="wrap header">'+act('nav','<img alt="AEON" src="assets/aeon.svg" width="106">','brand','home')+'<nav class="desktop">'+['home','areas','map'].map(k=>navItem(k,current)).join('')+btn('quick',I('plus')+'Добавить','','quiet')+btn('more',I('menu')+'Ещё','','link')+'</nav><div class="tools">'+act('nav',funds(model.q,model.s),'wallet','shop','Кошелёк и Атриум')+act('guide',icon('help'),'icon guideKey',page==='area'?area:page==='home'?'':page,'Руководство')+ico('nav','settings','Настройки','settings')+'</div></div>'
  $('dock').innerHTML=navItem('home',current)+navItem('areas',current)+act('quick',I('plus'),'quick','','Быстрая запись')+navItem('map',current)+act('more',I('more')+'Ещё','navItem '+(['history','shop','vault','log','settings','profile','link'].includes(current)?'selected':''))
  P.innerHTML=({kitchen:kitchen.page,cinema:movies.page,link:linkPage,home:horizon,areas:allAreas,area:aspectPage,history:retrospect,settings:settingsPage,profile:profilePage,shop:storePage,vault:vaultPage,log:chronicle})[page]()
+ unmountSun?.()
+ const sun=P.querySelector('.sunOrb canvas')
+ if(sun&&previousSun?.date===selected)sun.dataset.from=previousSun.score
+ previousSun=sun?{date:selected,score:sun.dataset.score}:null
+ unmountSun=sun?helios(sun):null
  desk.mount()
  if(page==='profile')drawSeal(currentSeal,P.querySelector('.sealCard canvas'))
  if(page!=='settings')P.insertAdjacentHTML('afterbegin','<div id="release"></div>')
@@ -259,8 +265,8 @@ function progressView(r,compact=false){
  const distance=stage<tiers.length?Math.max(0,p.total*gates[stage]/100-earned):0
  const next=p.work?'Работа · '+fmt(p.work.points)+' из '+p.work.cap+' п. п. · '+p.work.minutes+' мин. Личное · до '+(100-p.work.cap)+' п. п.':closed(r.day)?'':!p.ok?(p.missed?'Для уровня завершить главный квест.':'Для уровня выбрать и выполнить главный квест.'):stage<tiers.length?'До уровня «'+tiers[stage]+'» осталось набрать '+(distance<.01?'менее 0,01':fmt(distance))+' по весу задач.':'Все уровни плана открыты.'
  const percent=Math.floor(p.ratio*100+1e-8)
- const sky=dayArc(p,gates,stage)
- const face='<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
+ const sky=compact?'':dayArc(p,gates,stage)
+ const face=compact?'<span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+(partial?'Частично · '+partial:reached||'Осталось · '+(p.active.length-done))+'</span>'+I('down')+'</span>':'<span class="routeFace"><span class="routeHead"><span><b>'+done+'</b> из '+p.active.length+' выполнено</span><span class="routeQuest">'+I(p.ok?'check':'flag')+quest+'</span>'+I('down')+'</span>'+
  '<span class="routeCaption">'+(!p.ok&&p.ratio>=.1?(closed(r.day)?'Без уровня · нужен главный квест':p.missed?'Для уровня завершить главный квест':'Для уровня нужен главный квест'):partial?'Частично · '+partial:done===p.active.length&&p.ratio>=.9999?'План выполнен':closed(r.day)?'Без результата · '+(p.active.length-done):'Осталось · '+(p.active.length-done))+'</span>'+sky+
  '<span class="srRoute">Выполнение с учётом сложности '+percent+'%. '+(reached?'Уровень '+reached:'Уровень пока не открыт')+'</span></span>'
  return '<details class="dayRoute"><summary>'+face+'</summary><div class="routeInfo">'+
@@ -363,6 +369,7 @@ function landscapeNow(){
  const h=new Date().getHours()
  return [s,(lightHours[s].filter(t=>h>=t).length+3)%4]
 }
+const valley=()=>['01','12'].includes(today().slice(5,7))?today().slice(5,7):''
 const coast=(s,l)=>'assets/horizon-'+s+'-'+l+'.webp'
 const weatherLabel=(s,l)=>seasons[s]+' · '+lights[l]
 // Fixed local calendar window, independent of the selected journal date.
@@ -391,7 +398,7 @@ function winterEntry(){
  const all=winterReports(),ready=all.every(x=>x.r)
  const title=now==='2026-12-31'?'С наступающим!':'С Новым годом!'
  const info=ready?'Итоги 2026 · '+(all.some(x=>!x.r.opened)?'Открыть отчёты':'Смотреть снова'):now==='2026-12-31'?'Итоги 2026 · Предпросмотр':'Итоги 2026 · '+(db.days.some(d=>d.status==='open'&&d.date<'2027-01-01')?'День ещё открыт':'Обзор')
- return act('winterReview',I('star')+'<span class="grow">'+title+'<small>'+info+'</small></span>'+I('next'),'winterEntry')
+ return act('winterReview',festiveSky()+'<span class="grow">'+title+'<small>'+info+'</small></span>'+I('next'),'winterEntry')
 }
 actions.winterReview=()=>{
  const items=winterReports()
@@ -424,19 +431,26 @@ actions.winterPreview=p=>{
  playPeriod({p,summary,preview:true,rows:model.rows,events:db.events,awards:awards(),today:summary.end})
 }
 
-function coastPanorama(){
+function scene(){
+ const month=valley(),hour=new Date().getHours()
+ const light=month?[month==='12'?8:7,10,16,19].filter(h=>h<=hour).length:0
  const [s,l]=landscapeNow()
- return '<img class="coast" alt="" fetchpriority="high" src="'+coast(s,l)+'">'
+ return {src:month?'assets/valley-'+month+'.webp':coast(s,l),light:month?(light+3)%4:l}
+}
+function coastPanorama(){
+ const {src,light}=scene()
+ return '<img class="coast" data-light="'+light+'" alt="" fetchpriority="high" src="'+src+'">'
 }
 function relight(){
  const hero=document.querySelector('.hero.landscape')
  if(!hero||document.hidden)return
- const [s,l]=landscapeNow(),src=coast(s,l),old=hero.querySelector('.coast:not(.previous)')
- if(old.getAttribute('src')===src)return
+ const {src,light}=scene(),old=hero.querySelector('.coast:not(.previous)')
+ if(old.getAttribute('src')===src){old.dataset.light=light;return}
  const img=new Image()
  img.alt='';img.className='coast'
  img.onload=()=>{
-  if(!old.isConnected||coast(...landscapeNow())!==src)return
+  if(!old.isConnected||scene().src!==src)return
+  img.dataset.light=scene().light
   old.replaceWith(img)
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    img.before(old);old.className='coast previous'
@@ -451,7 +465,7 @@ setInterval(relight,30000)
 actions.landscapes=()=>{
  const state=landscapeNow()
  const rows=[seasons,lights].map((labels,row)=>'<div class="forecast">'+labels.map((v,i)=>'<button type="button" data-row="'+row+'" data-pick="'+i+'">'+v+'</button>').join('')+'</div>').join('')
- modal('Пейзажи Горизонта','<img class="vista" alt="">'+rows+'<p class="muted">Сезон зависит от выбранной даты, свет — от местного времени на устройстве. Здесь можно посмотреть любое сочетание.</p>')
+ modal('Пейзажи Горизонта','<img class="vista" alt="">'+rows+'<p class="muted">Здесь показана сезонная коллекция. В декабре и январе на Горизонте её заменяет зимняя долина. Свет меняется по местному времени.</p>')
  const preview=B.querySelector('.vista')
  function show(){
   preview.src=coast(...state);preview.alt=weatherLabel(...state)
@@ -464,21 +478,59 @@ function canJumpToToday(){
  const date=today()
  return !db.days.some(d=>d.status==='open'&&d.date<date)
 }
+let unmountSun,previousSun
+function solarData(){
+ const score=day.score??day.provisional??null,level=rankIndex(score)
+ const quest=day.tasks.find(t=>t.id===day.day?.quest)
+ const tint=A[quest?.a||day.events.at(-1)?.aspects[0]]?.color||'#ffc56e'
+ const left=score==null?'':score===100?'Максимум':level===ranks.length-1?'До максимума · '+(100-score):'До '+ranks[level+1]+' · '+(rules.ranks[level+1]-score)
+ const canvas='<canvas aria-hidden="true" data-score="'+(score??0)+'" data-level="'+Math.max(0,level)+'" data-day="'+Math.floor(Date.parse(selected)/86400000)+'" data-tint="'+tint+'"></canvas>'
+ const reading=score==null?'<span class="sunEmpty">Без оценки</span><span class="sunNext">Пока нет данных</span>':'<span class="sunValue">'+score+'<small> / 100</small></span><span class="sunGrade">'+rank(score)+'</span><span class="sunNext">'+left+'</span>'
+ return {tint,canvas,reading}
+}
+actions.helios=()=>{
+ const sun=solarData(),d=document.createElement('dialog')
+ d.className='observatory'
+ d.setAttribute('aria-label','Гелиос · звезда дня')
+ d.innerHTML='<header><span>Г Е Л И О С</span><button aria-label="Закрыть" autofocus>'+I('close')+'</button></header>'+
+ '<div class="sunStage">'+sun.canvas+'</div><div class="sunDetail">'+sun.reading+
+ '<p>'+todayLabel(selected)+' · '+(closed(day.day)?'Итог дня':day.day?'Предварительная оценка':'День не начат')+'</p>'+
+ '<div><button data-zoom=".8" aria-label="Отдалить">−</button><button data-zoom="0">Сбросить</button><button data-zoom="1.25" aria-label="Приблизить">+</button></div><small>Поверни пальцем или разведи два пальца</small></div>'
+ document.body.append(d)
+ d.querySelector('header button').onclick=()=>d.close()
+ d.showModal()
+ const stop=helios(d.querySelector('canvas'),true)
+ d.onclose=()=>{stop();d.remove();reactivate()}
+}
+function solarHero(date,main,over,open,quest){
+ const {tint,canvas,reading}=solarData(),done=quest&&model.complete.has(quest.id)
+ const sky=act('helios',canvas,'sunOrb','','Гелиос · открыть на весь экран')
+ const top=act('chooseDate',I('calendar')+E(date)+I('down'),'date')
+ const status=over?'Итоги дня':open?selected<today()?'День ещё открыт':'Оценка сейчас':selected<today()?'Пропущенный день':'Новый день'
+ const title=over?'Открыть итоги':open?quest?main:'Выбрать главный квест':selected>=today()?'Начать день':'Восстановить день'
+ const fact=quest&&day.events.find(e=>e.task===quest.id)
+ const quantity=quest?.wordGoal?fmt(fact?.words)+'/'+fmt(quest.wordGoal):quest?.countGoal?fmt(fact?.count)+'/'+fmt(quest.countGoal):''
+ const caption=over?'+'+fmt(day.xp)+' XP':open&&quest?(done?'Выполнено':'Главный квест')+' · '+A[quest.a].name+(quantity?' · '+quantity:'')+(quest.due&&!done?' · '+E(dueText(quest)||dateLabel(quest.due)):''):open?'План на день':'Сон и план дня'
+ const action=over?'dayInfo':open?quest?quest.a==='work'&&db.workDesk&&!done?'done':'taskEdit':'quest':'start'
+ const link=act(action,'<span><small>'+caption+'</small><b>'+title+'</b></span>','sunTitle',over?selected:quest?.id||'')
+ const controls=open&&quest?ico('quest','pen','Сменить квест')+act('done',I('check'),'sunCheck'+(done?' marked':''),quest.id,done?'Открыть результат':'Выполнить квест'):ico(action,'next',title,over?selected:'')
+ return '<section class="hero landscape solar" style="--tint:'+tint+'">'+coastPanorama()+
+ '<div class="sunTop">'+top+'<span>ГЕЛИОС</span></div><div class="sunSky">'+act('helios','<span class="sunStatus">'+status+'</span>'+reading,'sunRead')+sky+'</div>'+
+ '<div class="sunQuest">'+I('star')+link+controls+'</div></section>'
+}
 function horizon(){
  const d=day.day,over=closed(d),open=d?.status==='open',quest=day.tasks.find(t=>t.id===d?.quest)
  const date=cap(weekday(selected))+', '+todayLabel(selected)
  const main=over?'Итоги дня':open?(quest?E(planLabel(quest)):'План на день'):selected<today()?'Пропущенный день':'Новый день'
- const msg=over?(day.score==null?'Данных для оценки пока мало':rank(day.score)+' · '+day.score+' из 100')+'<span class="dayXP">+'+fmt(day.xp)+' XP</span>':open?(quest?(model.complete.has(quest.id)?'Главный квест выполнен':A[quest.a].name+' · Главный квест'):'Главной может быть только одна задача.'):selected<today()?'Можно заполнить только известные данные.':'Сон и главный квест на сегодня.'
- const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
- const hero='<section class="hero landscape">'+coastPanorama()+festiveSky()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
+ const hero=solarHero(date,main,over,open,quest)
  const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleepText(d))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
  const workSplit=db.workDesk&&!over&&selected>=db.workDesk.start
  const tasks=day.tasks.filter(t=>t.state!=='cancelled'&&!t.backlog&&(!workSplit||t.a!=='work'))
  const pending=day.tasks.filter(t=>!t.backlog).filter(t=>!t.state&&!model.complete.has(t.id)&&available(db,t.date,t.a))
  const reminders=db.tasks.filter(t=>!t.backlog&&t.date<selected&&!t.state&&!t.habit&&!model.complete.has(t.id)&&available(db,selected,t.a))
- const later=upcoming()
+ const later=upcoming().filter(t=>t.date<=shift(selected,1))
  const suggestions=d||selected<today()?[]:dueHabits(db,selected).filter(h=>!tasks.some(t=>t.habit===h.id)&&!h.covered)
- const sorted=tasks.slice().sort(taskOrder)
+ const sorted=tasks.filter(t=>!open||t.id!==quest?.id).sort(taskOrder)
  const resolved=sorted.filter(t=>model.complete.has(t.id)||t.state&&!t.recovery)
  const activeTasks=sorted.filter(t=>!resolved.includes(t))
  const plan=panel(head('План дня',btn('task',I('plus')+'Задача','','quiet'))+compactPlan(day)+
@@ -490,7 +542,7 @@ function horizon(){
  (!over&&!open&&!quest?cardLink('quest',I('flag'),'Главный квест','Выбрать из плана или создать'):'')+
  (reminders.length?cardLink('backlog',I('clock'),'Осталось с прошлых дней',reminders.length+' '+plural(reminders.length,'задача','задачи','задач')):'')+
  (selected===today()&&!over?fold('Расписание',planTools()+(open&&spanishOffer(db,selected)?.suggested?btn('planSpanish','Испанский на сегодня','','link'):'')):'')+
- (open&&!(quest&&model.complete.has(quest.id))?btn('finish',I('moon')+'Завершить день'+(pending.length?' · '+pending.length+' в плане':''),'','secondary fill'):''),'planPanel')
+ (open?btn('finish',I('moon')+'Завершить день'+(pending.length?' · '+pending.length+' в плане':''),'','secondary fill'):''),'planPanel')
  const events=day.events.length||day.notes.length?panel(fold('Записи за день · '+(unified(day.events).length+day.notes.length),unified(day.events).map(eventLine).join('')+day.notes.map(noteLine).join('')),'compact'):''
  const side=panel(profileLine(),'compact pathsPanel')
  const running=db.days.find(v=>v.status==='open'&&v.date!==selected)
@@ -506,6 +558,7 @@ actions.futureTask=()=>taskForm(null,{date:shift(today(),1)})
 function planTools(){
  const active=cycleHabit(db)?.date<=today()
  return '<div class="planTools" role="group" aria-label="Расписание">'+
+  act('agenda',I('calendar')+'В планах','planShortcut')+
   act('weekPlan',I('calendar')+'План недели','planShortcut','','План недели')+
   (available(db,selected,'sport')?act('rotation',I('pulse')+'Тренировки','planShortcut','',active?'Тренировки на 7 дней':'Тренировки · включить чередование'):'')+'</div>'
 }
@@ -3188,7 +3241,7 @@ setInterval(()=>syncLink(),60000)
 
 let localDate=today()
 function reactivate(){
- if(errLoad||S.open)return
+ if(errLoad||S.open||document.querySelector('.observatory[open]'))return
  try{
   const changed=read().revision!==db.revision
   if(changed||localDate!==today()){

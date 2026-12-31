@@ -500,7 +500,9 @@ export function build(db,now=today()){
    }
   }
   const plan=modern?planStatus(db,day,ts,es).active:ts.filter(t=>!['cancelled','excused','moved'].includes(t.state)&&(available(db,t.date,t.a)||complete.has(t.id)))
-  const row={date,day,events:es,notes,tasks:ts,hp,xp:gained,extra:over,reward,...gradeResult,penaltyScore:gradeResult.penalty??0,penalty,planned:plan.length,completed:plan.filter(t=>complete.has(t.id)).length}
+  // A read-only projection. Keep score null until closure, so no awards or statistics change.
+  const provisional=day?.status==='open'?revisedGrade(db,day,ts,es,impact.base,impact).score:null
+  const row={date,day,provisional,events:es,notes,tasks:ts,hp,xp:gained,extra:over,reward,...gradeResult,penaltyScore:gradeResult.penalty??0,penalty,planned:plan.length,completed:plan.filter(t=>complete.has(t.id)).length}
   rows.push(row);byDate.set(date,row)
  }
  const blocked=ranksBlocked()

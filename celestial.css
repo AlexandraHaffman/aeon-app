@@ -926,3 +926,79 @@ dialog.sealRoom{position:fixed;inset:0;width:min(470px,100%);height:fit-content;
  #sheet:has(.winterXP) #body{animation:solIn .28s cubic-bezier(.2,.8,.2,1)}
  @keyframes solIn{from{opacity:0;transform:translateY(8px)}}
 }
+
+/* Horizon · Helios */
+.hero.landscape.solar{display:block;padding:0;min-height:0;isolation:isolate;border-color:#accfff47;background:#142343}
+.solar .coast{object-position:center 55%;transition:filter 1.6s ease}
+.solar .coast[data-light="0"]{filter:brightness(.91) saturate(.95)}
+.solar .coast[data-light="1"]{filter:brightness(1.05)}
+.solar .coast[data-light="2"]{filter:sepia(.26) saturate(1.54) brightness(.83)}
+.solar .coast[data-light="3"]{filter:brightness(.55) contrast(1.15) saturate(1.5)}
+.hero.solar:after{background:linear-gradient(180deg,#03092091,transparent 36%,transparent 65%,#050a1ad9),linear-gradient(90deg,#020b21ad,transparent 68%)}
+.solar:has([data-light="3"]):after{background:linear-gradient(180deg,#060d2c99,#1b337655 45%,transparent 78%,#020615a8),linear-gradient(90deg,#050e2799,transparent 65%)}
+.sunTop,.sunQuest,.sunSky{display:flex;align-items:center;justify-content:space-between}
+.sunTop{padding:9px 5% 0;color:#ffefcf;font-size:10px;font-weight:700;letter-spacing:.25em;text-shadow:0 1px 5px #10162b}
+.sunTop .date{color:white;min-height:40px;font-size:14px;letter-spacing:0}
+.sunSky{position:relative;height:clamp(170px,26vw,293px)}
+.sunRead{position:relative;z-index:1;align-items:start;gap:3px;flex-direction:column;text-align:left;margin-left:5%;color:white;text-shadow:0 2px 6px #03092699}
+.sunStatus,.sunNext{font-size:12px;font-weight:600}
+.sunValue{font-size:clamp(37px,5vw,62px);font-weight:700;line-height:1.15;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.sunValue small{font-size:16px;letter-spacing:0;color:#f1f5ff}
+.sunGrade{font-size:13px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:#ffe4af}
+.sunNext{font-size:11px}
+.sunOrb{position:absolute;right:4%;height:100%;width:55%;border-radius:50%;touch-action:manipulation}
+.sunOrb canvas{position:absolute;width:min(100%,395px);height:auto;pointer-events:none;filter:drop-shadow(0 1px 7px #5e290b60)}
+.sunQuest{gap:9px;margin:0 2.5% 2%;padding:5px 9px 5px 14px;background:linear-gradient(105deg,#071029e0,#131c38a6);border:1px solid #ffffff36;border-radius:17px;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.sunQuest>svg{color:var(--tint);filter:drop-shadow(0 0 6px var(--tint))}
+.sunTitle{flex:1;justify-content:flex-start;text-align:left;min-height:49px;line-height:1.32}
+.sunTitle small,.sunTitle b{display:block}
+.sunTitle small{font-size:11px;color:#dce1f6}
+.sunTitle b{font-size:15px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sunCheck,.sunQuest .icon{min-width:40px;min-height:40px;border-radius:50%;color:#fff}
+.sunCheck{border:1px solid var(--tint)}
+.sunCheck.marked{background:var(--tint);color:#09122a}
+.winterEntry .solstice{position:relative;inset:auto;flex:none;width:43px;height:46px;margin:-4px 0}
+.winterEntry .solstice svg{height:100%}
+.winterEntry .solstice span{display:none}
+dialog.observatory{inset:0;position:fixed;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;overflow:auto;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:radial-gradient(ellipse at 50% 43%,#201d31,transparent 65%),#050818;color:white}
+.observatory[open]{display:flex;flex-direction:column;justify-content:space-between}
+.observatory header{position:relative;display:flex;align-items:center;justify-content:space-between;background:none;padding:14px 6%;font-size:14px;font-weight:bold;letter-spacing:.15em;color:#ffe2ae}
+.observatory button{min-width:44px;min-height:44px;background:#ffffff0b;border:1px solid #ffffff2e;border-radius:24px;padding:0 14px}
+.sunStage{position:relative;flex:1;min-height:185px;overflow:hidden;display:grid;place-items:center}
+.sunStage canvas{position:absolute;width:min(100vw,70dvh);height:auto;touch-action:none;cursor:grab}
+.sunDetail{text-align:center;padding:4px 12px 22px}
+.sunDetail>span{display:block}
+.sunDetail p{color:#ced5eb;font-size:14px;margin:10px 0}
+.sunDetail>small{display:block;color:#aab8d2;margin-top:12px}
+.sunDetail>div{display:flex;justify-content:center;gap:12px}
+@media(max-width:660px){
+ .solar .coast{object-position:55% center}
+ .sunOrb{right:1%;width:59%}
+ .sunQuest{gap:6px;margin:0 9px 9px;padding-left:9px}
+ .sunTop .date{font-size:13px;gap:5px}
+ .sunTop{font-size:9px}
+ .sunNext{font-size:10px}
+ .sunQuest>svg{width:17px}
+ .sunTitle b{font-size:14px}
+ .sunTitle small{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.solar .coast{transition:none}}
+.solar .sunRead .sunValue small{display:inline;margin:0;font-size:16px;color:#f1f5ff}
+.sunEmpty{font-size:clamp(18px,3vw,30px);font-weight:700}
+.sunRead{padding:10px 0}
+.sunOrb{transform:translateY(-13%)}
+.sunTop{position:relative;z-index:2;pointer-events:none}
+.sunTop .date{pointer-events:auto}
+.sunDetail .sunEmpty{font-size:23px}
+.solar .sunQuest .sunTitle small{color:#e0e8ff}
+@media(max-width:660px){
+ .sunOrb{transform:translateY(-16%)}
+ .sunSky{height:154px}
+ .sunRead{transform:translateY(-7px)}
+ .sunOrb canvas{width:93%}
+ .solar .sunNext{color:#fff}
+}
+.sunDetail .sunValue small{display:inline}
+.sunRead .sunNext,.sunRead .sunStatus{color:#fff;text-shadow:0 1px 5px #020719,0 1px 2px #020719}
+.sunQuest .sunCheck.marked{background:color-mix(in srgb,var(--tint) 78%,white)}
+.planTools .planShortcut:first-child:nth-last-child(3){grid-column:1/-1}

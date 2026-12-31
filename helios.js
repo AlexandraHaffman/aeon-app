@@ -1,0 +1,148 @@
+// Orthographic solar globe. Bake turbulent plasma once, sample in sphere coordinates.
+const {sin,cos,PI,sqrt}=Math,tau=PI*2
+let surface
+function plasma(){
+ if(surface)return surface
+ let seed=812
+ const noise=Float32Array.from({length:65536},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5)
+ function field(x,y){
+  const u=Math.floor(x),v=Math.floor(y),a=x-u,b=y-v,k=(v&255)*256,l=((v+1)&255)*256,i=u&255,j=(u+1)&255
+  return (noise[k+i]*(1-a)+noise[k+j]*a)*(1-b)+(noise[l+i]*(1-a)+noise[l+j]*a)*b
+ }
+ const pixels=new Uint8ClampedArray(512*256*4)
+ for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+  const i=4*(512*y+x)
+  const u=x+field(x/32,y/32)*28+field(x/8,y/8)*6,v=y+field(x/16,y/16)*14
+  const p=.47+field(u/32,v/32)*.47+field(u/8,v/8)*.49+field(u/4,v/4)*.37+field(u/2,v/2)*.49+field(x,y)*.49
+  pixels[i]=128+p*355;pixels[i+1]=p*326-24;pixels[i+2]=Math.pow(Math.max(0,p),3)*304;pixels[i+3]=255
+ }
+ surface=new Uint32Array(pixels.buffer)
+ return surface
+}
+export function helios(canvas,full=false){
+ const ctx=canvas.getContext('2d')
+ if(!ctx)return ()=>{}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)'),seed=+canvas.dataset.day
+ const size=canvas.width=canvas.height=full?1024:480
+ const score=+canvas.dataset.score/100,level=+canvas.dataset.level
+ const radius=.74+score*.2+level*.018,accent=canvas.dataset.tint
+ const delta=(+(canvas.dataset.from??canvas.dataset.score)/100-score)*.26
+ const tex=plasma(),map=document.createElement('canvas'),n=map.width=map.height=full?352:144
+ const painter=map.getContext('2d'),buf=painter.createImageData(n,n),pix=new Uint32Array(buf.data.buffer)
+ const points=[]
+ for(let i=0;i<n*n;i++){
+  const x=(i%n+.5)*2/n-1,y=(Math.floor(i/n)+.5)*2/n-1,z=1-x*x-y*y
+  if(z>0)points.push(i,x,y,sqrt(z))
+ }
+ const initialZoom=full?1.24:1,view={turn:0,tilt:.24,zoom:initialZoom}
+ const rnd=i=>{const f=sin(i*543.1+seed)*6239;return f-Math.floor(f)}
+ function glow(x,y,r,color){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00')
+  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)
+ }
+ function disc(x,y,r,col){
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()
+ }
+ function paint(t){
+  const tilt=view.tilt,ct=cos(tilt),st=sin(tilt),az=view.turn+t*.024
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,size,size)
+  if(full){
+   for(let j=0;j<390;j++){
+    const x=(rnd(j+15)*size+view.turn*8+size*100)%size
+    const y=(rnd(j+333)*size+view.tilt*8+size)%size
+    disc(x,y,.4+1.35*rnd(j),j%9?'#dce6ff55':'#f3d9aeaa')
+   }
+  }
+  ctx.translate(size/2,size/2)
+  const scale=size/6.2*(radius+(reduced.matches?0:delta*Math.max(0,1-t/.9)**2))*view.zoom
+  ctx.scale(scale,scale);ctx.rotate(-.34+.09*sin(seed)+view.turn*.24)
+  glow(0,0,2.5,'#ff912d84');glow(0,0,1.9,accent+'99')
+  function orbit(front){
+   for(let j=0;j<21;j++){
+    const r=1.38+j*.061+rnd(j)*.04
+    ctx.beginPath()
+    ctx.ellipse(0,0,r,r*Math.max(.015,Math.abs(st)),0,front===(st>=0)?0:PI,front===(st>=0)?PI:tau)
+    ctx.lineWidth=j%6===0?.016:.006
+    ctx.strokeStyle=j%6===0?'#ffe0a6ce':j%4===0?accent+'bf':'#ffce845c';ctx.stroke()
+   }
+   for(let j=0;j<540;j++){
+    const a=rnd(j)*tau+t*(.034+rnd(j+1)*.025)+view.turn
+    if((sin(a)>0)!==front)continue
+    const r=1.39+rnd(j+53)*1.21
+    disc(cos(a)*r,sin(a)*r*st+.045*(rnd(j+15)-.5),.004+rnd(j+93)*.01,'#fff0c5ad')
+   }
+   const a=2.15+t*.085+view.turn
+   if((sin(a)>0)===front){
+    const x=2.49*cos(a),y=2.49*sin(a)*st
+    glow(x,y,.27,'#ffd181dd');disc(x,y,.106,'#ffdaa0');disc(x+x*.012,y+y*.01,.097,'#672d19')
+   }
+  }
+  orbit(false)
+  if(level>1){
+   for(let j=0;j<level-1;j++){
+    const a=1.8+j*tau/(level-1)+t*.045
+    glow(cos(a)*1.24,sin(a)*1.24,.32,accent+'af')
+   }
+  }
+  for(let j=0;j<65+level*14;j++){
+   const a=rnd(j)*tau+t*.025,h=1.03+rnd(j+24)*(.25+.21*score)+.053*sin(t*.4+j)
+   ctx.save();ctx.rotate(a);ctx.beginPath();ctx.moveTo(.92,-.22)
+   ctx.bezierCurveTo(h,-.38,h+.1,.12,.91,.24)
+   ctx.strokeStyle=j%4?'#ffaf5455':'#fff6bbcc';ctx.lineWidth=.004+rnd(j+21)*.012;ctx.stroke();ctx.restore()
+  }
+  for(let j=0;j<points.length;j+=4){
+   const y=points[j+2],z=points[j+3],lat=y*ct-z*st
+   const u=(Math.atan2(points[j+1],z*ct+y*st)+az)*512/tau+512
+   pix[points[j]]=tex[(u&511)+512*(Math.min(255,Math.floor((lat+1)*128)))]
+  }
+  painter.putImageData(buf,0,0);ctx.drawImage(map,-1,-1,2,2)
+  const g=ctx.createRadialGradient(0,0,.4,0,0,1.03)
+  g.addColorStop(0,'#ffca4a22');g.addColorStop(.83,'#ff951c10');g.addColorStop(.97,'#fff4c9fa');g.addColorStop(1,'#ffab63aa')
+  disc(0,0,1.015,g)
+  for(let j=0;j<16;j++){
+   const a=rnd(j+12)*tau+t*.025
+   glow(cos(a),sin(a),.13+.16*rnd(j),'#fff4b8db')
+  }
+  orbit(true)
+ }
+ let timer,active=true,dirty=true,time=0
+ function frame(){
+  clearTimeout(timer)
+  if(!active||!canvas.isConnected)return
+  if(!document.hidden&&(full||(!document.querySelector('dialog[open]')&&canvas.getBoundingClientRect().bottom>0))){
+   if(dirty||!reduced.matches){paint(time);dirty=false}
+   if(!reduced.matches)time+=full?.05:.1
+  }
+  if(!reduced.matches)timer=setTimeout(frame,document.hidden?1000:full?50:100)
+ }
+ function refresh(){dirty=true;frame()}
+ reduced.addEventListener('change',refresh)
+ frame()
+ if(full){
+  const fingers=new Map()
+  const dist=()=>{const [a,b]=fingers.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+  const zoom=k=>{view.zoom=Math.min(3,Math.max(.7,view.zoom*k))}
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)}
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
+  canvas.onpointermove=e=>{
+   const prev=fingers.get(e.pointerId)
+   if(!prev)return
+   if(fingers.size>1){const d=dist();fingers.set(e.pointerId,e);zoom(dist()/d)}
+   else{
+    view.turn+=(e.x-prev.x)*.012
+    view.tilt=Math.max(-1.51,Math.min(1.51,view.tilt+(e.y-prev.y)*.011))
+    fingers.set(e.pointerId,e)
+   }
+   refresh()
+  }
+  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002));refresh()}
+  canvas.closest('dialog').querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{
+   const factor=+b.dataset.zoom
+   if(factor)zoom(factor)
+   else Object.assign(view,{turn:0,tilt:.24,zoom:initialZoom})
+   refresh()
+  })
+ }
+ return ()=>{active=false;clearTimeout(timer);reduced.removeEventListener('change',refresh)}
+}
