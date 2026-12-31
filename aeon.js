@@ -365,6 +365,65 @@ function landscapeNow(){
 }
 const coast=(s,l)=>'assets/horizon-'+s+'-'+l+'.webp'
 const weatherLabel=(s,l)=>seasons[s]+' · '+lights[l]
+// Fixed local calendar window, independent of the selected journal date.
+function festiveSky(){
+ if(today()<'2026-12-31'||today()>'2027-01-10')return ''
+ let lights='',ribbons=''
+ for(let i=0;i<420;i++){
+  const t=i/420,a=t*31,x=80+63*t*Math.sin(a),y=29+t*138-8*t*Math.cos(a)
+  if(i%2===0)lights+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(i%14?0.65:1.55)+'"/>'
+  if(i%3===0)ribbons+=x.toFixed(1)+','+y.toFixed(1)+' '
+ }
+ let dust=''
+ for(let i=1;i<200;i++){
+  const t=(i*73%201)/201
+  dust+='<circle cx="'+(80+Math.sin(i*17)*t*(i%47+20)).toFixed(1)+'" cy="'+Math.round(30+139*t)+'" r="'+(i%11?0.68:1.35)+'" opacity="'+(i%6+3)/10+'"/>'
+ }
+ return '<div class="solstice" aria-hidden="true"><svg viewBox="0 0 160 194" fill="#ffdf9c"><defs><radialGradient id="solStar"><stop stop-color="#fff9cd"/><stop offset=".22" stop-color="#ffc16a" stop-opacity=".58"/><stop offset="1" stop-color="#f8ac52" stop-opacity="0"/></radialGradient></defs><circle cx="80" cy="27" r="27" fill="url(#solStar)"/><polyline points="'+ribbons+'" fill="none" stroke="#ffd99c" stroke-width=".6"/><g>'+lights+'</g><g fill="#fff9dc">'+dust+'</g><path fill="#fffdeb" d="M80 5Q81 26 96 27Q81 28 80 46Q79 28 64 27Q79 26 80 5"/></svg><span>2027</span></div>'
+}
+const yearPeriods=[['month','Декабрь'],['quarter','IV квартал'],['year','Эпоха · 2026']]
+function winterReports(){
+ return yearPeriods.map(([p,label])=>({p,label,r:db.reports.find(r=>r.end==='2026-12-31'&&r.period===p)}))
+}
+function winterEntry(){
+ const now=today()
+ if(now<'2026-12-31'||now>'2027-01-10')return ''
+ const all=winterReports(),ready=all.every(x=>x.r)
+ const title=now==='2026-12-31'?'С наступающим!':'С Новым годом!'
+ const info=ready?'Итоги 2026 · '+(all.some(x=>!x.r.opened)?'Открыть отчёты':'Смотреть снова'):now==='2026-12-31'?'Итоги 2026 · Предпросмотр':'Итоги 2026 · '+(db.days.some(d=>d.status==='open'&&d.date<'2027-01-01')?'День ещё открыт':'Обзор')
+ return act('winterReview',I('star')+'<span class="grow">'+title+'<small>'+info+'</small></span>'+I('next'),'winterEntry')
+}
+actions.winterReview=()=>{
+ const items=winterReports()
+ const pending=db.days.find(d=>d.status==='open'&&d.date<'2027-01-01')
+ const waiting=today()==='2026-12-31'
+ const available=items.map(({p,label,r})=>{
+  if(r)return cardLink('report',I(p==='year'?'star':'chart'),label,r.opened?'Смотреть снова':'Новый отчёт',r.id)
+  const [start,end]=bounds('2026-12-31',p)
+  return model.rows.some(row=>row.date>=start&&row.date<=end&&(row.day||row.events.length||row.notes.length))?
+   cardLink('winterPreview',I('chart'),label,'Предпросмотр',p):hint(label+' · Нет записей')
+ }).join('')
+ const xp=statistics(db,model.rows,'year','2026-12-31').xp
+ modal('Итоги 2026','<div class="winterXP"><small>Опыт за год</small><b>'+fmt(xp)+'</b> XP</div>'+
+ (waiting?hint('Итоги появятся с 1 января, когда все открытые дни 2026 года будут завершены.'):pending?hint('Открыт день · '+todayLabel(pending.date)+'. Можно дописать всё утром. После завершения дня здесь появятся окончательные итоги.'):'')+
+ available+(pending?btn('date','К дню · '+dateLabel(pending.date),pending.date,'secondary fill'):''))
+ const el=B.querySelector('.winterXP b')
+ if(xp>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const start=performance.now()
+  function count(time){
+   if(!el.isConnected)return
+   const t=Math.max(0,Math.min(1,(time-start)/550))
+   el.textContent=fmt(t===1?xp:Math.round(xp*(1-(1-t)**3)))
+   if(t<1)requestAnimationFrame(count)
+  }
+  count(start)
+ }
+}
+actions.winterPreview=p=>{
+ const summary=statistics(db,model.rows,p,'2026-12-31')
+ playPeriod({p,summary,preview:true,rows:model.rows,events:db.events,awards:awards(),today:summary.end})
+}
+
 function coastPanorama(){
  const [s,l]=landscapeNow()
  return '<img class="coast" alt="" fetchpriority="high" src="'+coast(s,l)+'">'
@@ -411,7 +470,7 @@ function horizon(){
  const main=over?'Итоги дня':open?(quest?E(planLabel(quest)):'План на день'):selected<today()?'Пропущенный день':'Новый день'
  const msg=over?(day.score==null?'Данных для оценки пока мало':rank(day.score)+' · '+day.score+' из 100')+'<span class="dayXP">+'+fmt(day.xp)+' XP</span>':open?(quest?(model.complete.has(quest.id)?'Главный квест выполнен':A[quest.a].name+' · Главный квест'):'Главной может быть только одна задача.'):selected<today()?'Можно заполнить только известные данные.':'Сон и главный квест на сегодня.'
  const heroAction=over?btn('dayInfo',I('chart')+'Открыть итоги',selected,'primary'):open?(!quest?btn('quest',I('flag')+'Выбрать квест','','primary'):model.complete.has(quest.id)?btn('finish',I('moon')+'Завершить день','','primary'):btn('done',I('check')+'Выполнено',quest.id,'primary')):btn('start',I('horizon')+(selected===today()?'Начать день':'Восстановить день'),'','primary')
- const hero='<section class="hero landscape">'+coastPanorama()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
+ const hero='<section class="hero landscape">'+coastPanorama()+festiveSky()+'<div class="heroContent">'+act('chooseDate',I('calendar')+E(date)+I('down'),'date')+'<h1 class="'+(main.length>25?'long':'')+'">'+main+'</h1><p>'+msg+'</p><div class="inline">'+heroAction+(open&&quest?ico('quest','pen','Сменить квест'):'')+'</div></div></section>'
  const state=d?act('health',I('bolt')+'<span>'+(day.hp==null?'Сон не указан':day.hp+' HP · '+hpLabel(day.hp))+'</span><i></i>'+I('moon')+'<span>'+(sleepText(d))+'</span><i></i><span>'+E(contexts[d.context])+'</span>'+I('pen'),'state'):''
  const workSplit=db.workDesk&&!over&&selected>=db.workDesk.start
  const tasks=day.tasks.filter(t=>t.state!=='cancelled'&&!t.backlog&&(!workSplit||t.a!=='work'))
@@ -436,7 +495,7 @@ function horizon(){
  const side=panel(profileLine(),'compact pathsPanel')
  const running=db.days.find(v=>v.status==='open'&&v.date!==selected)
  return (selected<today()&&!running&&canJumpToToday()?panel(cardLink('date',I('calendar'),'К сегодняшнему дню',dateLabel(today()),today()),'compact'):'')+(running?panel(cardLink('date',I('clock'),'Открыт день · '+dateLabel(running.date),'Вернуться к завершению',running.date),'compact'):'')+
- hero+state+haven.reminders(selected)+linkNotice()+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+'</div><div class="stack">'+side+'</div></div>'
+ hero+winterEntry()+state+haven.reminders(selected)+linkNotice()+(!db.settings.setupDone?act('setup',I('orbit')+'<span>Настроить AEON<small>4 шага · Режим, цели и быстрые кнопки</small></span>'+I('next'),'startGuide setupBanner'):'')+'<div class="columns"><div class="stack">'+plan+events+'</div><div class="stack">'+side+'</div></div>'
 }
 const taskOrder=(a,b)=>(a.atTime||'99:99').localeCompare(b.atTime||'99:99')||(a.due||'9999').localeCompare(b.due||'9999')
 function upcoming(){

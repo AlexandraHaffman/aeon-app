@@ -904,3 +904,25 @@ dialog.sealRoom{position:fixed;inset:0;width:min(470px,100%);height:fit-content;
 .story .storyTitle b,.story .storyRow,.story .storyTools{min-width:0;overflow-wrap:anywhere}
 .story .storyTools select{max-width:100%}
 .story .daySpark{font-variant-numeric:tabular-nums}
+
+/* Solstice · 2026 */
+.hero:has(.solstice){border-color:#e4c48766;box-shadow:0 12px 40px #0003}
+.hero:has(.solstice):after{background:linear-gradient(90deg,#050c1fde,#09132d99 50%,#08163666),linear-gradient(0deg,#03091aa6,transparent 58%)}
+.hero:has(.solstice) .primary{background:linear-gradient(118deg,#fff1ce,#e6bd84);color:#281d14;text-shadow:none}
+.solstice{position:absolute;inset:4% 1% 5% auto;width:36%;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none;background:radial-gradient(ellipse closest-side,#0c183d85,transparent)}
+.solstice svg{width:100%;height:80%;overflow:visible;filter:drop-shadow(0 0 3px #fbbf69ba)}
+.solstice span{font:500 clamp(17px,2.4vw,27px) Georgia,serif;letter-spacing:.32em;padding-left:.32em;color:#ffebc1;text-shadow:0 2px 6px #031028}
+.winterEntry{position:relative;display:flex;align-items:center;gap:12px;width:100%;border:1px solid #e7cd993d;background:linear-gradient(107deg,#ffdfa71a,#a4caff10 70%,#ffe8bb16),#11172bbf;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px #fff1;color:#ffe4ae;border-radius:17px;padding:10px 16px;margin-bottom:var(--s);font-size:15px;font-weight:600}
+.winterEntry small{display:block;color:#d4deed;font-size:12px;font-weight:400;margin-top:3px}
+.winterXP{padding:18px 0;color:#ffdfa8;text-align:center;background:radial-gradient(ellipse,#eab96f18,transparent 70%)}
+.winterXP small{display:block;color:#d4deed}
+.winterXP b{font-size:34px;font-variant-numeric:tabular-nums}
+@media(min-width:700px){.solstice{right:5%}.winterEntry small{display:inline;margin-left:14px}}
+@media(prefers-reduced-motion:no-preference){
+ .solstice g+g{animation:solLight 5s ease-in-out infinite alternate}
+ @keyframes solLight{from{opacity:.42}to{opacity:1}}
+ .winterEntry,.hero:has(.solstice) button,#sheet:has(.winterXP) .row{transition:transform .19s cubic-bezier(.22,.7,.25,1)}
+ .winterEntry:active,.hero:has(.solstice) button:active,#sheet:has(.winterXP) .row:active{transform:scale(.977)}
+ #sheet:has(.winterXP) #body{animation:solIn .28s cubic-bezier(.2,.8,.2,1)}
+ @keyframes solIn{from{opacity:0;transform:translateY(8px)}}
+}
