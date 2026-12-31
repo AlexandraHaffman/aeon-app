@@ -112,7 +112,7 @@ export function changeWorkout(db,k,action){
   t.state='excused';t.recovery=true
   if(day.quest===t.id){t.wasQuest=true;delete day.quest}
  }else if(action==='swap'){
-  t.type=otherWorkout(t.type);t.title=workoutName(t.type)
+  t.type=otherWorkout(t.type);t.title=workoutName(t.type);delete t.kmTarget
  }else throw Error('Не выбрано действие.')
 }
 export function openDay(db,day,morning){
@@ -145,6 +145,7 @@ export function taskMode(t){
  return t.staged||t.progress>0?'staged':'once'
 }
 function fraction(t,e){
+ if(t.kmTarget)return (e?.distance||0)/t.kmTarget
  if(t.wordGoal)return (e?.words||0)/t.wordGoal
  if(t.countGoal)return (e?.count||0)/t.countGoal
  return e?1:(t.progress||0)/100
@@ -324,11 +325,12 @@ export function statistics(db,rows,period,date){
   if(goal)scores.money=Math.round(clamp(money.net/goal,0,1)*95+5)
  }
  const points=keyAreas.map(a=>scores[a]).filter(Number.isFinite)
- const totals=tally(events),days=span(start,end)+1
+ const trackedStart=db.since>start&&db.since<=end?db.since:start
+ const totals=tally(events),days=span(trackedStart,end)+1
  const strategic=Math.min(5,events.filter(e=>e.kind==='project'&&e.progress===100&&e.weight>=4).length*3)
  const grade=summaryScore(points.length?points:assessments.map(r=>r.score),strategic)
- const reward=payout(grade.score,period,Math.min(1,known.length/days))
- return {start,end,days,observed:entries.length,closed:known.length,graded:assessments.length,...grade,scores,reward,strategic,
+ const reward=payout(grade.score,period,Math.min(1,known.filter(x=>x.date>=trackedStart).length/days))
+ return {start,end,days,trackedStart,observed:entries.filter(r=>r.date>=trackedStart&&(r.day||r.events.length||r.notes.length)).length,closed:known.filter(r=>r.date>=trackedStart).length,graded:assessments.filter(r=>r.date>=trackedStart).length,...grade,scores,reward,strategic,
   counts:aspects.map(a=>events.filter(e=>e.aspects.includes(a.id)).length),xp:sum(entries,e=>e.xp),hp:avg(entries.map(e=>e.hp).filter(Number.isFinite)),
   sleep:avg(entries.map(e=>totalSleep(e.day)).filter(Number.isFinite)),money,...totals,done:sum(known,r=>r.completed),tasks:sum(known,r=>r.planned),
   moments:entries.flatMap(r=>r.events.filter(e=>['achievement','record'].includes(e.kind)||e.kind==='project'&&e.progress===100).map(e=>({date:e.date,title:e.title}))).slice(0,60)}
@@ -539,7 +541,7 @@ export function syncCycle(db,date){
  if(existing?.state||(!existing&&tasks.some(t=>plannedType(t)&&t.state)))return false
  if(existing&&db.events.some(e=>e.task===existing.id))return false
  const facts=db.events.filter(e=>isWorkout(e)&&e.date===date).sort(chron)
- const fact=facts.find(e=>!e.task)
+ const fact=facts.find(e=>!e.task&&!e.outsidePlan&&(!existing||plannedType(existing)===e.type)&&tasks.filter(t=>!t.state&&plannedType(t)===e.type).length<=1)
  if(facts.length&&!fact)return false
  let t=existing,changed=false
  if(!t){

@@ -1,5 +1,6 @@
-const version = "20261231-helios-1"
+const version = "20261231-horizon-2"
 const resources = [
+  "atmosphere.js", "celestial-engine.js", "assets/epoch.mp3", "assets/valley-02.webp", "assets/valley-03.webp", "assets/valley-04.webp", "assets/valley-05.webp", "assets/valley-06.webp", "assets/valley-07.webp", "assets/valley-08.webp", "assets/valley-09.webp", "assets/valley-10.webp", "assets/valley-11.webp",
   "helios.js", "assets/valley-12.webp", "assets/valley-01.webp",
   "index.html",
   "nexus.html",
@@ -112,7 +113,22 @@ self.addEventListener('fetch', event => {
   const key = url.href === base ? base + 'index.html' : url.href
   if (!allowed.has(key)) return
   event.respondWith(caches.open(cacheName).then(cache => cache.match(key))
-    .catch(() => undefined).then(cached => cached || fetch(request)))
+    .catch(() => undefined).then(async cached => {
+      if (!cached) return fetch(request)
+      const range = request.headers.get('range')
+      if (!range || key !== base + 'assets/epoch.mp3') return cached
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(range)
+      if (!match || !(match[1] || match[2])) return cached
+      const blob = await cached.blob()
+      const size = blob.size
+      const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
+      const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1
+      if (start > end) return new Response(null, {status:416, headers:{'Content-Range':'bytes */'+size}})
+      return new Response(blob.slice(start,end+1),{status:206,headers:{
+        'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Content-Length':String(end-start+1),
+        'Content-Range':'bytes '+start+'-'+end+'/'+size
+      }})
+    }))
 })
 
 // Activate early only after an explicit user action.

@@ -81,6 +81,14 @@ export function verify(db){
   }
  }
  if(!index(db.settings.morningTier,2))bad()
+ const star=n=>Number.isInteger(n)&&n>=0&&n<21
+ if(Array.isArray(db.days)&&db.days.some(d=>d&&(d.skyFamily!=null&&!star(d.skyFamily)||d.skyMemory&&(!text(d.skyMemory.name,90)||!star(d.skyMemory.family)))))bad()
+ const sky=db.settings.sky
+ if(sky!==undefined){
+  const md=v=>typeof v==='string'&&okDate('2000-'+v)
+  if(!sky||typeof sky!=='object'||sky.birthday&&!md(sky.birthday)||!Array.isArray(sky.dates)||sky.dates.some(d=>!d||!md(d.day)||!text(d.name,60)||!Number.isInteger(d.family)||d.family<0||d.family>20||!Number.isInteger(d.span)||d.span<1||d.span>31))bad()
+ }
+ for(const t of db.tasks)if(t.kmTarget!=null&&(!number(t.kmTarget)||t.kmTarget<=0||t.kmTarget>1000||t.a!=='sport'||t.type!=='run'))bad()
  for(const t of tables){
   if(!Array.isArray(db[t])||db[t].some(o=>!o||!okDate(o.date)||(t!=='days'&&!token(o.id)))||new Set(db[t].map(t==='days'?x=>x.date:key)).size!==db[t].length)bad()
  }

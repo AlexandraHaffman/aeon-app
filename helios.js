@@ -1,3 +1,4 @@
+import {structure,colors} from './celestial-engine.js'
 // Orthographic solar globe. Bake turbulent plasma once, sample in sphere coordinates.
 const {sin,cos,PI,sqrt}=Math,tau=PI*2
 let surface
@@ -27,14 +28,25 @@ export function helios(canvas,full=false){
  const score=+canvas.dataset.score/100,level=+canvas.dataset.level
  const radius=.74+score*.2+level*.018,accent=canvas.dataset.tint
  const delta=(+(canvas.dataset.from??canvas.dataset.score)/100-score)*.26
- const tex=plasma(),map=document.createElement('canvas'),n=map.width=map.height=full?352:144
+ const family=+canvas.dataset.family||0,base=colors[family],still=canvas.dataset.still==='1'
+ const original=plasma(),tex=family?new Uint32Array(original.length):original
+ if(family){
+  const rgb=[1,3,5].map(i=>parseInt(base.slice(i,i+2),16))
+  const src=new Uint8ClampedArray(original.buffer),dst=new Uint8ClampedArray(tex.buffer)
+  for(let i=0;i<dst.length;i+=4){
+   const b=src[i+1]/255
+   for(let j=0;j<3;j++)dst[i+j]=rgb[j]*(.32+b*.9)+src[i+2]*.73
+   dst[i+3]=255
+  }
+ }
+ const map=document.createElement('canvas'),n=map.width=map.height=full?352:144
  const painter=map.getContext('2d'),buf=painter.createImageData(n,n),pix=new Uint32Array(buf.data.buffer)
  const points=[]
  for(let i=0;i<n*n;i++){
   const x=(i%n+.5)*2/n-1,y=(Math.floor(i/n)+.5)*2/n-1,z=1-x*x-y*y
   if(z>0)points.push(i,x,y,sqrt(z))
  }
- const initialZoom=full?1.24:1,view={turn:0,tilt:.24,zoom:initialZoom}
+ const initialZoom=full?1.14:1,view={turn:0,tilt:.24,zoom:initialZoom}
  const rnd=i=>{const f=sin(i*543.1+seed)*6239;return f-Math.floor(f)}
  function glow(x,y,r,color){
   const g=ctx.createRadialGradient(x,y,0,x,y,r)
@@ -55,9 +67,9 @@ export function helios(canvas,full=false){
    }
   }
   ctx.translate(size/2,size/2)
-  const scale=size/6.2*(radius+(reduced.matches?0:delta*Math.max(0,1-t/.9)**2))*view.zoom
+  const scale=size/6.2*(radius+(still||reduced.matches?0:delta*Math.max(0,1-t/.9)**2))*view.zoom
   ctx.scale(scale,scale);ctx.rotate(-.34+.09*sin(seed)+view.turn*.24)
-  glow(0,0,2.5,'#ff912d84');glow(0,0,1.9,accent+'99')
+  glow(0,0,2.5,base+'84');glow(0,0,1.9,accent+'99')
   function orbit(front){
    for(let j=0;j<21;j++){
     const r=1.38+j*.061+rnd(j)*.04
@@ -78,7 +90,15 @@ export function helios(canvas,full=false){
     glow(x,y,.27,'#ffd181dd');disc(x,y,.106,'#ffdaa0');disc(x+x*.012,y+y*.01,.097,'#672d19')
    }
   }
-  orbit(false)
+  if(!family)orbit(false)
+  else{
+   structure(ctx,family,t,view,rnd,disc,glow,score)
+   if(family===6||family===13)return
+   if(family===18){glow(0,0,1.42,'#fff1c8ff');disc(0,0,1.02,'#ffe7c0');disc(0,0,.98,'#070514');return}
+   const r=family===15?.32:family===19?.38:[5,7,10,14,16].includes(family)?.57:.84
+   if(family===15)ctx.translate(-.76,.04)
+   ctx.scale(r,r)
+  }
   if(level>1){
    for(let j=0;j<level-1;j++){
     const a=1.8+j*tau/(level-1)+t*.045
@@ -89,7 +109,7 @@ export function helios(canvas,full=false){
    const a=rnd(j)*tau+t*.025,h=1.03+rnd(j+24)*(.25+.21*score)+.053*sin(t*.4+j)
    ctx.save();ctx.rotate(a);ctx.beginPath();ctx.moveTo(.92,-.22)
    ctx.bezierCurveTo(h,-.38,h+.1,.12,.91,.24)
-   ctx.strokeStyle=j%4?'#ffaf5455':'#fff6bbcc';ctx.lineWidth=.004+rnd(j+21)*.012;ctx.stroke();ctx.restore()
+   ctx.strokeStyle=j%4?base+'55':'#fff6bbcc';ctx.lineWidth=.004+rnd(j+21)*.012;ctx.stroke();ctx.restore()
   }
   for(let j=0;j<points.length;j+=4){
    const y=points[j+2],z=points[j+3],lat=y*ct-z*st
@@ -98,28 +118,28 @@ export function helios(canvas,full=false){
   }
   painter.putImageData(buf,0,0);ctx.drawImage(map,-1,-1,2,2)
   const g=ctx.createRadialGradient(0,0,.4,0,0,1.03)
-  g.addColorStop(0,'#ffca4a22');g.addColorStop(.83,'#ff951c10');g.addColorStop(.97,'#fff4c9fa');g.addColorStop(1,'#ffab63aa')
+  g.addColorStop(0,base+'22');g.addColorStop(.83,base+'10');g.addColorStop(.97,'#fff4c9fa');g.addColorStop(1,'#ffab63aa')
   disc(0,0,1.015,g)
   for(let j=0;j<16;j++){
    const a=rnd(j+12)*tau+t*.025
-   glow(cos(a),sin(a),.13+.16*rnd(j),'#fff4b8db')
+   glow(cos(a),sin(a),.13+.16*rnd(j),family?'#ffffffb0':'#fff4b8db')
   }
-  orbit(true)
+  if(!family)orbit(true)
  }
  let timer,active=true,dirty=true,time=0
  function frame(){
   clearTimeout(timer)
   if(!active||!canvas.isConnected)return
-  if(!document.hidden&&(full||(!document.querySelector('dialog[open]')&&canvas.getBoundingClientRect().bottom>0))){
-   if(dirty||!reduced.matches){paint(time);dirty=false}
-   if(!reduced.matches)time+=full?.05:.1
+  if(!document.hidden&&(full||!document.querySelector('.observatory[open],.cinema[open]')&&(canvas.closest('dialog[open]')||!document.querySelector('dialog[open]')&&canvas.getBoundingClientRect().bottom>0))){
+   if(dirty||!still&&!reduced.matches){paint(time);dirty=false}
+   if(!still&&!reduced.matches)time+=full?.05:.1
   }
-  if(!reduced.matches)timer=setTimeout(frame,document.hidden?1000:full?50:100)
+  if(!still&&!reduced.matches)timer=setTimeout(frame,document.hidden?1000:full?50:100)
  }
  function refresh(){dirty=true;frame()}
  reduced.addEventListener('change',refresh)
  frame()
- if(full){
+ if(full&&canvas.closest('dialog')){
   const fingers=new Map()
   const dist=()=>{const [a,b]=fingers.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
   const zoom=k=>{view.zoom=Math.min(3,Math.max(.7,view.zoom*k))}

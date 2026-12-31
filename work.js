@@ -117,8 +117,9 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
  return hint('Закрыто за неделю · '+a.length)+future.map(t=>wide('Jump',E(t.title)+' · '+plus(t.wControl||t.due,'Без срока'),t.id)).join('')}
  function horizon(r,personal){
   if(!V().workDesk||closed(r.day)||r.date<W().start||r.date!==D())return personal
-  let a=plans(r.date),p=planStatus(V(),r.day,r.tasks,r.events).work
-  let x=wrap(list(a.filter(activeTask))+b('Busy','Текучка · '+busyLabel(),'','foot')+b('Add','+ Добавить поручение','@','foot')+doneList(a.filter(done)))
+  let a=plans(r.date).filter(t=>t.id!==r.day?.quest&&(done(t)||!(t.wPriority==='urgent'||t.urgent||t.due&&t.due<=today()))),p=planStatus(V(),r.day,r.tasks,r.events).work
+  const show=a.filter(activeTask)
+  let x=wrap(list(show.slice(0,3))+(show.length>3?fold('Ещё · '+(show.length-3),list(show.slice(3))):'')+b('Busy','Текучка · '+busyLabel(),'','foot')+b('Add','+ Добавить поручение','@','foot')+doneList(a.filter(done)))
   let sum=p?hint(modes[p.md]+' · '+Math.round(p.points*10)/10+' из '+p.cap+' п. п. · '+p.minutes+' мин'):''
   return (a.length||mode(V(),r.date)!=='off'||p?.minutes?'<div class="wk">'+details('work','Работа · '+a.filter(activeTask).length,sum+x,true)+'</div>':'')+details('private','Личное',personal,true)
  }

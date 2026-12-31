@@ -61,12 +61,12 @@ function scenes({p,summary:s,preview,rows,events,awards,today}){
  const active=aspects.map((a,i)=>({...a,n:s.counts[i]})).filter(a=>a.n).sort((a,b)=>b.n-a.n)
  const month=+start.slice(5,7),year=start.slice(0,4)
  const title={week:'Неделя',month:monthName(start),quarter:['I','II','III','IV'][Math.floor((month-1)/3)]+' квартал · '+year,year:'Эпоха '+year}[p]
- const span=dateLabel(start)+' — '+dateLabel(end)
+ const span=dateLabel(s.trackedStart||start)+' — '+dateLabel(end)
  const cards=[]
  const add=(label,big,detail,bg,art='',color='#baaaff')=>cards.push({label,big,detail,bg,art,color})
  const recorded=rows.filter(r=>during(r)&&(r.day||r.events.length||r.notes.length))
  const coast='horizon-'+Math.floor(+end.slice(5,7)%12/3)+'-'
- add(preview?'Предпросмотр':'AEON',title,span+'\n'+(recorded.length?'С записями · '+days(recorded.length):'Пока нет записей'),coast+'0')
+ add(preview?'Предпросмотр':'AEON',title,span+'\n'+(recorded.length?'С записями · '+days(recorded.length):'Пока нет записей'),'valley-'+end.slice(5,7))
  if(!recorded.length)return cards
  if(p==='quarter'||p==='year'){
   const bins=Array.from({length:+end.slice(5,7)-month+1},(_,i)=>{
@@ -78,6 +78,18 @@ function scenes({p,summary:s,preview,rows,events,awards,today}){
   const top=bins.filter(b=>b.n===max)
   const chart='<div class="filmMonths">'+bins.map(b=>'<span class="'+(b.n===max?'peak':'')+'"><b>'+(b.n||'—')+'</b><i style="height:'+Math.max(1,Math.round(115*b.n/max))+'px"></i>'+b.name.slice(0,bins.length>6?1:3)+'</span>').join('')+'</div>'
   add('Дни с записями',top.length>2?'Поровну · '+top.length:top.map(b=>b.name).join(' и '),(top.length>1?'По ':'')+days(max)+' с записями'+(bins.length>1?' · больше всего за период':''),'veil',chart,'#8dcfff')
+ }
+ if((p==='quarter'||p==='year')&&recorded.length){
+  const series=aspects.map(a=>({a,n:recorded.filter(r=>r.events.some(e=>e.aspects.includes(a.id))).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n)
+  const trend=series.slice(0,4).map(({a})=>{
+   const counts=binsForAspect(a.id)
+   return a.name+'   '+counts.join('   ›   ')
+  })
+  function binsForAspect(id){
+   const spans=p==='year'?4:3
+   return Array.from({length:spans},(_,i)=>recorded.filter(r=>Math.floor((Number(r.date.slice(5,7))-month)/(p==='year'?3:1))===i&&r.events.some(e=>e.aspects.includes(id))).length)
+  }
+  if(trend.length)add('Дни активности по Аспектам',p==='year'?'По кварталам':'По месяцам',trend.join('\n'),'valley-08','','#abdfff')
  }
  if(active.length&&!week){
   const a=active[0],top=active.filter(x=>x.n===a.n)
@@ -100,6 +112,11 @@ function scenes({p,summary:s,preview,rows,events,awards,today}){
   if(delta.stars.size)add('Нексус','Новых звёзд · '+delta.added,'Обновлено · '+(delta.stars.size-delta.added)+'　Новых связей · '+delta.edges.size,'veil','<div class="filmGalaxy">'+fragment(delta)+'</div>')
  }
  add(preview?'На сегодня':'Итоги периода',fmt(s.xp)+' XP',(s.tasks?'Выполнено задач · '+s.done+' из '+s.tasks:'Без задач в плане')+'\n'+(s.graded?rank(s.score)+'　·　С оценкой '+days(s.graded):'Пока без оценки'),week?coast+'2':'veil',!week&&active.length?portrait(s.counts):'')
+ if(p==='year'){
+  const first=graded.slice().sort((a,b)=>a.date.localeCompare(b.date))
+  if(first.length>1)add('Эволюция','От '+rank(first[0].score)+' до '+rank(first.at(-1).score),'Первый и последний оценённые дни','valley-11','','#cebafa')
+  add('В титрах','Ты и Эон','История '+year+' года · '+days(recorded.length)+' с записями\n'+fmt(s.xp)+' XP · продолжение следует','valley-12','','#ffd397')
+ }
  return cards
 }
 export function playPeriod(data){
@@ -109,6 +126,19 @@ export function playPeriod(data){
  d.innerHTML='<div class="filmRail"></div><div class="filmTop"><img src="assets/aeon.svg" alt="AEON"><button>'+exit+'</button></div><div class="filmScene" aria-live="polite"></div><div class="filmNav"><button aria-label="Назад">←</button><small></small><button class="primary" autofocus></button></div>'
  const [quit,prev,next]=d.querySelectorAll('button')
  const stage=d.querySelector('.filmScene')
+ if(data.p==='year'){
+  const sound=new Audio('assets/epoch.mp3'),toggle=document.createElement('button')
+  sound.preload='none';sound.volume=.65
+  toggle.textContent='♫ Музыка'
+  toggle.onclick=async()=>{
+   if(!sound.paused){sound.pause();return}
+   try{await sound.play()}catch{toggle.textContent='Звук недоступен'}
+  }
+  sound.onpause=()=>toggle.textContent='♫ Музыка'
+  sound.onplay=()=>toggle.textContent='Ⅱ Пауза'
+  d.addEventListener('close',()=>{sound.pause();sound.removeAttribute('src');sound.load()},{once:true})
+  quit.before(toggle)
+ }
  function show(i){
   index=i
   const c=cards[i]
