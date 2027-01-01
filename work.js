@@ -119,9 +119,10 @@ export function workspace({state,actions:A,save,draw,modal,close,toast,btn,field
   if(!V().workDesk||closed(r.day)||r.date<W().start||r.date!==D())return personal
   let a=plans(r.date).filter(t=>t.id!==r.day?.quest&&(done(t)||!(t.wPriority==='urgent'||t.urgent||t.due&&t.due<=today()))),p=planStatus(V(),r.day,r.tasks,r.events).work
   const show=a.filter(activeTask)
-  let x=wrap(list(show.slice(0,3))+(show.length>3?fold('Ещё · '+(show.length-3),list(show.slice(3))):'')+b('Busy','Текучка · '+busyLabel(),'','foot')+b('Add','+ Добавить поручение','@','foot')+doneList(a.filter(done)))
+  let x=wrap(list(show)+b('Busy','Текучка · '+busyLabel(),'','foot')+b('Add','+ Добавить поручение','@','foot')+doneList(a.filter(done)))
   let sum=p?hint(modes[p.md]+' · '+Math.round(p.points*10)/10+' из '+p.cap+' п. п. · '+p.minutes+' мин'):''
-  return (a.length||mode(V(),r.date)!=='off'||p?.minutes?'<div class="wk">'+details('work','Работа · '+a.filter(activeTask).length,sum+x,true)+'</div>':'')+details('private','Личное',personal,true)
+  const hasWork=a.length||mode(V(),r.date)!=='off'||p?.minutes
+  return (hasWork?'<div class="wk">'+details('work','Работа · '+a.filter(activeTask).length,sum+x,true)+'</div>':'')+(hasWork?'<div class="privateLabel">Личное</div>':'')+personal
  }
  function mount(){
   const c=document.getElementById('dust');if(c)stars(c,true)

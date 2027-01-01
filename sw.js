@@ -1,4 +1,4 @@
-const version = "20261231-horizon-3"
+const version = "20270101-orbit-1"
 const resources = [
   "atmosphere.js", "celestial-engine.js", "assets/epoch.mp3", "assets/valley-02.webp", "assets/valley-03.webp", "assets/valley-04.webp", "assets/valley-05.webp", "assets/valley-06.webp", "assets/valley-07.webp", "assets/valley-08.webp", "assets/valley-09.webp", "assets/valley-10.webp", "assets/valley-11.webp",
   "helios.js", "assets/valley-12.webp", "assets/valley-01.webp",
